@@ -80,3 +80,7 @@ cd webui
 npm test                 # types and unit tests
 npm run test:browser     # the page in Chrome, against lunarsolve --web
 ```
+
+## License
+
+MIT
