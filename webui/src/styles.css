@@ -19,7 +19,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .stop-button { color: var(--red); }
 
 .notebook { flex: 1; overflow-y: auto; padding: 16px 16px 35vh; }
-.cells, .new-input, .examples, .notice { max-width: 860px; margin: 0 auto; }
+.cells, .new-input, .notice { max-width: 860px; margin: 0 auto; }
 .notice { color: var(--red); padding: 4px 0 12px; }
 
 .cell { position: relative; padding: 6px 0 10px; }
@@ -69,7 +69,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .plot-tooltip-name { color: var(--dim); }
 .plot-message { position: absolute; left: 12px; bottom: 10px; color: var(--red); font-size: 12px; }
 
-.examples { padding: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--dim); }
 .example { border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; font: 12px/18px var(--mono); color: var(--text); }
 .example:hover { border-color: var(--accent); }
 .input-hint { max-width: 860px; margin: 5px auto 0; color: var(--dim); font-size: 11.5px; }

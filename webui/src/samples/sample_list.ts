@@ -114,5 +114,11 @@ sum_even(10)`,
   { group: "Neural networks", title: "Softmax", source: "softmax([1, 2, 3])" },
   { group: "Neural networks", title: "A tiny layer", source: "W = [[1, -1], [2, 1/2]]\nrelu(W*[1, 2])" },
 
+  { group: "Decimals", title: "Square root of 2", source: "approx(sqrt(2))" },
+  { group: "Decimals", title: "Pi to 30 digits", source: "approx(pi, 30)" },
+  { group: "Decimals", title: "A complex exponential", source: "approx(exp(i*pi/3))" },
+  { group: "Decimals", title: "Numbers inside a formula", source: "unknown x\napprox(sqrt(2)*x + sigmoid(1))" },
+  { group: "Decimals", title: "A spectrum", source: "approx(fft([1, 2, 3]))" },
+
   { group: "Memory", title: "Forget everything", source: "a = 5\nclear\na" },
 ];
