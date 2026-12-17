@@ -135,6 +135,64 @@ test("draws surfaces", async () => {
   }
 });
 
+/** Copies a WebGL canvas into a 2D one to count its colors, and tells the share of dark pixels. */
+const readGpuCanvas = (cell: Locator) => cell.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const context = copy.getContext("2d")!;
+  context.drawImage(canvas, 0, 0);
+  const { data } = context.getImageData(0, 0, copy.width, copy.height);
+  const pixels = new Uint32Array(data.buffer);
+  const dark = pixels.filter((pixel) => (pixel & 0xff) + ((pixel >> 8) & 0xff) + ((pixel >> 16) & 0xff) < 60).length;
+  return { colors: new Set(pixels).size, darkShare: dark / pixels.length };
+});
+
+test("draws complex plots on the graphics card", async () => {
+  await runSource("unknown z, c");
+  const domain = await runSource("plot_complex((z^2 - 1)/(z^2 + z + 1), -3, 3)");
+  await page.waitForTimeout(500);
+  await domain.scrollIntoViewIfNeeded();
+  await takeScreenshot("domain_coloring");
+  assert.equal(await domain.locator(".plot-message:not([hidden])").count(), 0);
+  assert.ok((await readGpuCanvas(domain)).colors > 1000);
+
+  const mandelbrot = await runSource("fractal(z^2 + c)");
+  await page.waitForTimeout(500);
+  await mandelbrot.scrollIntoViewIfNeeded();
+  await takeScreenshot("mandelbrot");
+  assert.equal(await mandelbrot.locator(".plot-message:not([hidden])").count(), 0);
+  const before = await readGpuCanvas(mandelbrot);
+  assert.ok(before.colors > 500);
+  // The inside of the set is dark.
+  assert.ok(before.darkShare > 0.05 && before.darkShare < 0.6, String(before.darkShare));
+
+  const canvas = mandelbrot.locator("canvas");
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width * 0.5, box.y + 190);
+  assert.match((await mandelbrot.locator(".plot-tooltip").textContent()) ?? "", /^-?\d+\.\d+ [+−] \d+\.\d+i$/);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5 + 120, box.y + 190, { steps: 4 });
+  await page.mouse.up();
+  await mandelbrot.getByRole("button", { name: "Zoom in (or Ctrl + wheel)" }).click();
+  await mandelbrot.getByRole("button", { name: "Zoom in (or Ctrl + wheel)" }).click();
+  await page.waitForTimeout(300);
+  await takeScreenshot("mandelbrot_moved");
+  const after = await readGpuCanvas(mandelbrot);
+  assert.notEqual(after.darkShare, before.darkShare);
+
+  const julia = await runSource("fractal(z^2 + (-4/5 + 39/250*i), 300)");
+  await page.waitForTimeout(500);
+  await julia.scrollIntoViewIfNeeded();
+  await takeScreenshot("julia");
+  assert.ok((await readGpuCanvas(julia)).colors > 500);
+
+  const refused = await runSource("unknown g(z)\nplot_complex(g(z))");
+  assert.match((await refused.locator(".error").textContent()) ?? "", /cannot draw g/);
+  await refused.getByRole("button", { name: "Remove this cell" }).click();
+});
+
 test("offers to define a missing name", async () => {
   const cell = await runSource("t^2 + t^2");
   await takeScreenshot("missing_name");

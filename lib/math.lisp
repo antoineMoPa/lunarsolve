@@ -4,6 +4,7 @@
 (load "library.lisp")
 (load "plots.lisp")
 (load "complex.lisp")
+(load "complex_plots.lisp")
 (load-text calculus-source "calculus.math")
 (load-text simplify-source "simplify.math")
 (load-text integrals-source "integrals.math")

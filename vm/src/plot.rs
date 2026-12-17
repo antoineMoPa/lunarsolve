@@ -6,8 +6,10 @@ use crate::numeric::NumericFunction;
 use crate::plotting::contour::trace_contour;
 use crate::plotting::curve::sample_curve;
 use crate::plotting::fit::fit_equation;
+use crate::plotting::glsl::compile_glsl_expression;
 use crate::plotting::surface::{build_height_surface, build_implicit_surface, Mesh};
 use crate::plotting::{choose_value_range, Range};
+use crate::rational::Rational;
 use crate::value::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20,6 +22,19 @@ pub enum PlotKind {
     Heights,
     /// f(x, y, z) = 0
     Surfaces,
+    /// Domain coloring of a complex formula, drawn by the graphics card.
+    Complex,
+    /// Escape time of a complex formula, drawn by the graphics card.
+    Fractal,
+}
+
+/// What the page needs to draw a complex plot on the graphics card.
+pub struct GpuFormula {
+    /// A GLSL vec2 expression of the variables v0 (z) and v1 (c).
+    pub glsl: String,
+    pub iterations: u32,
+    /// A Julia set starts with the pixel as z, a Mandelbrot set with the pixel as c.
+    pub is_julia: bool,
 }
 
 /// One formula or equation of a plot.
@@ -27,6 +42,7 @@ pub struct PlotItem {
     pub text: String,
     pub latex: String,
     function: NumericFunction,
+    pub gpu: Option<GpuFormula>,
 }
 
 pub struct Plot {
@@ -65,6 +81,8 @@ impl Plot {
             "contours" => PlotKind::Contours,
             "heights" => PlotKind::Heights,
             "surfaces" => PlotKind::Surfaces,
+            "complex" => PlotKind::Complex,
+            "fractal" => PlotKind::Fractal,
             _ => return Err(invalid()),
         };
         let axis_names: Vec<Rc<str>> = read_list(names)
@@ -76,11 +94,16 @@ impl Plot {
             PlotKind::Curves => 1,
             PlotKind::Contours | PlotKind::Heights => 2,
             PlotKind::Surfaces => 3,
+            PlotKind::Complex | PlotKind::Fractal => axis_names.len(),
         };
         let input_names = axis_names.get(..input_count).ok_or_else(invalid)?;
         let mut plot_items = Vec::new();
         for item in read_list(items).ok_or_else(invalid)? {
             let item = read_list(&item).ok_or_else(invalid)?;
+            if matches!(kind, PlotKind::Complex | PlotKind::Fractal) {
+                plot_items.push(read_gpu_item(&item, input_names).ok_or_else(invalid)??);
+                continue;
+            }
             let [text, latex, formula] = &item[..] else {
                 return Err(invalid());
             };
@@ -88,6 +111,7 @@ impl Plot {
                 text: text.format_for_reading(),
                 latex: latex.format_for_reading(),
                 function: NumericFunction::compile_formula(formula, input_names)?,
+                gpu: None,
             });
         }
         let given_ranges: Vec<Range> = read_list(ranges)
@@ -101,6 +125,9 @@ impl Plot {
             ranges: given_ranges,
             items: plot_items,
         };
+        if matches!(kind, PlotKind::Complex | PlotKind::Fractal) {
+            return Ok(plot);
+        }
         if plot.ranges.is_empty() {
             plot.ranges = plot.choose_input_ranges();
         }
@@ -123,6 +150,7 @@ impl Plot {
             ],
             PlotKind::Contours => self.fit_every_item::<2>(),
             PlotKind::Surfaces => self.fit_every_item::<3>(),
+            PlotKind::Complex | PlotKind::Fractal => Vec::new(),
         }
     }
 
@@ -209,4 +237,30 @@ fn read_range(value: &Value) -> Option<Range> {
         }),
         _ => None,
     }
+}
+
+/// Reads (text latex formula) or, for a fractal, (text latex formula iterations).
+fn read_gpu_item(item: &[Value], names: &[Rc<str>]) -> Option<Result<PlotItem, String>> {
+    let (text, latex, formula, iterations) = match item {
+        [text, latex, formula] => (text, latex, formula, None),
+        [text, latex, formula, Value::Number(iterations)] => {
+            (text, latex, formula, iterations.to_small_integer())
+        }
+        _ => return None,
+    };
+    let glsl = match compile_glsl_expression(formula, names) {
+        Ok(glsl) => glsl,
+        Err(message) => return Some(Err(message)),
+    };
+    let nothing = Value::Number(Rational::from_count(0));
+    Some(Ok(PlotItem {
+        text: text.format_for_reading(),
+        latex: latex.format_for_reading(),
+        function: NumericFunction::compile_formula(&nothing, &[]).ok()?,
+        gpu: Some(GpuFormula {
+            glsl,
+            iterations: iterations.unwrap_or(0).clamp(0, 5000) as u32,
+            is_julia: names.len() == 1,
+        }),
+    }))
 }

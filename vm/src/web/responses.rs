@@ -1,6 +1,7 @@
 //! Converts results into what web/src/engine_client.ts reads.
 
 use lunarsolve::plot::{Plot, PlotKind, Shape};
+use lunarsolve::plotting::glsl::GLSL_HELPERS;
 use lunarsolve::plotting::Range;
 use lunarsolve::session::{CellResult, Output};
 use serde_json::{json, Value as Json};
@@ -34,11 +35,19 @@ fn describe_plot(plot: &Plot, id: usize) -> Json {
         PlotKind::Contours => "contours",
         PlotKind::Heights => "heights",
         PlotKind::Surfaces => "surfaces",
+        PlotKind::Complex => "complex",
+        PlotKind::Fractal => "fractal",
     };
     let items: Vec<Json> = plot
         .items
         .iter()
-        .map(|item| json!({ "text": item.text, "latex": item.latex }))
+        .map(|item| match &item.gpu {
+            Some(gpu) => json!({
+                "text": item.text, "latex": item.latex, "glsl": gpu.glsl,
+                "iterations": gpu.iterations, "isJulia": gpu.is_julia,
+            }),
+            None => json!({ "text": item.text, "latex": item.latex }),
+        })
         .collect();
     let axes: Vec<&str> = plot.axis_names.iter().map(|name| &**name).collect();
     let ranges: Vec<[f64; 2]> = plot
@@ -46,9 +55,13 @@ fn describe_plot(plot: &Plot, id: usize) -> Json {
         .iter()
         .map(|range| [range.start, range.end])
         .collect();
-    json!({
+    let mut description = json!({
         "kind": "plot", "id": id, "shape": shape, "axes": axes, "ranges": ranges, "items": items,
-    })
+    });
+    if matches!(plot.kind, PlotKind::Complex | PlotKind::Fractal) {
+        description["shaderHelpers"] = json!(GLSL_HELPERS);
+    }
+    description
 }
 
 /// Reads [[start, end], ...]. Returns None for anything else, or an empty range.

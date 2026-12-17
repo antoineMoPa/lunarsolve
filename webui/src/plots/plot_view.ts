@@ -1,6 +1,7 @@
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { PlotDescription, PlotSource } from "../engine/engine_client.ts";
 import { renderFormulaInto } from "../formulas/formula_view.ts";
+import { ComplexPlot } from "./complex_plot.ts";
 import { FlatPlot } from "./flat_plot.ts";
 import { getItemColor } from "./plot_colors.ts";
 import { SpacePlot } from "./space_plot.ts";
@@ -9,7 +10,8 @@ export interface PlotView { element: HTMLElement; stopPlot: () => void }
 
 export function createPlotView(plot: PlotDescription, source: PlotSource): PlotView {
   const isFlat = plot.shape === "curves" || plot.shape === "contours";
-  const drawing = isFlat ? new FlatPlot(plot, source) : new SpacePlot(plot, source);
+  const isGpu = plot.shape === "complex" || plot.shape === "fractal";
+  const drawing = isGpu ? new ComplexPlot(plot) : isFlat ? new FlatPlot(plot, source) : new SpacePlot(plot, source);
   const head = createElement("div", { class: "plot-head" });
   plot.items.forEach((item, index) => {
     const formula = createElement("span");

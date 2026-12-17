@@ -101,7 +101,7 @@
     (if (and (or (= callee 'derive) (= callee 'integrate)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
     ; plot takes any number of arguments, as one list.
-    (if (= callee 'plot)
+    (if (contains-item '(plot plot_complex fractal) callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee) (map-items translate arguments))))))
 

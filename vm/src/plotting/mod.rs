@@ -3,6 +3,7 @@
 pub mod contour;
 pub mod curve;
 pub mod fit;
+pub mod glsl;
 pub mod surface;
 
 /// The visible part of one axis.

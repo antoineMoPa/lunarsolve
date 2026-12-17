@@ -389,6 +389,7 @@
   expand((x + 1)^3)
   plot(sin(x))                graph, in lunarsolve --web. A range: plot(sin(x), -5, 5)
   plot(x^2 + y^2 + z^2 == 4)  surface of an equation
+  plot_complex(z^2 - 1)       colors of a complex formula. fractal(z^2 + c): Mandelbrot set
   f(n) = n^2 + 1              your own function
   f(5)
   function sum_to(n)          a longer one
@@ -409,4 +410,4 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
   '(sin cos exp ln sqrt abs atan floor is_number is_integer is_unknown is_same is_free length
     append join print error help simplify replace variables coefficients list_factors list_parts
     count_parts contains_call simplify_operands make_hidden_unknown plot save π
-    re im conj arg rationalize_imaginary))
+    re im conj arg rationalize_imaginary plot_complex fractal))

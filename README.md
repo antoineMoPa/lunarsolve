@@ -52,6 +52,10 @@ plot(x^2 + y^2 == 4)       # a circle
 plot(x*y)                  # a surface, z = x*y
 unknown z
 plot(x^2 + y^2 + z^2 == 4) # a sphere
+unknown z, c
+plot_complex((z^2 - 1)/(z^2 + z + 1))   # domain coloring, drawn by the GPU
+fractal(z^2 + c)                        # the Mandelbrot set
+fractal(z^2 + (-4/5 + 39/250*i), 300)   # a Julia set, 300 iterations
 
 # Functions
 f(n) = n^2 + 1
