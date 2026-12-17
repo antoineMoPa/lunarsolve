@@ -22,7 +22,7 @@
         (join-texts (format-latex (get-second value))
                     (find-text-for (first value) latex-comparisons)
                     (format-latex (get-third value)))
-    (if (and (is-number value) (is-integer value)) (format-value value)
+    (if (and (is-number value) (or (is-integer value) (is-approximate value))) (format-value value)
     (if (or (is-number value)
             (is-call-to '* value)
             (and (is-call-to '^ value) (is-negative-number (get-third value))))

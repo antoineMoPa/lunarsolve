@@ -76,6 +76,7 @@ export class NotebookView {
     return new CellView(source, {
       changeCell: (cell, changed) => void this.changeCell(cell, changed),
       removeCell: (cell) => this.removeCell(cell),
+      addCell: (source) => this.addCell(source),
     });
   }
 

@@ -112,7 +112,16 @@ m = load_image("photo.png")     # gray 0..255, longest side at most 256
 show_image(convolve2d(m, blur_kernel(5)))    # shown in the web page
 v = load_sound("a.wav")         # [sample rate, samples], first 65536 samples
 play_sound(v[2], v[1])
+
+# Decimals
+approx(sqrt(2))            # 1.414213562 (10 digits). Still an exact rational, printed as a decimal
+approx(pi, 30)             # 3.14159265358979323846264338328. Beyond 15 digits only sums, products,
+                           # powers, sqrt and pi are exact (pi up to 45 digits); the rest uses f64
+approx(exp(i*pi/3))        # 0.5 + 0.8660254038*i
+approx(sqrt(2)*x)          # 1.414213562*x. Lists and matrices: item by item
 ```
+
+The web page shows a "≈" button on each result that is not already a decimal. It runs `approx(...)` in a new cell.
 
 In the prompt, `help` shows more, and `save("play.math")` writes your session to a file.
 

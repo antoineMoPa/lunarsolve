@@ -61,7 +61,13 @@ pub fn round_to_rational(number: f64) -> Rational {
         return Rational::ZERO;
     }
     let text = format!("{}/{}", scaled as i64, PRECISION as i64);
-    Rational::parse_literal(&text).unwrap_or(Rational::ZERO)
+    let rounded = Rational::parse_literal(&text).unwrap_or(Rational::ZERO);
+    // Whole numbers and simple fractions stay exact. The rest prints as a decimal.
+    if rounded.get_denominator().compare_number(&Rational::parse_literal("100").unwrap_or(Rational::ONE)).is_gt() {
+        rounded.mark_approximate(10)
+    } else {
+        rounded
+    }
 }
 
 pub fn expect_text(value: &Value) -> Result<String, String> {
