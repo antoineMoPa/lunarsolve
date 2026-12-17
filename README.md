@@ -33,6 +33,13 @@ x + x + 3                  # 2*x + 3
 (x^2 - 1)/(x - 1)          # x + 1
 expand((x + 1)^2)          # x^2 + 2*x + 1
 
+# Complex numbers (i is the imaginary unit)
+(1 + 2i)*(3 - i)           # 5 + 5*i
+1/(1 + i)                  # 1/2 - i/2
+sqrt(-4)                   # 2*i
+exp(i*pi)                  # -1
+abs(3 + 4i)                # 5, also re im conj arg
+
 # Calculus
 derive(1/x)                # -1/x^2
 derive(x^2*y, y)           # x^2

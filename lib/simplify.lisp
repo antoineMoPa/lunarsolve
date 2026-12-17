@@ -25,8 +25,10 @@
 ; pi is the symbol π, so a program can still use the name pi for something else. e is (exp 1).
 (define is-pi (function (expression) (= expression 'π)))
 
+; ⅈ is the imaginary unit, see complex.lisp.
 (define is-unknown
-  (function (expression) (and (is-symbol expression) (not (is-pi expression)))))
+  (function (expression)
+    (and (is-symbol expression) (not (is-pi expression)) (not (= expression 'ⅈ)))))
 
 ; 2*pi -> 2, and 0 -> 0. Returns nothing for other formulas.
 (define count-pis
@@ -56,7 +58,9 @@
     (define left-degree (get-degree left))
     (define right-degree (get-degree right))
     (if (not (= left-degree right-degree)) (> left-degree right-degree)
-    (if (or (= left 1) (= right 1)) (not (= left 1))
+    (if (or (= left 1) (= right 1))
+        ; a + b*i: a number comes before a term with i
+        (if (and (= left 1) (contains-imaginary right)) true (not (= left 1)))
         (< (format-value left) (format-value right))))))
 
 ; pi first, then variables: pi*x*sin(x).
@@ -218,6 +222,10 @@
   (function (base exponent)
     (if (= exponent 0) 1
     (if (or (= exponent 1) (= base 1)) base
+    ; i^n cycles through i, -1, -i, 1
+    (if (and (= base 'ⅈ) (is-integer exponent))
+        (get-second (first (keep-items (function (pair) (= (first pair) (- exponent (* 4 (floor (/ exponent 4))))))
+                                       i-powers)))
     ; e^x -> exp(x). The base is a positive number, so every exponent works.
     (if (and (is-call-to 'exp base) (is-number (get-second base)))
         (build-function-call 'exp (list (build-product (list (get-second base) exponent))))
@@ -235,7 +243,9 @@
     (if (is-call-to '* base)
         (build-product
           (map-items (function (factor) (build-power factor exponent)) (rest base)))
-        (list '^ base exponent))))))))))))
+        (list '^ base exponent)))))))))))))
+
+(define i-powers (list (list 0 1) (list 1 'ⅈ) (list 2 -1) (list 3 (list '* -1 'ⅈ))))
 
 ; (x^2)^(1/2) is not x when x is negative, so only positive numbers leave the base.
 (define build-fractional-power
@@ -270,7 +280,11 @@
         (define whole (floor total))
         (set coefficient (* coefficient (raise-number factor whole)))
         (if (not (= total whole))
-            (set roots (prepend (list '^ factor (- total whole)) roots)))))
+            ; (-1)^(1/2) is i
+            (set roots (prepend (if (and (= factor -1) (= (- total whole) 1/2))
+                                    'ⅈ
+                                    (list '^ factor (- total whole)))
+                                roots)))))
     (if (< base 0) (add-factor -1 1))
     (define size (get-size base))
     (map-items
@@ -318,12 +332,16 @@
         (build-sine-of-pis (+ (count-pis argument) (if (= name 'cos) 1/2 0)))
     (if (and (= name 'atan) (has-item (function (pair) (= (first pair) argument)) known-arctangents))
         (get-second (first (keep-items (function (pair) (= (first pair) argument)) known-arctangents)))
+    (if (and (= name 'exp) (contains-imaginary argument) (not (= (split-complex argument) nothing)))
+        (build-complex-number-from-parts (split-complex (list 'exp argument)))
+    (if (and (= name 'abs) (contains-imaginary argument) (not (= (build-complex-size argument) nothing)))
+        (build-complex-size argument)
     (if (= name 'abs) (build-absolute-value argument)
     (if (and (contains-item '(sin cos atan) name) (< (get-second (split-term argument)) 0))
         ; sin(-u) is -sin(u), and cos(-u) is cos(u)
         (build-product
           (list (if (= name 'cos) 1 -1) (list name (build-product (list -1 argument)))))
-        (list name argument))))))))))))))
+        (list name argument))))))))))))))))
 
 ; sin(count*pi). Every cosine is a sine too: cos(u) is sin(u + pi/2).
 (define build-sine-of-pis
