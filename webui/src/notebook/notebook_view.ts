@@ -35,7 +35,7 @@ export class NotebookView {
     this.topBar = createElement("header", { class: "top-bar" },
       createElement("span", { class: "app-name" }, "lunarsolve"),
       this.stopButton,
-      createButton("New", "button", () => this.startNewNotebook(), "Start an empty notebook"),
+      createButton("Clear", "button", () => this.startNewNotebook(), "Remove every cell and forget everything"),
       createButton("Open", "button", () => void this.openFile(), "Open a .math file"),
       createButton("Save", "button", () => downloadCells(this.listSources()), "Save as a .math file"));
     this.scroller = createElement("main", { class: "notebook" },
@@ -86,27 +86,44 @@ export class NotebookView {
     });
   }
 
-  /** Runs the source as a new cell at the end of the notebook. */
-  addCell(source: string): void {
-    if (source.trim() === "") return;
+  /** Runs the source as a new cell at the end of the notebook. A placeholder shows it at once. */
+  addCell(source: string, whenDone?: () => void): void {
+    if (source.trim() === "") return whenDone?.();
     const run = this.runNumber;
+    const placeholder = createPendingCell(source);
+    this.cellList.append(placeholder);
+    this.scroller.scrollTo({ top: this.scroller.scrollHeight });
+    let isHandedOver = false;
     this.startJob(async () => {
-      const result = await (await this.prepareSession()).runCell(source, true);
-      if (run !== this.runNumber) return this.addCell(source);
-      if (result === null) {
-        this.input.setSource(source);
-        this.input.focusEnd();
-        return this.input.insertNewLine();
+      try {
+        await this.runAddedCell(source, run, whenDone, () => (isHandedOver = true));
+      } finally {
+        placeholder.remove();
+        if (!isHandedOver) whenDone?.();
       }
-      const cell = this.createCell(source);
-      this.cells.push(cell);
-      this.cellList.append(cell.element);
-      if (this.session) cell.showResult(result, this.session);
-      if (this.input.getSource() === source) this.input.setSource("");
-      this.recalledIndex = null;
-      this.saveCells();
-      this.scroller.scrollTo({ top: this.scroller.scrollHeight });
     }, () => this.runWholeNotebook());
+  }
+
+  private async runAddedCell(source: string, run: number, whenDone: (() => void) | undefined, handOver: () => void): Promise<void> {
+    const result = await (await this.prepareSession()).runCell(source, true);
+    // A newer run of the notebook started: add the cell to that one.
+    if (run !== this.runNumber) {
+      handOver();
+      return this.addCell(source, whenDone);
+    }
+    if (result === null) {
+      this.input.setSource(source);
+      this.input.focusEnd();
+      return this.input.insertNewLine();
+    }
+    const cell = this.createCell(source);
+    this.cells.push(cell);
+    this.cellList.append(cell.element);
+    if (this.session) cell.showResult(result, this.session);
+    if (this.input.getSource() === source) this.input.setSource("");
+    this.recalledIndex = null;
+    this.saveCells();
+    this.scroller.scrollTo({ top: this.scroller.scrollHeight });
   }
 
   private async changeCell(cell: CellView, source: string): Promise<void> {
@@ -201,4 +218,10 @@ export class NotebookView {
     this.recalledIndex = index;
     return sources[index] ?? null;
   }
+}
+
+function createPendingCell(source: string): HTMLElement {
+  return createElement("div", { class: "pending-cell", "aria-busy": "true" },
+    createElement("div", { class: "source-box" }, createElement("code", { class: "pending-source" }, source)),
+    createElement("div", { class: "pending-note" }, "Running…"));
 }

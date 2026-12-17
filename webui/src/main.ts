@@ -23,7 +23,7 @@ const frames = new FramesView(workspace, layout, {
 });
 layout.addPane(layout.findPrimaryFrame(), { title: "Notebook", element: notebook.element, closable: false });
 const samplesPane = layout.addPaneAgainstEdge("right", SAMPLES_PANE_WIDTH_PX / workspace.clientWidth,
-  { title: "Samples", element: createSamplesPane((source) => notebook.addCell(source)), closable: false });
+  { title: "Samples", element: createSamplesPane((source, whenDone) => notebook.addCell(source, whenDone)), closable: false });
 frames.renderWorkspace();
 
 notebook.topBar.append(createButton("Samples", "button", () => frames.focusFramePane(samplesPane), "Show the Samples pane"));

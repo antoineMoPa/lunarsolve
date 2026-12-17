@@ -7,3 +7,10 @@
 .workspace { flex: 1; min-height: 0; }
 .fr-body > .notebook { padding-top: 12px; }
 .fr-plus { display: none; }
+.sample.running { border-color: var(--accent); cursor: progress; }
+.sample.running .sample-title::after { content: " · running…"; color: var(--accent); }
+.pending-cell { padding: 6px 0 10px; }
+.pending-cell .source-box { background: var(--panel); }
+.pending-source { white-space: pre-wrap; font: 13px/20px var(--mono); color: var(--dim); }
+.pending-note { padding: 4px 8px 0 25px; color: var(--accent); font-size: 12px; animation: pending-pulse 1.2s ease-in-out infinite; }
+@keyframes pending-pulse { 50% { opacity: .35; } }

@@ -305,7 +305,7 @@ test("stops a long program", async () => {
 });
 
 test("runs everything again when a cell changes", async () => {
-  await page.getByRole("button", { name: "Start an empty notebook" }).click();
+  await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
   await runSource("a = 2");
   const cell = await runSource("a * 10");
   const first = cells().first().locator("textarea");
@@ -358,7 +358,23 @@ test("shows the Samples pane, and every sample runs", async () => {
   }
   assert.deepEqual(failures, []);
   await takeScreenshot("samples-all-run");
-  await page.getByRole("button", { name: "Start an empty notebook" }).click();
+  await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
+});
+
+test("shows a sample at once, and runs it once however many clicks", async () => {
+  const button = page.locator("button.sample", { hasText: "Sound: square wave" });
+  const before = await cells().count();
+  await button.click();
+  await button.click();
+  await button.click();
+  assert.equal(await page.locator(".pending-cell").count(), 1, "the notebook shows the running sample at once");
+  assert.ok(await button.evaluate((element) => element.classList.contains("running")));
+  await takeScreenshot("sample-running");
+  await page.waitForFunction(() => document.querySelectorAll(".pending-cell").length === 0);
+  assert.equal(await cells().count(), before + 1);
+  assert.ok(!(await button.evaluate((element) => element.classList.contains("running"))));
+  await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
   await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
 });
 
