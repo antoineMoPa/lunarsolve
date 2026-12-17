@@ -9,7 +9,7 @@
 (define get-precedence
   (function (expression)
     (if (is-number expression)
-        (if (< expression 0) 1 (if (is-integer expression) 5 2))
+        (if (< expression 0) 1 (if (or (is-integer expression) (is-approximate expression)) 5 2))
     (if (is-call-to '+ expression) 1
     (if (is-call-to '* expression) (if (is-negative-number (get-second expression)) 1 2)
     (if (is-call-to '^ expression)
@@ -20,6 +20,7 @@
 (define format-math
   (function (expression)
     (if (is-call-to '+ expression) (format-sum (rest expression))
+    (if (is-approximate expression) (format-value expression)
     (if (is-pi expression) "pi"
     (if (= expression 'ⅈ) "i"
     (if (= expression '(exp 1)) "e"
@@ -49,7 +50,7 @@
         (join-texts (format-value (first expression))
                     "("
                     (join-with ", " (map-items format-math (rest expression)))
-                    ")"))))))))))))))
+                    ")")))))))))))))))
 
 ; Adds parentheses around an expression that binds less tightly than its surroundings.
 (define format-operand
@@ -97,10 +98,12 @@
       (map-items
         (function (factor) (build-power (get-second factor) (- (get-third factor))))
         (keep-items is-below factors)))
-    (define top-number (get-numerator (if (< coefficient 0) (- coefficient) coefficient)))
+    (define size (if (< coefficient 0) (- coefficient) coefficient))
+    ; An approximate number is one decimal factor, not a fraction.
+    (define top-number (if (is-approximate size) size (get-numerator size)))
     (list (< coefficient 0)
           (list-factors top-number above)
-          (list-factors (get-denominator coefficient) below))))
+          (list-factors (if (is-approximate size) 1 (get-denominator coefficient)) below))))
 
 (define format-fraction
   (function (expression)

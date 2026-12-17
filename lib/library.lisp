@@ -231,6 +231,13 @@
     (if (not (is-number x)) (fail "floor expects a number, got" (format-math x)))
     (floor x)))
 
+; approx(value, digits): the numeric parts become decimals. Default is 10 digits.
+(define math:approx
+  (function (value digits)
+    (if (not (and (is-number digits) (is-integer digits) (>= digits 1) (<= digits 100)))
+        (fail "approx expects a number of digits from 1 to 100, got" (format-math digits)))
+    (approximate-formula value digits)))
+
 (define math:is_number (function (value) (is-number value)))
 (define math:is_unknown (function (value) (is-unknown value)))
 ; True when both are written the same way. a == b also compares what they are worth.
@@ -412,6 +419,7 @@
     end
     return total
   end
+  approx(sqrt(2))             1.414213562. approx(pi, 30): 30 digits. Also on lists
   fft([1, 2, 3, 4])           FFT, filters: also load_image, show_image, play_sound
   save(\"play.math\")           write this session to a file. Run it: lunarsolve play.math
   clear                       forget variables, functions, unknowns and rules
@@ -429,7 +437,7 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
 (set protected-names
   '(sin cos exp ln sqrt abs atan floor is_number is_integer is_unknown is_same is_free length
     append join print error help simplify replace variables coefficients list_factors list_parts
-    count_parts contains_call simplify_operands make_hidden_unknown plot save π
+    count_parts contains_call simplify_operands make_hidden_unknown plot save π approx
     gcd pgcd lcm ppcm mod quotient is_prime next_prime primes factor divisors factorial
     binomial fibonacci totient power_mod inverse_mod bezout
     dot cross norm transpose identity zeros size trace det inverse rank solve matmul

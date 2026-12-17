@@ -9,6 +9,8 @@ export interface CellActions {
   /** Runs the notebook again, with this cell changed. */
   changeCell(cell: CellView, source: string): void;
   removeCell(cell: CellView): void;
+  /** Adds a new cell at the end and runs it. */
+  addCell(source: string): void;
 }
 
 export class CellView {
@@ -54,7 +56,7 @@ export class CellView {
   }
 
   private createOutputView(output: Output, session: EngineSession): HTMLElement {
-    if (output.kind === "formula") return createFormulaView(output);
+    if (output.kind === "formula") return createFormulaView(output, (source) => this.actions.addCell(source));
     if (output.kind === "text") return createElement("div", { class: "output-text" }, output.text);
     if (output.kind === "image") return createImageView(output);
     if (output.kind === "sound") return createSoundView(output);

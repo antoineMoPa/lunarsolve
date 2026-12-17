@@ -112,8 +112,8 @@
         (prepend (translate callee)
           (map-items translate (add-default-arguments callee arguments))))))))
 
-; leaky_relu(x) means leaky_relu(x, 1/100).
-(define default-second-arguments '((leaky_relu 1/100) (elu 1)))
+; leaky_relu(x) means leaky_relu(x, 1/100). approx(x) means approx(x, 10).
+(define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10)))
 
 (define add-default-arguments
   (function (callee arguments)

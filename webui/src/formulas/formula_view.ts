@@ -12,7 +12,13 @@ export function renderFormulaInto(element: HTMLElement, formula: FormulaText, di
   }
 }
 
-export function createFormulaView(formula: FormulaText): HTMLElement {
+/** A plain integer or decimal has nothing to approximate. */
+export function isAlreadyDecimal(text: string): boolean {
+  return /^-?\d+(\.\d+)?$/.test(text) || /\d\.\d/.test(text);
+}
+
+/** `approximate` runs a new cell from the source it receives. */
+export function createFormulaView(formula: FormulaText, approximate?: (source: string) => void): HTMLElement {
   const body = createElement("div", { class: "formula-body" });
   renderFormulaInto(body, formula, true);
   const copy = createButton("copy", "formula-copy", () => {
@@ -21,5 +27,8 @@ export function createFormulaView(formula: FormulaText): HTMLElement {
       setTimeout(() => (copy.textContent = "copy"), 1200);
     });
   }, "Copy as code");
-  return createElement("div", { class: "formula" }, body, copy);
+  const approx = approximate && !isAlreadyDecimal(formula.text)
+    ? createButton("≈", "formula-copy formula-approx", () => approximate(`approx(${formula.text})`), "Approximate with decimals")
+    : null;
+  return createElement("div", { class: "formula" }, body, approx, copy);
 }

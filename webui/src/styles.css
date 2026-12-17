@@ -43,6 +43,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .formula-copy { margin-left: 10px; font-size: 11.5px; color: var(--dim); opacity: 0; flex: none; }
 .formula:hover .formula-copy, .formula-copy:focus-visible { opacity: 1; }
 .formula-copy:hover { color: var(--text); }
+.formula-approx { font-size: 14px; }
 .output-text { white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 0; font: 12.5px/19px var(--mono); }
 .output-media { margin: 8px 0; }
 .output-image { display: block; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; max-width: 100%; }

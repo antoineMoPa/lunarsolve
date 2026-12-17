@@ -25,6 +25,8 @@ pub enum Native {
     Prepend,
     CountItems,
     IsNumber,
+    /// True for a number made by approx: it prints as a decimal.
+    IsApproximate,
     IsSymbol,
     IsText,
     IsList,
@@ -46,11 +48,13 @@ pub enum Native {
     Print,
     /// Exact integer functions, picked by a symbol: (discrete-math 'gcd 12 18).
     DiscreteMath,
+    /// (approximate-formula formula digits): numeric parts become marked decimals.
+    ApproximateFormula,
     /// FFT, filters and media loading, in signal/.
     Signal(SignalFunction),
 }
 
-const NAMES: [(&str, Native); 34] = [
+const NAMES: [(&str, Native); 36] = [
     ("+", Native::Add),
     ("-", Native::Subtract),
     ("*", Native::Multiply),
@@ -67,6 +71,7 @@ const NAMES: [(&str, Native); 34] = [
     ("prepend", Native::Prepend),
     ("count-items", Native::CountItems),
     ("is-number", Native::IsNumber),
+    ("is-approximate", Native::IsApproximate),
     ("is-symbol", Native::IsSymbol),
     ("is-text", Native::IsText),
     ("is-list", Native::IsList),
@@ -85,6 +90,7 @@ const NAMES: [(&str, Native); 34] = [
     ("fail", Native::Fail),
     ("print", Native::Print),
     ("discrete-math", Native::DiscreteMath),
+    ("approximate-formula", Native::ApproximateFormula),
 ];
 
 impl Native {
@@ -109,7 +115,7 @@ impl Native {
     pub fn call_with(self, arguments: &[Value]) -> Result<Value, String> {
         self.compute_result(arguments)
             .map_err(|message| match self {
-                Native::Fail | Native::DiscreteMath => message,
+                Native::Fail | Native::DiscreteMath | Native::ApproximateFormula => message,
                 // signal-load-image fails as load_image, the name programs use.
                 Native::Signal(function) => {
                     let name = function.get_name().trim_start_matches("signal-").replace('-', "_");
@@ -176,6 +182,14 @@ impl Native {
                 Ok(Value::Number(expect_number(number)?.round_down()))
             }
             Native::DiscreteMath => crate::discrete::call_discrete_function(arguments),
+            Native::ApproximateFormula => {
+                let [formula, digits] = expect_arguments(arguments)?;
+                let digits = expect_number(digits)?
+                    .to_small_integer()
+                    .filter(|digits| (1..=100).contains(digits))
+                    .ok_or("approx expects a number of digits from 1 to 100")?;
+                crate::approx::approximate_formula(formula, digits as u32)
+            }
             Native::Signal(function) => function.call_with(arguments),
             Native::CompileCode | Native::RememberGlobals | Native::RestoreGlobals => {
                 Err("only the machine can run this".to_string())
@@ -189,6 +203,9 @@ impl Native {
                 };
                 Ok(Value::Number(Rational::from_count(count)))
             }
+            Native::IsApproximate => check_type(arguments, |value| {
+                matches!(value, Value::Number(number) if number.get_approximate_digits() > 0)
+            }),
             Native::IsNumber => check_type(arguments, |value| matches!(value, Value::Number(_))),
             Native::IsSymbol => check_type(arguments, |value| matches!(value, Value::Symbol(_))),
             Native::IsText => check_type(arguments, |value| matches!(value, Value::Text(_))),

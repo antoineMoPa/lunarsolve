@@ -272,6 +272,20 @@ test("draws several formulas, and clears the memory", async () => {
   for (const cell of [cleared, curves]) await cell.getByRole("button", { name: "Remove this cell" }).click();
 });
 
+test("shows decimals when the approximate button is clicked", async () => {
+  assert.equal(await (await runSource("2 + 2")).locator(".formula-approx").count(), 0, "no button on an integer");
+  const cell = await runSource("sqrt(2)");
+  const count = await cells().count();
+  await cell.hover();
+  await takeScreenshot("approx_button");
+  await cell.locator(".formula-approx").click();
+  await page.waitForFunction((expected) => document.querySelectorAll(".cell").length === expected, count + 1);
+  const result = cells().last();
+  assert.match((await result.locator(".katex-mathml").textContent()) ?? "", /1\.414213562/);
+  assert.equal(await result.locator(".formula-approx").count(), 0);
+  await takeScreenshot("approx");
+});
+
 test("offers to define a missing name", async () => {
   const cell = await runSource("t^2 + t^2");
   await takeScreenshot("missing_name");

@@ -10,8 +10,17 @@ use num_traits::ToPrimitive;
 
 /// Always in lowest terms with a positive denominator, and Small whenever it fits,
 /// so `==` is numeric equality.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Rational(Size);
+#[derive(Debug, Clone)]
+pub struct Rational(Size, u8);
+
+/// Equality ignores the approximate mark: 0.5 typed and 0.5 from approx are the same number.
+impl PartialEq for Rational {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl Eq for Rational {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Size {
@@ -35,11 +44,11 @@ impl Rational {
     pub const ZERO: Rational = Rational(Size::Small {
         numerator: 0,
         denominator: 1,
-    });
+    }, 0);
     pub const ONE: Rational = Rational(Size::Small {
         numerator: 1,
         denominator: 1,
-    });
+    }, 0);
 
     /// The denominator must not be zero.
     fn reduce_small(numerator: i128, denominator: i128) -> Self {
@@ -54,11 +63,11 @@ impl Rational {
             (Ok(numerator), Ok(denominator)) => Rational(Size::Small {
                 numerator,
                 denominator,
-            }),
+            }, 0),
             _ => Rational(Size::Big(Rc::new(BigFraction {
                 numerator: numerator.into(),
                 denominator: denominator.into(),
-            }))),
+            })), 0),
         }
     }
 
@@ -78,11 +87,11 @@ impl Rational {
             (Ok(numerator), Ok(denominator)) => Rational(Size::Small {
                 numerator,
                 denominator,
-            }),
+            }, 0),
             _ => Rational(Size::Big(Rc::new(BigFraction {
                 numerator,
                 denominator,
-            }))),
+            })), 0),
         }
     }
 
@@ -225,7 +234,107 @@ impl Rational {
         Self::ZERO.subtract_number(self)
     }
 
+    /// The digits of an approximate number, or 0 for an exact one.
+    pub fn get_approximate_digits(&self) -> u8 {
+        self.1
+    }
+
+    /// The same value, marked as approximate: it prints as a decimal with that many digits.
+    pub fn mark_approximate(&self, digits: u8) -> Self {
+        Rational(self.0.clone(), digits)
+    }
+
+    /// The result of arithmetic is approximate when one of the two numbers was. It keeps a few
+    /// guard digits, so that a loop on approximate numbers does not grow huge fractions.
+    fn mark_like_both(&self, other: &Self, result: Self) -> Self {
+        match self.1.max(other.1) {
+            0 => result,
+            digits => result
+                .round_to_digits(u32::from(digits) + 5)
+                .mark_approximate(digits),
+        }
+    }
+
+    /// Rounds to that many significant digits. Zero stays zero.
+    pub fn round_to_digits(&self, digits: u32) -> Self {
+        let BigFraction { numerator, denominator } = self.widen_to_big();
+        if numerator.sign() == Sign::NoSign {
+            return Self::ZERO;
+        }
+        let scale = Self::find_decimal_scale(&numerator, &denominator, digits);
+        let ten = BigInt::from(10);
+        let (up, down) = if scale >= 0 {
+            (ten.pow(scale as u32), BigInt::from(1))
+        } else {
+            (BigInt::from(1), ten.pow((-scale) as u32))
+        };
+        let scaled = Self::round_fraction(&(numerator * &up), &(denominator * &down));
+        Self::reduce_big(scaled * &down, up)
+    }
+
+    /// The power of ten that turns the number into one with `digits` digits before the point.
+    fn find_decimal_scale(numerator: &BigInt, denominator: &BigInt, digits: u32) -> i64 {
+        let magnitude = |bigint: &BigInt| i64::try_from(bigint.magnitude().to_string().len()).unwrap_or(0);
+        let mut exponent = magnitude(numerator) - magnitude(denominator);
+        // The estimate is off by one at most: check it against the real size.
+        let ten = BigInt::from(10);
+        let at_least = |exponent: i64| {
+            let (n, d) = if exponent >= 0 {
+                (numerator.clone(), denominator * ten.pow(exponent as u32))
+            } else {
+                (numerator * ten.pow((-exponent) as u32), denominator.clone())
+            };
+            n.magnitude() >= d.magnitude()
+        };
+        // The number is at least 10^(exponent - 1) when the estimate is right.
+        if !at_least(exponent - 1) {
+            exponent -= 1;
+        } else if at_least(exponent) {
+            exponent += 1;
+        }
+        i64::from(digits) - exponent
+    }
+
+    /// Rounds half away from zero.
+    fn round_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
+        let two = BigInt::from(2);
+        let doubled = numerator * &two + if numerator.sign() == Sign::Minus { -denominator } else { denominator.clone() };
+        let quotient = &doubled / (denominator * &two);
+        quotient
+    }
+
+    /// The decimal text of an approximate number: 1.414213562, trailing zeros trimmed.
+    pub fn format_as_decimal(&self) -> String {
+        let digits = u32::from(self.1.max(1));
+        let rounded = self.round_to_digits(digits);
+        let BigFraction { numerator, denominator } = rounded.widen_to_big();
+        if numerator.sign() == Sign::NoSign {
+            return "0".to_string();
+        }
+        // The denominator of a rounded number only has the factors 2 and 5.
+        let mut places = 0u32;
+        let ten = BigInt::from(10);
+        while (&numerator * ten.pow(places)) % &denominator != BigInt::from(0) {
+            places += 1;
+        }
+        let whole = &numerator * ten.pow(places) / &denominator;
+        let sign = if whole.sign() == Sign::Minus { "-" } else { "" };
+        let mut text = whole.magnitude().to_string();
+        if places > 0 {
+            let places = places as usize;
+            if text.len() <= places {
+                text = format!("{}{text}", "0".repeat(places + 1 - text.len()));
+            }
+            text.insert(text.len() - places, '.');
+        }
+        format!("{sign}{text}")
+    }
+
     pub fn add_number(&self, other: &Self) -> Self {
+        self.mark_like_both(other, self.add_number_exactly(other))
+    }
+
+    fn add_number_exactly(&self, other: &Self) -> Self {
         if let Some(SmallPair {
             left: (a, b),
             right: (c, d),
@@ -241,6 +350,10 @@ impl Rational {
     }
 
     pub fn subtract_number(&self, other: &Self) -> Self {
+        self.mark_like_both(other, self.subtract_number_exactly(other))
+    }
+
+    fn subtract_number_exactly(&self, other: &Self) -> Self {
         if let Some(SmallPair {
             left: (a, b),
             right: (c, d),
@@ -256,6 +369,10 @@ impl Rational {
     }
 
     pub fn multiply_number(&self, other: &Self) -> Self {
+        self.mark_like_both(other, self.multiply_number_exactly(other))
+    }
+
+    fn multiply_number_exactly(&self, other: &Self) -> Self {
         if let Some(SmallPair {
             left: (a, b),
             right: (c, d),
@@ -271,6 +388,11 @@ impl Rational {
     }
 
     pub fn divide_number(&self, other: &Self) -> Result<Self, String> {
+        let quotient = self.divide_number_exactly(other)?;
+        Ok(self.mark_like_both(other, quotient))
+    }
+
+    fn divide_number_exactly(&self, other: &Self) -> Result<Self, String> {
         if *other == Self::ZERO {
             return Err("division by zero".to_string());
         }
@@ -307,7 +429,9 @@ impl fmt::Display for Rational {
             numerator,
             denominator,
         } = self.widen_to_big();
-        if denominator == 1.into() {
+        if self.1 > 0 {
+            write!(f, "{}", self.format_as_decimal())
+        } else if denominator == 1.into() {
             write!(f, "{numerator}")
         } else {
             write!(f, "{numerator}/{denominator}")
