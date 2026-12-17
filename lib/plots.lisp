@@ -16,7 +16,13 @@
 (define math:plot
   (function (arguments)
     (if (is-empty arguments) (fail "write what to plot, like plot(sin(x))"))
-    (define items (map-items math:simplify (list-plotted-values (first arguments))))
+    (define formula-count (count-plotted-formulas arguments))
+    (define items
+      (map-items math:simplify
+        (fold-items (function (found argument) (join-lists found (list-plotted-values argument)))
+                    '()
+                    (take-items formula-count arguments))))
+    (set arguments (drop-items formula-count arguments))
     (if (is-empty items) (fail "write what to plot, like plot(sin(x))"))
     (if (> (count-items items) 8) (fail "plot draws up to 8 formulas at once"))
     (map-items check-plotted-value items)
@@ -45,11 +51,29 @@
       (complete-axis-names names (if (or (= kind 'curves) (= kind 'contours)) 2 3)))
     (define input-count (if (= kind 'curves) 1 (if (= kind 'surfaces) 3 2)))
     (list 'plot kind axis-names
-      (read-plot-ranges (take-items input-count axis-names) (rest arguments))
+      (read-plot-ranges (take-items input-count axis-names) arguments)
       (map-items
         (function (item)
           (list (format-math item) (format-latex item) (build-plotted-formula kind axis-names item)))
         items))))
+
+; plot(gelu(x), relu(x), -4, 4): the formulas come first, until a number starts the ranges,
+; or an unknown followed by a number, as in plot(x*y, x, -5, 5, y, 0, 1).
+(define count-plotted-formulas
+  (function (arguments)
+    (define count 0)
+    (while (and (not (is-empty arguments))
+                (not (is-number (first arguments)))
+                (not (and (is-unknown (first arguments))
+                          (not (is-empty (rest arguments)))
+                          (is-number (get-second arguments)))))
+      (set count (+ count 1))
+      (set arguments (rest arguments)))
+    (if (= count 0) 1 count)))
+
+(define drop-items
+  (function (count items)
+    (if (or (= count 0) (is-empty items)) items (drop-items (- count 1) (rest items)))))
 
 (define list-plotted-values
   (function (value) (if (is-call-to '[] value) (rest value) (list value))))

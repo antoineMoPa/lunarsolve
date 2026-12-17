@@ -228,3 +228,25 @@ fn builds_heights() {
         .all(|[x, y, z]| (x * y - z).abs() < 1e-4));
     assert!(!mesh.triangles.is_empty());
 }
+
+#[test]
+fn plots_several_formulas_given_as_arguments() {
+    for (source, count, first_start) in [
+        ("plot(gelu(x), relu(x))", 2, None),
+        ("plot(gelu(x), relu(x), sigmoid(x), -4, 4)", 3, Some(-4.0)),
+        ("plot([sin(x), cos(x)], x/3)", 3, None),
+        ("plot(x^2 + y^2 == 4, y == x)", 2, None),
+        ("plot(x*y, x, -5, 5, y, 0, 1)", 1, Some(-5.0)),
+        ("plot(x*y, x - y, x, -5, 5, y, 0, 1)", 2, Some(-5.0)),
+    ] {
+        let plot = run_plot(source).unwrap();
+        assert_eq!(plot.items.len(), count, "{source}");
+        if let Some(start) = first_start {
+            assert_eq!(plot.ranges[0].start, start, "{source}");
+        }
+    }
+    assert_eq!(
+        run_plot("plot(sin(x), cos(x), -4, 4)").unwrap().ranges[0].start,
+        -4.0
+    );
+}

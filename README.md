@@ -62,7 +62,7 @@ solve(m, [5, 6])           # [-4, 9/2]
 det([[a, b], [c, d]])      # a*d - b*c   (with unknown a, b, c, d)
 
 # Plots, in lunarsolve --web
-plot([sin(x), x/3])
+plot(sin(x), x/3)          # or a list: plot([sin(x), x/3])
 plot(sin(pi*x), -2, 2)     # from -2 to 2
 plot(x^2 + y^2 == 4)       # a circle
 plot(x*y)                  # a surface, z = x*y

@@ -400,7 +400,7 @@
   derive(x^3)                 derivative. With several unknowns: derive(x*y, x)
   integrate(1/x)              integral, without the + C
   expand((x + 1)^3)
-  plot(sin(x))                graph, in lunarsolve --web. A range: plot(sin(x), -5, 5)
+  plot(sin(x), cos(x))        graph, in lunarsolve --web. A range: plot(sin(x), -5, 5)
   plot(x^2 + y^2 + z^2 == 4)  surface of an equation
   plot_complex(z^2 - 1)       colors of a complex formula. fractal(z^2 + c): Mandelbrot set
   f(n) = n^2 + 1              your own function
