@@ -9,9 +9,11 @@ name = "lunarsolve"
 path = "src/main.rs"
 
 [dependencies]
+hound = "3.5.1"
 num-bigint = "0.5.1"
 num-integer = "0.1.47"
 num-traits = "0.2.19"
+png = "0.18.1"
 rustyline = "19.0.0"
 serde_json = "1.0.157"
 tiny_http = "0.12.0"

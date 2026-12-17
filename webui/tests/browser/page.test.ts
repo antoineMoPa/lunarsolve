@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -133,6 +134,62 @@ test("draws surfaces", async () => {
     assert.equal(await cell.locator(".plot-message:not([hidden])").count(), 0);
     assert.ok((await countCanvasColors(cell)) > 200, name);
   }
+});
+
+/** A 64 by 64 gray PNG: a white ring on a dark gradient. */
+function writeRingPng(path: string): void {
+  const size = 64;
+  const rows = Buffer.alloc(size * (size + 1));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const distance = Math.hypot(x - 31.5, y - 31.5);
+      rows[y * (size + 1) + 1 + x] = Math.abs(distance - 20) < 3 ? 255 : 20 + x;
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, checksum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.writeUInt8(8, 8); // bit depth
+  header.writeUInt8(0, 9); // gray
+  writeFileSync(path, Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0)),
+  ]));
+}
+
+/** The different colors of the first canvas of a cell. */
+const countColorsOfImage = (image: Locator) => image.evaluate((canvas: HTMLCanvasElement) => {
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  return new Set(new Uint32Array(data.buffer)).size;
+});
+
+test("shows an image, a blurred one and a sound", async () => {
+  const path = join(mkdtempSync(join(tmpdir(), "lunarsolve-")), "ring.png");
+  writeRingPng(path);
+  const cell = await runSource(`m = load_image("${path}")\nshow_image(m)\nshow_image(convolve2d(m, blur_kernel(5)))`);
+  await cell.scrollIntoViewIfNeeded();
+  await takeScreenshot("images");
+  const images = cell.locator("canvas.output-image");
+  assert.equal(await images.count(), 2);
+  assert.equal(await images.first().evaluate((canvas: HTMLCanvasElement) => canvas.width), 64);
+  const sharp = await countColorsOfImage(images.first());
+  const blurred = await countColorsOfImage(images.last());
+  assert.ok(sharp > 20 && blurred > sharp, `sharp ${sharp}, blurred ${blurred}`);
+
+  const square = ["v = []", "for k in 1..400", "  s = 1/2", "  if floor(k / 20) != floor(k / 40) * 2", "    s = -1/2", "  end", "  v = append(v, s)", "end", "play_sound(v, 8000)"];
+  const sound = await runSource(square.join("\n"));
+  await takeScreenshot("sound");
+  const player = sound.locator("audio");
+  assert.equal(await player.count(), 1);
+  await page.waitForFunction((element) => (element as HTMLAudioElement).duration > 0.04, await player.elementHandle());
 });
 
 test("offers to define a missing name", async () => {

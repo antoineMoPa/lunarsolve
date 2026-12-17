@@ -14,4 +14,5 @@ pub mod plotting;
 pub mod rational;
 pub mod reader;
 pub mod session;
+pub mod signal;
 pub mod value;

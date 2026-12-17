@@ -19,7 +19,12 @@
     (or (is-number value) (is-symbol value)
         (and (is-list value)
              (not (is-call-to '[] value)) (not (is-call-to 'plot value))
+             (not (is-media value))
              (not (is-comparison value))))))
+
+; show_image and play_sound build (image matrix) and (sound rate vector).
+(define is-media
+  (function (value) (or (is-call-to 'image value) (is-call-to 'sound value))))
 
 (define expect-formula
   (function (value)
@@ -365,11 +370,13 @@
   (function (value)
     (if collects-outputs
         (set cell-outputs (prepend (describe-output (math:simplify value)) cell-outputs))
-        (print (show-value value)))))
+        (if (is-media value)
+            (print (signal-describe-media value))
+            (print (show-value value))))))
 
 (define describe-output
   (function (value)
-    (if (is-call-to 'plot value) value
+    (if (or (is-call-to 'plot value) (is-media value)) value
     (if (is-text value) (list 'text value)
         (list 'formula (format-math value) (format-latex value))))))
 
@@ -398,6 +405,7 @@
     end
     return total
   end
+  fft([1, 2, 3, 4])           FFT, filters: also load_image, show_image, play_sound
   save(\"play.math\")           write this session to a file. Run it: lunarsolve play.math
 
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
@@ -408,4 +416,6 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
 (set protected-names
   '(sin cos exp ln sqrt abs atan floor is_number is_integer is_unknown is_same is_free length
     append join print error help simplify replace variables coefficients list_factors list_parts
-    count_parts contains_call simplify_operands make_hidden_unknown plot save π))
+    count_parts contains_call simplify_operands make_hidden_unknown plot save π
+    fft ifft fft2 ifft2 convolve convolve2d filter moving_average blur_kernel sobel_x sobel_y
+    load_image load_image_rgb load_sound show_image play_sound))

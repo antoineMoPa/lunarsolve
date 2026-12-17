@@ -2,6 +2,7 @@ import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { CellError, CellResult, EngineSession, Output } from "../engine/engine_client.ts";
 import { createFormulaView } from "../formulas/formula_view.ts";
 import { createPlotView } from "../plots/plot_view.ts";
+import { createImageView, createSoundView } from "./media_view.ts";
 import { SourceInput } from "./source_input.ts";
 
 export interface CellActions {
@@ -55,6 +56,8 @@ export class CellView {
   private createOutputView(output: Output, session: EngineSession): HTMLElement {
     if (output.kind === "formula") return createFormulaView(output);
     if (output.kind === "text") return createElement("div", { class: "output-text" }, output.text);
+    if (output.kind === "image") return createImageView(output);
+    if (output.kind === "sound") return createSoundView(output);
     const plot = createPlotView(output, session.createPlotSource(output.id));
     this.stopPlots.push(plot.stopPlot);
     return plot.element;

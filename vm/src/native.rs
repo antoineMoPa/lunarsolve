@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 
 use crate::list::List;
 use crate::rational::Rational;
+use crate::signal::SignalFunction;
 use crate::value::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -40,6 +41,8 @@ pub enum Native {
     CompileCode,
     Fail,
     Print,
+    /// FFT, filters and media loading, in signal/.
+    Signal(SignalFunction),
 }
 
 const NAMES: [(&str, Native); 31] = [
@@ -82,9 +85,13 @@ impl Native {
             .iter()
             .find(|(known, _)| *known == name)
             .map(|(_, native)| *native)
+            .or_else(|| SignalFunction::find_by_name(name).map(Native::Signal))
     }
 
     pub fn get_name(self) -> &'static str {
+        if let Native::Signal(function) = self {
+            return function.get_name();
+        }
         NAMES
             .iter()
             .find(|(_, known)| *known == self)
@@ -155,6 +162,7 @@ impl Native {
                 let [number] = expect_arguments(arguments)?;
                 Ok(Value::Number(expect_number(number)?.round_down()))
             }
+            Native::Signal(function) => function.call_with(arguments),
             Native::CompileCode => Err("only the machine can compile".to_string()),
             Native::Fail => Err(join_for_reading(arguments)),
             Native::CountItems => {

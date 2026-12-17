@@ -14,7 +14,18 @@ export interface PlotDescription {
   items: FormulaText[];
 }
 
-export type Output = { kind: "text"; text: string } | ({ kind: "formula" } & FormulaText) | PlotDescription;
+/** Pixels are base64: rows of 1 (gray) or 3 (red, green, blue) bytes per pixel. */
+export interface ImageDescription { kind: "image"; width: number; height: number; channels: 1 | 3; pixels: string }
+
+/** `wav` is a base64 WAV file, mono, 16 bits. */
+export interface SoundDescription { kind: "sound"; rate: number; count: number; wav: string }
+
+export type Output =
+  | { kind: "text"; text: string }
+  | ({ kind: "formula" } & FormulaText)
+  | PlotDescription
+  | ImageDescription
+  | SoundDescription;
 
 export interface CellError { message: string; undefinedName: string | null }
 
