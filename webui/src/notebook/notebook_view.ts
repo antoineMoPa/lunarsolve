@@ -7,18 +7,11 @@ import { EngineSession, SessionEndedError } from "../engine/engine_client.ts";
 import { chooseProgramFile, downloadCells, readStoredCells, storeCells } from "./notebook_files.ts";
 import { SourceInput } from "./source_input.ts";
 
-const EXAMPLES = [
-  "unknown x\nderive(sin(x)/x)",
-  "unknown x\nintegrate(x*exp(x))",
-  "unknown x\nplot([sin(x), x/3])",
-  "unknown x, y\nplot(x*y^2)",
-  "unknown x, y, z\nplot(x^2 + y^2 + z^2 == 4)",
-];
-
 export class NotebookView {
+  /** The scrolling notebook pane. */
   readonly element: HTMLElement;
+  readonly topBar: HTMLElement;
   private readonly cellList = createElement("div", { class: "cells" });
-  private readonly examples: HTMLElement;
   private readonly hint = createElement("div", { class: "input-hint" }, "Enter runs, Shift+Enter adds a line. Write help to see what exists.");
   private readonly notice = createElement("div", { class: "notice", role: "alert", hidden: "" });
   private readonly stopButton = createButton("Stop", "button stop-button", () => this.stopRunning());
@@ -39,9 +32,7 @@ export class NotebookView {
       runSource: (source) => this.addCell(source),
       recallSource: (direction, current) => this.recallSource(direction, current),
     });
-    this.examples = createElement("div", { class: "examples" }, "Try",
-      ...EXAMPLES.map((source) => createButton(source.split("\n").pop() ?? "", "example", () => this.addCell(source))));
-    const bar = createElement("header", { class: "top-bar" },
+    this.topBar = createElement("header", { class: "top-bar" },
       createElement("span", { class: "app-name" }, "lunarsolve"),
       this.stopButton,
       createButton("New", "button", () => this.startNewNotebook(), "Start an empty notebook"),
@@ -50,9 +41,8 @@ export class NotebookView {
     this.scroller = createElement("main", { class: "notebook" },
       this.notice, this.cellList,
       createElement("div", { class: "new-input" }, this.input.element),
-      this.hint,
-      this.examples);
-    this.element = createElement("div", { style: "display: contents" }, bar, this.scroller);
+      this.hint);
+    this.element = this.scroller;
     this.stopButton.hidden = true;
   }
 
@@ -95,7 +85,8 @@ export class NotebookView {
     });
   }
 
-  private addCell(source: string): void {
+  /** Runs the source as a new cell at the end of the notebook. */
+  addCell(source: string): void {
     if (source.trim() === "") return;
     const run = this.runNumber;
     this.startJob(async () => {
@@ -132,7 +123,7 @@ export class NotebookView {
 
   private saveCells(): void {
     storeCells(this.listSources());
-    this.examples.hidden = this.hint.hidden = this.cells.length > 0;
+    this.hint.hidden = this.cells.length > 0;
   }
 
   private async prepareSession(): Promise<EngineSession> {

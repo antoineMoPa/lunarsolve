@@ -316,6 +316,38 @@ test("keeps the notebook after a reload, and opens files", async () => {
   assert.equal(await page.locator(".error").count(), 0, await page.locator(".error").allTextContents().then(String));
 });
 
+test("shows the Samples pane, and every sample runs", async () => {
+  const pane = page.locator(".samples-pane");
+  await pane.waitFor();
+  const width = (await pane.boundingBox())?.width ?? 0;
+  assert.ok(width > 360 && width < 440, `the Samples pane is ${width}px wide`);
+  assert.equal(await page.locator(".examples").count(), 0);
+  await takeScreenshot("samples-pane");
+  const buttons = pane.locator("button.sample");
+  const count = await buttons.count();
+  assert.ok(count >= 40, `${count} samples`);
+  const failures: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const button = buttons.nth(index);
+    const title = (await button.locator(".sample-title").textContent()) ?? "";
+    const before = await cells().count();
+    await button.click();
+    await page.waitForFunction((expected) => document.querySelectorAll(".cell").length === expected, before + 1);
+    const cell = cells().nth(before);
+    const errors = await cell.locator(".error").allTextContents();
+    // The last sample shows that clear forgot a.
+    if (errors.length > 0 && title !== "Forget everything") failures.push(`${title}: ${errors.join(" ")}`);
+    if (/Mandelbrot|Julia set\b|Julia dendrite|Multibrot|Domain|Image|Sound/.test(title)) {
+      await cell.scrollIntoViewIfNeeded();
+      await takeScreenshot(`sample-${title.replace(/\W+/g, "-").toLowerCase()}`);
+    }
+  }
+  assert.deepEqual(failures, []);
+  await takeScreenshot("samples-all-run");
+  await page.getByRole("button", { name: "Start an empty notebook" }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
+});
+
 test("refuses other web sites", async () => {
   const post = (headers: Record<string, string>) => fetch(`${url}/api/open`, { method: "POST", headers, body: "{}" });
   assert.equal((await post({ "content-type": "text/plain" })).status, 400);
