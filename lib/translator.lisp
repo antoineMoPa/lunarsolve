@@ -95,13 +95,15 @@
   (function (tree)
     (if (= tree true) true (list 'check-condition (translate tree)))))
 
+; These take any number of arguments, as one list.
+(define variadic-names '(plot gcd pgcd lcm ppcm))
+
 (define translate-call
   (function (callee arguments)
     ; derive(1/x) and integrate(1/x) leave out the variable when there is only one.
     (if (and (or (= callee 'derive) (= callee 'integrate)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
-    ; plot takes any number of arguments, as one list.
-    (if (= callee 'plot)
+    (if (contains-item variadic-names callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee) (map-items translate arguments))))))
 

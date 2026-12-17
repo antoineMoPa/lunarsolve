@@ -401,6 +401,8 @@
   save(\"play.math\")           write this session to a file. Run it: lunarsolve play.math
 
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
+Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial
+  fibonacci totient power_mod inverse_mod bezout
 Constants: e pi
 Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
 Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")
@@ -408,4 +410,6 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
 (set protected-names
   '(sin cos exp ln sqrt abs atan floor is_number is_integer is_unknown is_same is_free length
     append join print error help simplify replace variables coefficients list_factors list_parts
-    count_parts contains_call simplify_operands make_hidden_unknown plot save π))
+    count_parts contains_call simplify_operands make_hidden_unknown plot save π
+    gcd pgcd lcm ppcm mod quotient is_prime next_prime primes factor divisors factorial
+    binomial fibonacci totient power_mod inverse_mod bezout))

@@ -2,6 +2,7 @@
 
 (load "translator.lisp")
 (load "library.lisp")
+(load "discrete.lisp")
 (load "plots.lisp")
 (load-text calculus-source "calculus.math")
 (load-text simplify-source "simplify.math")

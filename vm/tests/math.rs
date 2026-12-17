@@ -449,3 +449,72 @@ fn splits_files_into_cells() {
         ]
     );
 }
+
+#[test]
+fn calculates_with_integers() {
+    assert_results(&[
+        ("gcd(12, 18)", "6"),
+        ("pgcd(12, 18, 30)", "6"),
+        ("gcd([12, 18])", "6"),
+        ("gcd(-4, 6)", "2"),
+        ("gcd(0, 5)", "5"),
+        ("lcm(4, 6)", "12"),
+        ("ppcm(4, 6, 10)", "60"),
+        ("mod(-7, 3)", "2"),
+        ("mod(7, 3)", "1"),
+        ("quotient(-7, 3)", "-3"),
+        ("is_prime(97)", "true"),
+        ("is_prime(1)", "false"),
+        ("is_prime(91)", "false"),
+        ("is_prime(2^61 - 1)", "true"),
+        ("is_prime(2^61 + 1)", "false"),
+        ("is_prime(2^127 - 1)", "true"),
+        ("next_prime(100)", "101"),
+        ("next_prime(-5)", "2"),
+        ("primes(20)", "[2, 3, 5, 7, 11, 13, 17, 19]"),
+        ("primes(1)", "[]"),
+        ("factor(360)", "[[2, 3], [3, 2], [5, 1]]"),
+        ("factor(1)", "[]"),
+        ("factor(2^64 + 1)", "[[274177, 1], [67280421310721, 1]]"),
+        ("divisors(12)", "[1, 2, 3, 4, 6, 12]"),
+        ("factorial(0)", "1"),
+        ("factorial(10)", "3628800"),
+        (
+            "factorial(50)",
+            "30414093201713378043612608166064768844377641568960512000000000000",
+        ),
+        ("binomial(5, 2)", "10"),
+        ("binomial(5, 7)", "0"),
+        ("binomial(100, 50)", "100891344545564193334812497256"),
+        ("fibonacci(0)", "0"),
+        ("fibonacci(10)", "55"),
+        ("fibonacci(100)", "354224848179261915075"),
+        ("totient(36)", "12"),
+        ("totient(1)", "1"),
+        ("power_mod(4, 13, 497)", "445"),
+        ("power_mod(2, -1, 7)", "4"),
+        ("inverse_mod(3, 7)", "5"),
+        ("inverse_mod(-3, 7)", "2"),
+        ("bezout(240, 46)", "[2, -9, 47]"),
+        // 30 digit numbers
+        (
+            "gcd(123456789012345678901234567890, 987654321098765432109876543210)",
+            "9000000000900000000090",
+        ),
+        ("mod(10^30 + 7, 10^15)", "7"),
+        ("pgcd(2*3*5*7*11*13*17*19*23*29, 3*5*7*29*31)", "3045"),
+    ]);
+}
+
+#[test]
+fn explains_integer_errors() {
+    assert_results(&[
+        ("gcd(x, 4)", "gcd expects integers, got x"),
+        ("gcd(1/2, 4)", "gcd expects integers, got 1/2"),
+        ("is_prime(a + 1)", "is_prime expects integers, got a + 1"),
+        ("mod(5, 0)", "discrete-math: mod cannot divide by 0"),
+        ("inverse_mod(2, 4)", "discrete-math: 2 has no inverse modulo 4"),
+        ("factor(0)", "discrete-math: factor expects a positive integer, got 0"),
+        ("factorial(-1)", "discrete-math: factorial expects an integer from 0, got -1"),
+    ]);
+}

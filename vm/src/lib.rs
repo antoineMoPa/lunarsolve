@@ -2,6 +2,7 @@
 
 pub mod bytecode;
 pub mod compiler;
+pub mod discrete;
 pub mod error;
 pub mod library;
 pub mod list;

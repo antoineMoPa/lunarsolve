@@ -40,9 +40,11 @@ pub enum Native {
     CompileCode,
     Fail,
     Print,
+    /// Exact integer functions, picked by a symbol: (discrete-math 'gcd 12 18).
+    DiscreteMath,
 }
 
-const NAMES: [(&str, Native); 31] = [
+const NAMES: [(&str, Native); 32] = [
     ("+", Native::Add),
     ("-", Native::Subtract),
     ("*", Native::Multiply),
@@ -74,6 +76,7 @@ const NAMES: [(&str, Native); 31] = [
     ("compile-code", Native::CompileCode),
     ("fail", Native::Fail),
     ("print", Native::Print),
+    ("discrete-math", Native::DiscreteMath),
 ];
 
 impl Native {
@@ -155,6 +158,7 @@ impl Native {
                 let [number] = expect_arguments(arguments)?;
                 Ok(Value::Number(expect_number(number)?.round_down()))
             }
+            Native::DiscreteMath => crate::discrete::call_discrete_function(arguments),
             Native::CompileCode => Err("only the machine can compile".to_string()),
             Native::Fail => Err(join_for_reading(arguments)),
             Native::CountItems => {

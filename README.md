@@ -38,6 +38,14 @@ derive(1/x)                # -1/x^2
 derive(x^2*y, y)           # x^2
 integrate(x*exp(x))        # x*exp(x) - exp(x)
 
+# Integers (any size)
+gcd(12, 18, 30)            # 6, also pgcd. lcm and ppcm too
+factor(360)                # [[2, 3], [3, 2], [5, 1]]
+is_prime(2^61 - 1)         # true
+power_mod(4, 13, 497)      # 445
+bezout(240, 46)            # [2, -9, 47], u*a + v*b = g
+factorial(50)              # also binomial, fibonacci, totient, divisors, primes
+
 # Plots, in lunarsolve --web
 plot([sin(x), x/3])
 plot(sin(pi*x), -2, 2)     # from -2 to 2

@@ -152,6 +152,16 @@ impl Rational {
         ))
     }
 
+    /// Returns None for a fraction.
+    pub fn to_big_integer(&self) -> Option<BigInt> {
+        let fraction = self.widen_to_big();
+        (fraction.denominator == BigInt::from(1)).then_some(fraction.numerator)
+    }
+
+    pub fn from_big_integer(integer: BigInt) -> Self {
+        Self::reduce_big(integer, 1.into())
+    }
+
     pub fn from_count(count: usize) -> Self {
         Self::reduce_big(count.into(), 1.into())
     }
