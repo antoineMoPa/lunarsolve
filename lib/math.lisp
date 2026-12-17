@@ -51,3 +51,12 @@
 (run-program simplify-source)
 (run-program integrals-source)
 (set is-loading-library false)
+
+; clear forgets what programs defined: variables, functions, unknowns and rules. Names of the
+; library that a program changed, like i or e, get their first value back.
+(define math:clear
+  (function ()
+    (restore-globals "math:" '(rule-table))
+    "Cleared: variables, functions, unknowns and rules are forgotten"))
+(set protected-names (prepend 'clear protected-names))
+(remember-globals)

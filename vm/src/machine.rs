@@ -19,6 +19,8 @@ const MAXIMUM_CALL_DEPTH: usize = 100_000;
 pub struct Machine {
     global_names: Vec<Rc<str>>,
     globals: Vec<Cell>,
+    /// The values of the globals when the library finished loading, for `clear`.
+    remembered_globals: Vec<Option<Value>>,
     stop_flag: Arc<AtomicBool>,
 }
 
@@ -159,10 +161,44 @@ impl Machine {
     }
 
     fn call_native(&mut self, native: Native, arguments: &[Value]) -> Result<Value, String> {
-        if native == Native::CompileCode {
-            return self.compile_code(arguments);
+        match native {
+            Native::CompileCode => self.compile_code(arguments),
+            Native::RememberGlobals => {
+                self.remember_globals();
+                Ok(Value::Nothing)
+            }
+            Native::RestoreGlobals => self.restore_globals(arguments),
+            _ => native.call_with(arguments),
         }
-        native.call_with(arguments)
+    }
+
+    fn remember_globals(&mut self) {
+        self.remembered_globals = self
+            .globals
+            .iter()
+            .map(|cell| cell.borrow().clone())
+            .collect();
+    }
+
+    /// Puts back the remembered value of each global whose name starts with the prefix, or is
+    /// one of the other names: (restore-globals "math:" '(rule-table)). Newer globals become
+    /// undefined.
+    fn restore_globals(&mut self, arguments: &[Value]) -> Result<Value, String> {
+        let [Value::Text(prefix), Value::List(other_names)] = arguments else {
+            return Err("restore-globals: expects a prefix text and a list of names".to_string());
+        };
+        let prefix: String = prefix.iter().collect();
+        let other_names: Vec<String> = other_names.iterate_items().map(|name| name.to_string()).collect();
+        for (index, name) in self.global_names.iter().enumerate() {
+            if !name.starts_with(&prefix) && !other_names.iter().any(|other| **other == **name) {
+                continue;
+            }
+            let Some(cell) = self.globals.get(index) else {
+                continue;
+            };
+            *cell.borrow_mut() = self.remembered_globals.get(index).cloned().flatten();
+        }
+        Ok(Value::Nothing)
     }
 
     /// Compiles an expression built by lisp code. Returns a function without parameters.

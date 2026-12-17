@@ -259,6 +259,19 @@ test("draws complex plots on the graphics card", async () => {
   await refused.getByRole("button", { name: "Remove this cell" }).click();
 });
 
+test("draws several formulas, and clears the memory", async () => {
+  const curves = await runSource("unknown x\nplot(gelu(x), relu(x), sigmoid(x), -4, 4)");
+  await page.waitForTimeout(300);
+  await curves.scrollIntoViewIfNeeded();
+  await takeScreenshot("activations");
+  assert.equal(await curves.locator(".plot-item").count(), 3);
+  assert.equal(await curves.locator(".error").count(), 0);
+
+  const cleared = await runSource("a = 5\nclear\na");
+  assert.match((await cleared.locator(".error").textContent()) ?? "", /\ba\b/);
+  for (const cell of [cleared, curves]) await cell.getByRole("button", { name: "Remove this cell" }).click();
+});
+
 test("offers to define a missing name", async () => {
   const cell = await runSource("t^2 + t^2");
   await takeScreenshot("missing_name");

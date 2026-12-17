@@ -114,7 +114,7 @@ v = load_sound("a.wav")         # [sample rate, samples], first 65536 samples
 play_sound(v[2], v[1])
 ```
 
-In the prompt, `help` shows more, and `save("play.math")` writes your session to a file.
+In the prompt, `help` shows more, `clear` forgets every variable, function, unknown and rule, and `save("play.math")` writes your session to a file.
 
 ## Change the web page
 

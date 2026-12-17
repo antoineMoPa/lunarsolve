@@ -59,9 +59,11 @@
 
 (define translate
   (function (tree)
+    ; clear works without parentheses, like a command.
+    (if (= tree 'clear) (list (name-variable 'clear))
     (if (is-symbol tree) (name-variable tree)
     (if (not (is-list tree)) tree
-        (translate-tree (first tree) (rest tree))))))
+        (translate-tree (first tree) (rest tree)))))))
 
 (define translate-tree
   (function (kind parts)
@@ -103,10 +105,12 @@
     ; derive(1/x) and integrate(1/x) leave out the variable when there is only one.
     (if (and (or (= callee 'derive) (= callee 'integrate)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
+    (if (= callee 'clear)
+        (if (is-empty arguments) (list (name-variable 'clear)) (fail "write clear alone, without arguments"))
     (if (contains-item variadic-names callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee)
-          (map-items translate (add-default-arguments callee arguments)))))))
+          (map-items translate (add-default-arguments callee arguments))))))))
 
 ; leaky_relu(x) means leaky_relu(x, 1/100).
 (define default-second-arguments '((leaky_relu 1/100) (elu 1)))

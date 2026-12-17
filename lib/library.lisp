@@ -414,6 +414,7 @@
   end
   fft([1, 2, 3, 4])           FFT, filters: also load_image, show_image, play_sound
   save(\"play.math\")           write this session to a file. Run it: lunarsolve play.math
+  clear                       forget variables, functions, unknowns and rules
 
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial

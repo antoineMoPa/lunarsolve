@@ -39,6 +39,9 @@ pub enum Native {
     Floor,
     /// The machine runs this one, because it needs the globals.
     CompileCode,
+    /// The machine runs these two too: `clear` puts the globals back as the library left them.
+    RememberGlobals,
+    RestoreGlobals,
     Fail,
     Print,
     /// Exact integer functions, picked by a symbol: (discrete-math 'gcd 12 18).
@@ -47,7 +50,7 @@ pub enum Native {
     Signal(SignalFunction),
 }
 
-const NAMES: [(&str, Native); 32] = [
+const NAMES: [(&str, Native); 34] = [
     ("+", Native::Add),
     ("-", Native::Subtract),
     ("*", Native::Multiply),
@@ -77,6 +80,8 @@ const NAMES: [(&str, Native); 32] = [
     ("get-denominator", Native::GetDenominator),
     ("floor", Native::Floor),
     ("compile-code", Native::CompileCode),
+    ("remember-globals", Native::RememberGlobals),
+    ("restore-globals", Native::RestoreGlobals),
     ("fail", Native::Fail),
     ("print", Native::Print),
     ("discrete-math", Native::DiscreteMath),
@@ -172,7 +177,9 @@ impl Native {
             }
             Native::DiscreteMath => crate::discrete::call_discrete_function(arguments),
             Native::Signal(function) => function.call_with(arguments),
-            Native::CompileCode => Err("only the machine can compile".to_string()),
+            Native::CompileCode | Native::RememberGlobals | Native::RestoreGlobals => {
+                Err("only the machine can run this".to_string())
+            }
             Native::Fail => Err(join_for_reading(arguments)),
             Native::CountItems => {
                 let [value] = expect_arguments(arguments)?;

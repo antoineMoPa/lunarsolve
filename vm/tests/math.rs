@@ -518,3 +518,27 @@ fn explains_integer_errors() {
         ("factorial(-1)", "factorial expects an integer from 0, got -1"),
     ]);
 }
+
+#[test]
+fn clears_what_programs_defined() {
+    let mut machine = load_math_library();
+    for (text, expected) in [
+        ("unknown x", "nothing"),
+        ("a = 5", "nothing"),
+        ("f(n) = n + 1", "nothing"),
+        ("i = 3", "nothing"),
+        ("f(a) + i", "9"),
+        ("clear", "Cleared: variables, functions, unknowns and rules are forgotten"),
+        ("i^2", "-1"),
+        ("clear()", "Cleared: variables, functions, unknowns and rules are forgotten"),
+        ("sin(pi/6)", "1/2"),
+        ("clear(a)", "write clear alone, without arguments"),
+        ("clear = 2", "clear is built in, choose another name"),
+    ] {
+        assert_eq!(call_with_text(&mut machine, "run-math", text), expected, "math: {text}");
+    }
+    for name in ["a", "x", "f(2)"] {
+        let result = call_with_text(&mut machine, "run-math", name);
+        assert!(result.contains("not defined") || result.contains("undefined"), "{name}: {result}");
+    }
+}
