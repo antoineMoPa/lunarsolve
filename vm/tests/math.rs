@@ -512,9 +512,9 @@ fn explains_integer_errors() {
         ("gcd(x, 4)", "gcd expects integers, got x"),
         ("gcd(1/2, 4)", "gcd expects integers, got 1/2"),
         ("is_prime(a + 1)", "is_prime expects integers, got a + 1"),
-        ("mod(5, 0)", "discrete-math: mod cannot divide by 0"),
-        ("inverse_mod(2, 4)", "discrete-math: 2 has no inverse modulo 4"),
-        ("factor(0)", "discrete-math: factor expects a positive integer, got 0"),
-        ("factorial(-1)", "discrete-math: factorial expects an integer from 0, got -1"),
+        ("mod(5, 0)", "mod cannot divide by 0"),
+        ("inverse_mod(2, 4)", "2 has no inverse modulo 4"),
+        ("factor(0)", "factor expects a positive integer, got 0"),
+        ("factorial(-1)", "factorial expects an integer from 0, got -1"),
     ]);
 }

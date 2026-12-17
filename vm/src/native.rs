@@ -97,7 +97,7 @@ impl Native {
     pub fn call_with(self, arguments: &[Value]) -> Result<Value, String> {
         self.compute_result(arguments)
             .map_err(|message| match self {
-                Native::Fail => message,
+                Native::Fail | Native::DiscreteMath => message,
                 _ => format!("{}: {message}", self.get_name()),
             })
     }
