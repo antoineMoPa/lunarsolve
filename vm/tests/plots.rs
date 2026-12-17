@@ -1,0 +1,230 @@
+//! Checks plots from the program text down to the sampled points.
+
+use lunarsolve::plot::{Plot, PlotKind, Shape};
+use lunarsolve::plotting::surface::Mesh;
+use lunarsolve::session::{Output, Session};
+
+fn run_plot(source: &str) -> Result<Plot, String> {
+    let mut session = Session::load_library().unwrap();
+    let result = session.run_cell(&format!("unknown x, y, z, a, b\n{source}"));
+    match (result.error, result.outputs.into_iter().next()) {
+        (Some(error), _) => Err(error.message),
+        (None, Some(Output::Plot(plot))) => Ok(plot),
+        _ => panic!("{source} shows no plot"),
+    }
+}
+
+fn sample_first_item(plot: &mut Plot) -> Shape {
+    let ranges = plot.ranges.clone();
+    plot.sample_item(0, &ranges).unwrap()
+}
+
+fn sample_line(source: &str) -> Vec<[f64; 2]> {
+    match sample_first_item(&mut run_plot(source).unwrap()) {
+        Shape::Line(points) | Shape::Segments(points) => points,
+        Shape::Mesh(_) => panic!("{source} is a mesh"),
+    }
+}
+
+fn sample_mesh(source: &str) -> Mesh {
+    match sample_first_item(&mut run_plot(source).unwrap()) {
+        Shape::Mesh(mesh) => mesh,
+        _ => panic!("{source} is not a mesh"),
+    }
+}
+
+fn count_pen_lifts(points: &[[f64; 2]]) -> usize {
+    points
+        .windows(2)
+        .filter(|pair| pair[0][1].is_finite() && pair[1][1].is_nan())
+        .count()
+}
+
+#[test]
+fn chooses_the_kind_of_plot() {
+    for (source, kind, axes) in [
+        ("plot(sin(x))", PlotKind::Curves, "x y"),
+        ("plot(3)", PlotKind::Curves, "x y"),
+        ("plot(sin(pi*x) + e)", PlotKind::Curves, "x y"),
+        ("plot([a, a^2])", PlotKind::Curves, "a x"),
+        ("plot(x^2 + y^2 == 4)", PlotKind::Contours, "x y"),
+        ("plot([x^2, x == 1])", PlotKind::Contours, "x y"),
+        ("plot(x*y)", PlotKind::Heights, "x y z"),
+        ("plot(x^2 + y^2 + z^2 == 4)", PlotKind::Surfaces, "x y z"),
+    ] {
+        let plot = run_plot(source).unwrap();
+        assert_eq!(
+            (plot.kind, plot.axis_names.join(" ").as_str()),
+            (kind, axes),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn explains_what_it_cannot_plot() {
+    for (source, expected) in [
+        ("plot()", "write what to plot, like plot(sin(x))"),
+        (
+            "plot(x + y + z)",
+            "with 3 unknowns, plot needs an equation, like x + y + z == 1",
+        ),
+        (
+            "plot(a + b + x + y == 1)",
+            "plot draws up to 3 unknowns, and this has a, b, x, y. Give some of them a value",
+        ),
+        ("plot(x == x)", "this equation is always true"),
+        (
+            "plot(x < 2)",
+            "plot cannot draw x < 2 yet, only equations with ==",
+        ),
+        (
+            "plot(x, 5, 1)",
+            "a range goes from a smaller to a larger number",
+        ),
+        ("plot(x*y, x, 0, 1)", "plot also needs a range for y"),
+        (
+            "plot(x, 1)",
+            "write the ranges like plot(x^2, -5, 5) or plot(x*y, x, -5, 5, y, 0, 1)",
+        ),
+        (
+            "unknown g(x); plot(g(x))",
+            "cannot plot g: it has no numeric value",
+        ),
+        (
+            "plot(x) + 1",
+            "cannot calculate with plot of x. To see it, run: lunarsolve --web",
+        ),
+    ] {
+        assert_eq!(
+            run_plot(source).err().as_deref(),
+            Some(expected),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn reads_ranges() {
+    let plot = run_plot("plot(x*y, y, 0, 1, x, -2, 1/2)").unwrap();
+    let ranges: Vec<_> = plot
+        .ranges
+        .iter()
+        .map(|range| (range.start, range.end))
+        .collect();
+    assert_eq!(ranges[..2], [(-2.0, 0.5), (0.0, 1.0)]);
+    let fitted = run_plot("plot(x^2 + y^2 + z^2 == 4)").unwrap();
+    assert!(fitted
+        .ranges
+        .iter()
+        .all(|range| range.start < -2.0 && range.start > -3.5));
+}
+
+#[test]
+fn samples_curves() {
+    for [x, y] in sample_line("plot(sin(x)/2 + x^2)") {
+        assert!((y - (x.sin() / 2.0 + x * x)).abs() < 1e-9);
+    }
+    assert_eq!(count_pen_lifts(&sample_line("plot(sin(x))")), 0);
+    assert_eq!(count_pen_lifts(&sample_line("plot(exp(x))")), 0);
+    assert_eq!(count_pen_lifts(&sample_line("plot(1/x, -3, 5)")), 1);
+    assert_eq!(count_pen_lifts(&sample_line("plot(1/x^2, -3, 5)")), 1);
+    assert_eq!(count_pen_lifts(&sample_line("plot(abs(x)/x, -3, 5)")), 1);
+    assert_eq!(
+        count_pen_lifts(&sample_line("plot(sin(x)/cos(x), -5, 5)")),
+        4
+    );
+    // The square root starts exactly at 0.
+    let root = sample_line("plot(sqrt(x), -1, 2)");
+    let first = root.iter().find(|point| point[1].is_finite()).unwrap();
+    assert!(first[0].abs() < 1e-9 && first[1].abs() < 1e-4, "{first:?}");
+}
+
+#[test]
+fn traces_equations() {
+    let circle = sample_line("plot(x^2 + y^2 == 4)");
+    assert!(circle.len() > 200);
+    let length: f64 = circle
+        .chunks(2)
+        .map(|pair| (pair[0][0] - pair[1][0]).hypot(pair[0][1] - pair[1][1]))
+        .sum();
+    assert!(
+        (length - 4.0 * std::f64::consts::PI).abs() < 0.01,
+        "{length}"
+    );
+    assert!(circle
+        .iter()
+        .all(|point| (point[0].hypot(point[1]) - 2.0).abs() < 1e-5));
+    // y = 1/x has no point on the axes, where it jumps.
+    let hyperbola = sample_line("plot(y == 1/x)");
+    for [x, y] in hyperbola {
+        assert!((x * y - 1.0).abs() < 1e-2, "{x} {y}");
+    }
+}
+
+#[test]
+fn builds_closed_surfaces() {
+    // Edges minus faces plus vertices: 2 for a sphere, 0 for a torus.
+    for (source, characteristic) in [
+        ("plot(x^2 + y^2 + z^2 == 4)", 2),
+        ("plot((sqrt(x^2 + y^2) - 2)^2 + z^2 == 1/2)", 0),
+    ] {
+        let mesh = sample_mesh(source);
+        let mut edges = std::collections::HashMap::new();
+        for [a, b, c] in &mesh.triangles {
+            for (start, end) in [(a, b), (b, c), (c, a)] {
+                *edges.entry((*start.min(end), *start.max(end))).or_insert(0) += 1;
+            }
+        }
+        assert!(
+            edges.values().all(|count| *count == 2),
+            "{source} has holes"
+        );
+        let value = mesh.positions.len() as i64 - edges.len() as i64 + mesh.triangles.len() as i64;
+        assert_eq!(value, characteristic, "{source}");
+    }
+}
+
+#[test]
+fn places_surfaces_exactly() {
+    let mesh = sample_mesh("plot(x^2 + y^2 + z^2 == 4)");
+    for (position, normal) in mesh.positions.iter().zip(&mesh.normals) {
+        let length = position.iter().map(|part| part * part).sum::<f32>().sqrt();
+        assert!((length - 2.0).abs() < 1e-4, "{position:?}");
+        for axis in 0..3 {
+            assert!((position[axis] / length - normal[axis]).abs() < 1e-3);
+        }
+    }
+    // Triangles turn the same way as the normals.
+    for [a, b, c] in &mesh.triangles {
+        let [a, b, c] = [a, b, c].map(|index| mesh.positions[*index as usize]);
+        let side = |p: [f32; 3], q: [f32; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+        let (u, v) = (side(b, a), side(c, a));
+        let cross = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ];
+        let facing: f32 = cross
+            .iter()
+            .zip(a)
+            .map(|(part, position)| part * position)
+            .sum();
+        assert!(facing > -1e-6);
+    }
+    // 1/(x - 1) jumps at x = 1, and a jump is not a surface.
+    let jump = sample_mesh("plot(z == 1/(x - 1) + y, -3, 3)");
+    for [x, y, z] in jump.positions {
+        assert!((z - y - 1.0 / (x - 1.0)).abs() < 0.2, "{x} {y} {z}");
+    }
+}
+
+#[test]
+fn builds_heights() {
+    let mesh = sample_mesh("plot(x*y)");
+    assert!(mesh
+        .positions
+        .iter()
+        .all(|[x, y, z]| (x * y - z).abs() < 1e-4));
+    assert!(!mesh.triangles.is_empty());
+}

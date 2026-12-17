@@ -1,0 +1,307 @@
+; Turns math text into a tree.
+;
+; Expressions, from the loosest to the tightest:
+;   a or b | a and b | not a | a == b | a + b | a * b | -a | a ^ b | f(a) list[1]
+;   So -x^2 is -(x^2), and 2^3^2 is 2^(3^2).
+;   A number multiplies what follows it: 2x^2 is 2*(x^2), and 2(x + 1) is 2*(x + 1).
+;
+; Trees:
+;   1  "text"  true  nothing  x              values and names
+;   (+ a b) (- a) (== a b) (and a b)...   operators
+;   (call f arguments...)  (items a...)  (index list position)
+;   (unknown declarations...)  (assign x value)  (function f (parameters...) body)
+;   (return value)  (if condition then else)  (while condition body)
+;   (for x source body)                   source is (range first last) or an expression
+;   (match value (pattern condition body)...)
+;   (rule (call f patterns...) condition result)
+;   (block statements...)
+
+(load "tokenizer.lisp")
+
+; The parser is not reentrant: it keeps its place here.
+(define remaining-tokens '())
+
+(define parse-math
+  (function (text)
+    (set remaining-tokens (read-tokens text))
+    (define program (parse-block '()))
+    (if (not (= (first (peek-token)) 'end)) (reject-token "a statement"))
+    program))
+
+; ---- Tokens ----
+
+(define peek-token (function () (first remaining-tokens)))
+
+; Never moves past the end token.
+(define take-token
+  (function ()
+    (define token (peek-token))
+    (if (not (= (first token) 'end)) (set remaining-tokens (rest remaining-tokens)))
+    token))
+
+(define reject-token
+  (function (expected)
+    (define token (peek-token))
+    (fail-at-line (get-third token)
+      (join-texts "expected " expected ", found " (format-value (get-second token))))))
+
+(define is-next
+  (function (kind value)
+    (define token (peek-token))
+    (and (= (first token) kind) (= (get-second token) value))))
+
+; Takes the token and returns true, only if it is the next one.
+(define accept-token
+  (function (kind value)
+    (if (is-next kind value) (do (take-token) true) false)))
+
+(define expect-token
+  (function (kind value)
+    (if (not (accept-token kind value)) (reject-token (format-value value)))))
+
+(define expect-name
+  (function ()
+    (if (not (= (first (peek-token)) 'name)) (reject-token "a name"))
+    (get-second (take-token))))
+
+(define skip-newlines
+  (function () (while (= (first (peek-token)) 'newline) (take-token))))
+
+; ---- Statements ----
+
+; Stops before one of the closing keywords, or at the end of the text.
+(define parse-block
+  (function (closing-keywords)
+    (define statements '())
+    (skip-newlines)
+    (while (not (is-block-end closing-keywords))
+      (set statements (prepend (parse-statement) statements))
+      (if (not (or (= (first (peek-token)) 'newline) (is-block-end closing-keywords)))
+          (reject-token "an operator or a new line"))
+      (skip-newlines))
+    (prepend 'block (reverse-items statements))))
+
+(define is-block-end
+  (function (closing-keywords)
+    (define token (peek-token))
+    (or (= (first token) 'end)
+        (and (= (first token) 'keyword)
+             (contains-item closing-keywords (get-second token))))))
+
+(define parse-closed-block
+  (function ()
+    (define body (parse-block '(end)))
+    (expect-token 'keyword 'end)
+    body))
+
+(define parse-statement
+  (function ()
+    (if (accept-token 'keyword 'unknown) (prepend 'unknown (parse-separated parse-declaration))
+    (if (accept-token 'keyword 'function) (parse-function)
+    (if (accept-token 'keyword 'return) (parse-return)
+    (if (accept-token 'keyword 'if) (parse-if)
+    (if (accept-token 'keyword 'while)
+        (do (define condition (parse-expression))
+            (list 'while condition (parse-closed-block)))
+    (if (accept-token 'keyword 'for) (parse-for)
+    (if (accept-token 'keyword 'match) (parse-match)
+    (if (accept-token 'keyword 'rule) (parse-rule)
+        (parse-assignment)))))))))))
+
+(define parse-separated
+  (function (parse-item)
+    (define items (list (parse-item)))
+    (while (accept-token 'sign ",") (set items (prepend (parse-item) items)))
+    (reverse-items items)))
+
+; Parses items up to a closing sign. The opening one is already taken.
+(define parse-enclosed
+  (function (parse-item closing-sign)
+    (if (accept-token 'sign closing-sign) '()
+        (do
+          (define items (parse-separated parse-item))
+          (expect-token 'sign closing-sign)
+          items))))
+
+; x, or g(x) for a function that stays symbolic
+(define parse-declaration
+  (function ()
+    (define name (expect-name))
+    (if (accept-token 'sign "(")
+        (prepend 'call (prepend name (parse-enclosed expect-name ")")))
+        name)))
+
+(define parse-function
+  (function ()
+    (define name (expect-name))
+    (expect-token 'sign "(")
+    (define parameters (parse-enclosed expect-name ")"))
+    (list 'function name parameters (parse-closed-block))))
+
+(define parse-return
+  (function ()
+    (if (or (= (first (peek-token)) 'newline) (is-block-end '(end else elseif)))
+        '(return (block))
+        (list 'return (parse-expression)))))
+
+(define parse-if
+  (function ()
+    (define condition (parse-expression))
+    (define then (parse-block '(elseif else end)))
+    (if (accept-token 'keyword 'elseif) (list 'if condition then (parse-if))
+    (if (accept-token 'keyword 'else) (list 'if condition then (parse-closed-block))
+        (do (expect-token 'keyword 'end) (list 'if condition then '(block)))))))
+
+(define parse-for
+  (function ()
+    (define name (expect-name))
+    (expect-token 'keyword 'in)
+    (define source (parse-expression))
+    (if (accept-token 'sign "..") (set source (list 'range source (parse-expression))))
+    (list 'for name source (parse-closed-block))))
+
+(define parse-condition
+  (function () (if (accept-token 'keyword 'if) (parse-expression) true)))
+
+(define parse-match
+  (function ()
+    (define value (parse-expression))
+    (define cases '())
+    (skip-newlines)
+    (while (not (is-block-end '(end)))
+      (define pattern (parse-expression))
+      (define condition (parse-condition))
+      (expect-token 'sign "=>")
+      (set cases (prepend (list pattern condition (parse-statement)) cases))
+      (if (not (is-block-end '(end)))
+          (if (= (first (peek-token)) 'newline) (skip-newlines) (reject-token "a new line"))))
+    (expect-token 'keyword 'end)
+    (prepend 'match (prepend value (reverse-items cases)))))
+
+(define parse-rule
+  (function ()
+    (define pattern (parse-postfix))
+    (if (not (is-tree 'call pattern))
+        (reject-token "a rule like: rule f(u + v) => f(u) + f(v)"))
+    (define condition (parse-condition))
+    (expect-token 'sign "=>")
+    (list 'rule pattern condition (parse-expression))))
+
+; x = value, f(x) = value, or an expression
+(define parse-assignment
+  (function ()
+    (define target (parse-expression))
+    (if (not (is-next 'sign "=")) target
+    (if (is-symbol target)
+        (do (take-token) (list 'assign target (parse-expression)))
+    (if (and (is-tree 'call target)
+             (not (has-item (function (item) (not (is-symbol item))) (rest target))))
+        (do (take-token)
+            (list 'function (get-second target) (rest (rest target)) (parse-expression)))
+        (reject-token "x = value or f(x) = value. Write == for an equation"))))))
+
+(define is-tree
+  (function (kind tree) (and (is-list tree) (= (first tree) kind))))
+
+; ---- Expressions ----
+
+; Parses operands separated by any of the operators, grouped from the left.
+(define parse-operations
+  (function (kind operators parse-operand)
+    (define left (parse-operand))
+    (while (and (= (first (peek-token)) kind)
+                (contains-item operators (get-second (peek-token))))
+      (define operator (make-symbol (format-value (get-second (take-token)))))
+      (set left (list operator left (parse-operand))))
+    left))
+
+(define parse-expression
+  (function () (parse-operations 'keyword '(or) parse-and)))
+
+(define parse-and
+  (function () (parse-operations 'keyword '(and) parse-not)))
+
+(define parse-not
+  (function ()
+    (if (accept-token 'keyword 'not) (list 'not (parse-not)) (parse-comparison))))
+
+(define comparison-signs '("==" "!=" "<" "<=" ">" ">="))
+
+; Only one comparison: a < b < c is an error.
+(define parse-comparison
+  (function ()
+    (define left (parse-sum))
+    (if (and (= (first (peek-token)) 'sign)
+             (contains-item comparison-signs (get-second (peek-token))))
+        (do (define operator (make-symbol (get-second (take-token))))
+            (list operator left (parse-sum)))
+        left)))
+
+(define parse-sum (function () (parse-operations 'sign '("+" "-") parse-product)))
+
+(define parse-product
+  (function ()
+    (define left (finish-scaled (parse-unary)))
+    (while (or (is-next 'sign "*") (is-next 'sign "/"))
+      (define operator (make-symbol (get-second (take-token))))
+      (define right (parse-unary))
+      (if (= operator '/) (reject-scaled right "a/(2*x) or (a/2)*x"))
+      (set left (list operator left (finish-scaled right))))
+    left))
+
+; 2x is (scaled 2 x) until we know what stands before it, because 1/2x and x^2y are unclear.
+(define is-scaled
+  (function (tree)
+    (or (is-tree 'scaled tree)
+        (and (is-tree '- tree) (= (count-items tree) 2) (is-scaled (get-second tree))))))
+
+(define finish-scaled
+  (function (tree)
+    (if (is-tree 'scaled tree) (prepend '* (rest tree))
+    (if (is-scaled tree) (list '- (finish-scaled (get-second tree)))
+        tree))))
+
+(define reject-scaled
+  (function (tree suggestion)
+    (if (is-scaled tree)
+        (fail-at-line (get-third (peek-token))
+          (join-texts "this is unclear, use parentheses like " suggestion)))))
+
+(define parse-unary
+  (function ()
+    (if (accept-token 'sign "-") (list '- (parse-unary)) (parse-power))))
+
+(define parse-power
+  (function ()
+    (define base (parse-postfix))
+    (if (accept-token 'sign "^")
+        (do (define exponent (parse-unary))
+            (reject-scaled exponent "a^(2*x) or (a^2)*x")
+            (list '^ base exponent))
+    (if (and (is-number base) (or (is-next 'sign "(") (= (first (peek-token)) 'times)))
+        (do (if (= (first (peek-token)) 'times) (take-token))
+            (list 'scaled base (parse-power)))
+        base))))
+
+(define parse-postfix
+  (function ()
+    (define tree (parse-atom))
+    (while (or (and (is-next 'sign "(") (not (is-number tree))) (is-next 'sign "["))
+      (if (accept-token 'sign "[")
+          (do (set tree (list 'index tree (parse-expression)))
+              (expect-token 'sign "]"))
+          (do (take-token)
+              (set tree
+                (prepend 'call (prepend tree (parse-enclosed parse-expression ")")))))))
+    tree))
+
+(define parse-atom
+  (function ()
+    (define kind (first (peek-token)))
+    (if (or (= kind 'value) (= kind 'name)) (get-second (take-token))
+    (if (accept-token 'sign "(")
+        (do (define inside (parse-expression))
+            (expect-token 'sign ")")
+            inside)
+    (if (accept-token 'sign "[") (prepend 'items (parse-enclosed parse-expression "]"))
+        (reject-token "a value, a name or ("))))))

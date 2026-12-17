@@ -1,0 +1,367 @@
+//! Exact fractions of any size.
+
+use std::cmp::Ordering;
+use std::fmt;
+use std::rc::Rc;
+
+use num_bigint::{BigInt, Sign};
+use num_integer::Integer;
+use num_traits::ToPrimitive;
+
+/// Always in lowest terms with a positive denominator, and Small whenever it fits,
+/// so `==` is numeric equality.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rational(Size);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Size {
+    Small { numerator: i64, denominator: i64 },
+    Big(Rc<BigFraction>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BigFraction {
+    numerator: BigInt,
+    denominator: BigInt,
+}
+
+/// The parts of two Small numbers, widened: an i128 holds any `a * b + c * d` made of them.
+struct SmallPair {
+    left: (i128, i128),
+    right: (i128, i128),
+}
+
+impl Rational {
+    pub const ZERO: Rational = Rational(Size::Small {
+        numerator: 0,
+        denominator: 1,
+    });
+    pub const ONE: Rational = Rational(Size::Small {
+        numerator: 1,
+        denominator: 1,
+    });
+
+    /// The denominator must not be zero.
+    fn reduce_small(numerator: i128, denominator: i128) -> Self {
+        let divisor = if denominator == 1 {
+            1
+        } else {
+            numerator.gcd(&denominator)
+        };
+        let divisor = if denominator < 0 { -divisor } else { divisor };
+        let (numerator, denominator) = (numerator / divisor, denominator / divisor);
+        match (i64::try_from(numerator), i64::try_from(denominator)) {
+            (Ok(numerator), Ok(denominator)) => Rational(Size::Small {
+                numerator,
+                denominator,
+            }),
+            _ => Rational(Size::Big(Rc::new(BigFraction {
+                numerator: numerator.into(),
+                denominator: denominator.into(),
+            }))),
+        }
+    }
+
+    /// The denominator must not be zero.
+    fn reduce_big(numerator: BigInt, denominator: BigInt) -> Self {
+        // Whole numbers are already reduced, and a big gcd is slow.
+        let (numerator, denominator) = if denominator == BigInt::from(1) {
+            (numerator, denominator)
+        } else {
+            let mut divisor = numerator.gcd(&denominator);
+            if denominator.sign() == Sign::Minus {
+                divisor = -divisor;
+            }
+            (numerator / &divisor, denominator / &divisor)
+        };
+        match (i64::try_from(&numerator), i64::try_from(&denominator)) {
+            (Ok(numerator), Ok(denominator)) => Rational(Size::Small {
+                numerator,
+                denominator,
+            }),
+            _ => Rational(Size::Big(Rc::new(BigFraction {
+                numerator,
+                denominator,
+            }))),
+        }
+    }
+
+    fn pair_small(&self, other: &Self) -> Option<SmallPair> {
+        match (&self.0, &other.0) {
+            (
+                Size::Small {
+                    numerator: a,
+                    denominator: b,
+                },
+                Size::Small {
+                    numerator: c,
+                    denominator: d,
+                },
+            ) => Some(SmallPair {
+                left: (i128::from(*a), i128::from(*b)),
+                right: (i128::from(*c), i128::from(*d)),
+            }),
+            _ => None,
+        }
+    }
+
+    fn widen_to_big(&self) -> BigFraction {
+        match &self.0 {
+            Size::Small {
+                numerator,
+                denominator,
+            } => BigFraction {
+                numerator: (*numerator).into(),
+                denominator: (*denominator).into(),
+            },
+            Size::Big(fraction) => (**fraction).clone(),
+        }
+    }
+
+    /// Reads `12`, `-3`, `0.25` or `1/3`. All of them are exact.
+    pub fn parse_literal(text: &str) -> Result<Self, String> {
+        let parse_digits = |digits: &str| -> Result<BigInt, String> {
+            let is_valid = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
+            let parsed = if is_valid { digits.parse().ok() } else { None };
+            parsed.ok_or_else(|| format!("{text} is not a valid number"))
+        };
+
+        let (is_negative, unsigned) = match text.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, text),
+        };
+        let (numerator, denominator) = if let Some((top, bottom)) = unsigned.split_once('/') {
+            (parse_digits(top)?, parse_digits(bottom)?)
+        } else if let Some((whole, decimals)) = unsigned.split_once('.') {
+            parse_digits(whole)?;
+            parse_digits(decimals)?;
+            let scale = format!("1{}", "0".repeat(decimals.len()));
+            (
+                parse_digits(&format!("{whole}{decimals}"))?,
+                parse_digits(&scale)?,
+            )
+        } else {
+            (parse_digits(unsigned)?, 1.into())
+        };
+        if denominator.sign() == Sign::NoSign {
+            return Err("division by zero".to_string());
+        }
+        Ok(Self::reduce_big(
+            if is_negative { -numerator } else { numerator },
+            denominator,
+        ))
+    }
+
+    pub fn from_count(count: usize) -> Self {
+        Self::reduce_big(count.into(), 1.into())
+    }
+
+    /// Returns None for a fraction, a negative number or a huge one.
+    pub fn to_index(&self) -> Option<usize> {
+        match &self.0 {
+            Size::Small {
+                numerator,
+                denominator: 1,
+            } => usize::try_from(*numerator).ok(),
+            _ => None,
+        }
+    }
+
+    /// Returns None for a fraction, or beyond 32 bits.
+    pub fn to_small_integer(&self) -> Option<i32> {
+        match &self.0 {
+            Size::Small {
+                numerator,
+                denominator: 1,
+            } => i32::try_from(*numerator).ok(),
+            _ => None,
+        }
+    }
+
+    /// The closest floating point number, or infinity.
+    pub fn to_float(&self) -> f64 {
+        match &self.0 {
+            Size::Small {
+                numerator,
+                denominator,
+            } => *numerator as f64 / *denominator as f64,
+            Size::Big(fraction) => {
+                // Drops the low bits of both sides, because each alone may not fit in a float.
+                let bits = fraction.numerator.bits().max(fraction.denominator.bits());
+                let excess = bits.saturating_sub(1000);
+                let shrink_part = |part: &BigInt| (part >> excess).to_f64().unwrap_or(f64::NAN);
+                shrink_part(&fraction.numerator) / shrink_part(&fraction.denominator)
+            }
+        }
+    }
+
+    pub fn get_numerator(&self) -> Self {
+        Self::reduce_big(self.widen_to_big().numerator, 1.into())
+    }
+
+    pub fn get_denominator(&self) -> Self {
+        Self::reduce_big(self.widen_to_big().denominator, 1.into())
+    }
+
+    pub fn round_down(&self) -> Self {
+        let BigFraction {
+            numerator,
+            denominator,
+        } = self.widen_to_big();
+        Self::reduce_big(numerator.div_floor(&denominator), 1.into())
+    }
+
+    pub fn negate_number(&self) -> Self {
+        Self::ZERO.subtract_number(self)
+    }
+
+    pub fn add_number(&self, other: &Self) -> Self {
+        if let Some(SmallPair {
+            left: (a, b),
+            right: (c, d),
+        }) = self.pair_small(other)
+        {
+            return Self::reduce_small(a * d + c * b, b * d);
+        }
+        let (left, right) = (self.widen_to_big(), other.widen_to_big());
+        Self::reduce_big(
+            left.numerator * &right.denominator + right.numerator * &left.denominator,
+            left.denominator * right.denominator,
+        )
+    }
+
+    pub fn subtract_number(&self, other: &Self) -> Self {
+        if let Some(SmallPair {
+            left: (a, b),
+            right: (c, d),
+        }) = self.pair_small(other)
+        {
+            return Self::reduce_small(a * d - c * b, b * d);
+        }
+        let (left, right) = (self.widen_to_big(), other.widen_to_big());
+        Self::reduce_big(
+            left.numerator * &right.denominator - right.numerator * &left.denominator,
+            left.denominator * right.denominator,
+        )
+    }
+
+    pub fn multiply_number(&self, other: &Self) -> Self {
+        if let Some(SmallPair {
+            left: (a, b),
+            right: (c, d),
+        }) = self.pair_small(other)
+        {
+            return Self::reduce_small(a * c, b * d);
+        }
+        let (left, right) = (self.widen_to_big(), other.widen_to_big());
+        Self::reduce_big(
+            left.numerator * right.numerator,
+            left.denominator * right.denominator,
+        )
+    }
+
+    pub fn divide_number(&self, other: &Self) -> Result<Self, String> {
+        if *other == Self::ZERO {
+            return Err("division by zero".to_string());
+        }
+        if let Some(SmallPair {
+            left: (a, b),
+            right: (c, d),
+        }) = self.pair_small(other)
+        {
+            return Ok(Self::reduce_small(a * d, b * c));
+        }
+        let (left, right) = (self.widen_to_big(), other.widen_to_big());
+        Ok(Self::reduce_big(
+            left.numerator * right.denominator,
+            left.denominator * right.numerator,
+        ))
+    }
+
+    pub fn compare_number(&self, other: &Self) -> Ordering {
+        if let Some(SmallPair {
+            left: (a, b),
+            right: (c, d),
+        }) = self.pair_small(other)
+        {
+            return (a * d).cmp(&(c * b));
+        }
+        let (left, right) = (self.widen_to_big(), other.widen_to_big());
+        (left.numerator * right.denominator).cmp(&(right.numerator * left.denominator))
+    }
+}
+
+impl fmt::Display for Rational {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let BigFraction {
+            numerator,
+            denominator,
+        } = self.widen_to_big();
+        if denominator == 1.into() {
+            write!(f, "{numerator}")
+        } else {
+            write!(f, "{numerator}/{denominator}")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Values around the limits where a number switches between Small and Big.
+    fn list_edge_numbers() -> Vec<Rational> {
+        let edges = [0, 1, 6, i128::from(i64::MAX), 1 << 63, 1 << 100];
+        let signed: Vec<i128> = edges.iter().flat_map(|edge| [*edge, -*edge]).collect();
+        let mut numbers = Vec::new();
+        for &numerator in &signed {
+            for &denominator in signed.iter().filter(|denominator| **denominator != 0) {
+                numbers.push(Rational::reduce_big(numerator.into(), denominator.into()));
+            }
+        }
+        numbers
+    }
+
+    fn assert_canonical(number: &Rational) {
+        let BigFraction {
+            numerator,
+            denominator,
+        } = number.widen_to_big();
+        assert_eq!(denominator.sign(), Sign::Plus);
+        assert_eq!(numerator.gcd(&denominator), 1.into());
+        let fits = i64::try_from(&numerator).is_ok() && i64::try_from(&denominator).is_ok();
+        assert_eq!(matches!(number.0, Size::Small { .. }), fits, "{number}");
+    }
+
+    /// Checks every operation against the textbook formula computed only with big integers.
+    #[test]
+    fn matches_big_integer_formulas() {
+        let numbers = list_edge_numbers();
+        for x in &numbers {
+            assert_eq!(Rational::parse_literal(&x.to_string()).as_ref(), Ok(x));
+            for y in &numbers {
+                let (a, b) = (x.widen_to_big().numerator, x.widen_to_big().denominator);
+                let (c, d) = (y.widen_to_big().numerator, y.widen_to_big().denominator);
+                let mut cases = vec![
+                    (x.add_number(y), &a * &d + &c * &b, &b * &d),
+                    (x.subtract_number(y), &a * &d - &c * &b, &b * &d),
+                    (x.multiply_number(y), &a * &c, &b * &d),
+                ];
+                match x.divide_number(y) {
+                    Ok(quotient) => cases.push((quotient, &a * &d, &b * &c)),
+                    Err(_) => assert_eq!(*y, Rational::ZERO),
+                }
+                for (result, numerator, denominator) in cases {
+                    assert_canonical(&result);
+                    let result = result.widen_to_big();
+                    assert_eq!(
+                        result.numerator * denominator,
+                        numerator * result.denominator
+                    );
+                }
+                assert_eq!(x.compare_number(y), (&a * &d).cmp(&(&c * &b)));
+                assert_eq!(x == y, x.compare_number(y).is_eq());
+            }
+        }
+    }
+}

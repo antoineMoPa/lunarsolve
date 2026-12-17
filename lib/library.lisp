@@ -1,0 +1,411 @@
+; What math programs use while they run: operators, comparisons, lists, rules and functions.
+;
+; A math value is a number, true, false, a text, nothing, a function, a formula in the standard
+; form of simplify.lisp, a list ([] item...), an undecided comparison (== left right), or a plot
+; as plots.lisp describes it.
+
+(load "formatter.lisp")
+
+; ---- Checks ----
+
+(define comparison-names '(== != < <= > >=))
+
+(define is-comparison
+  (function (value)
+    (and (is-list value) (contains-item comparison-names (first value)))))
+
+(define is-formula
+  (function (value)
+    (or (is-number value) (is-symbol value)
+        (and (is-list value)
+             (not (is-call-to '[] value)) (not (is-call-to 'plot value))
+             (not (is-comparison value))))))
+
+(define expect-formula
+  (function (value)
+    (if (not (is-formula value)) (fail "cannot calculate with" (format-math value)))
+    value))
+
+(define expect-math-list
+  (function (value)
+    (if (not (is-call-to '[] value)) (fail "expected a list, got" (format-math value)))
+    value))
+
+(define check-condition
+  (function (value)
+    (if (or (= value true) (= value false)) value
+    (if (is-comparison value) (fail "cannot decide if" (format-math value))
+        (fail "expected true or false, got" (format-math value))))))
+
+(define check-loop-bound
+  (function (value)
+    (if (not (is-number value))
+        (fail "a range needs numbers, got" (format-math value)))
+    value))
+
+; ---- Operators ----
+
+(define are-numbers
+  (function (left right) (and (is-number left) (is-number right))))
+
+(define add
+  (function (left right)
+    (if (are-numbers left right) (+ left right)
+        (add-formulas (expect-formula left) (expect-formula right)))))
+
+(define multiply
+  (function (left right)
+    (if (are-numbers left right) (* left right)
+        (build-product (list (expect-formula left) (expect-formula right))))))
+
+(define subtract
+  (function (left right)
+    (if (are-numbers left right) (- left right) (add left (multiply -1 right)))))
+
+(define divide
+  (function (left right) (multiply left (raise right -1))))
+
+(define raise
+  (function (base exponent)
+    (build-power (expect-formula base) (expect-formula exponent))))
+
+; ---- Comparisons ----
+; Each returns true, false, or the comparison itself when it depends on an unknown.
+
+(define equate
+  (function (left right)
+    (if (= left right) true
+    (if (and (is-formula left) (is-formula right))
+        (do (define difference (subtract left right))
+            (if (is-number difference) (= difference 0) (list '== left right)))
+    (if (and (is-call-to '[] left) (is-call-to '[] right))
+        (equate-lists left right)
+        false)))))
+
+(define equate-lists
+  (function (left right)
+    (if (not (= (count-items left) (count-items right))) false
+        (do
+          (define left-items (rest left))
+          (define right-items (rest right))
+          (define result true)
+          (while (not (is-empty left-items))
+            (define same (equate (first left-items) (first right-items)))
+            (if (= same false) (return false))
+            (if (not (= same true)) (set result (list '== left right)))
+            (set left-items (rest left-items))
+            (set right-items (rest right-items)))
+          result))))
+
+(define differ
+  (function (left right)
+    (define same (equate left right))
+    (if (is-comparison same) (list '!= left right) (not same))))
+
+(define compare-order
+  (function (name compare-numbers left right)
+    (define difference (subtract left right))
+    (if (is-number difference) (compare-numbers difference 0) (list name left right))))
+
+(define is-below (function (left right) (compare-order '< < left right)))
+(define is-at-most (function (left right) (compare-order '<= <= left right)))
+(define is-above (function (left right) (compare-order '> > left right)))
+(define is-at-least (function (left right) (compare-order '>= >= left right)))
+
+; ---- Lists ----
+
+(define get-list-items (function (value) (rest (expect-math-list value))))
+
+; Positions start at 1.
+(define get-list-item
+  (function (value position)
+    (define items (get-list-items value))
+    (if (not (and (is-integer position) (>= position 1) (<= position (count-items items))))
+        (fail "the list has no item" (format-math position)))
+    (while (> position 1)
+      (set items (rest items))
+      (set position (- position 1)))
+    (first items)))
+
+; ---- Patterns and rules ----
+
+; What follows the first operand: (+ a b) -> b, and (+ a b c) -> (+ b c)
+(define get-other-operands
+  (function (formula)
+    (if (= (count-items formula) 3)
+        (get-third formula)
+        (prepend (first formula) (rest (rest formula))))))
+
+(define fail-match
+  (function (value) (fail "no case of match fits" (format-math value))))
+
+; Each entry is (name argument-count rules), and the oldest rule comes first.
+(define rule-table '())
+
+(define find-rule-entries
+  (function (name)
+    (keep-items (function (entry) (= (first entry) name)) rule-table)))
+
+(define has-rules
+  (function (name) (not (is-empty (find-rule-entries name)))))
+
+(define add-rule
+  (function (name argument-count rule)
+    (define entries (find-rule-entries name))
+    (define rules (if (is-empty entries) '() (get-third (first entries))))
+    (if (not (is-empty entries))
+        (if (not (= (get-second (first entries)) argument-count))
+            (fail "every rule of" name "must have" (get-second (first entries)) "argument(s)")))
+    (set rule-table
+      (prepend (list name argument-count (join-lists rules (list rule)))
+        (keep-items (function (entry) (not (= (first entry) name))) rule-table)))))
+
+; The first rule that fits wins.
+(define apply-rules
+  (function (name arguments)
+    (define rules (get-third (first (find-rule-entries name))))
+    (while (not (is-empty rules))
+      (define result ((first rules) arguments))
+      (if (not (is-empty result)) (return (first result)))
+      (set rules (rest rules)))
+    (fail "no rule fits" (format-math (prepend name arguments)))))
+
+; ---- Functions ----
+
+(define build-symbolic-call
+  (function (name arguments) (prepend name (map-items expect-formula arguments))))
+
+(define contains-variable
+  (function (formula variable)
+    (if (is-list formula)
+        (has-item (function (argument) (contains-variable argument variable)) (rest formula))
+        (= formula variable))))
+
+(define list-variables
+  (function (formula)
+    (if (is-unknown formula) (list formula)
+    (if (is-list formula)
+        (fold-items
+          (function (found argument)
+            (join-lists found
+              (keep-items
+                (function (variable) (not (contains-item found variable)))
+                (list-variables argument))))
+          '()
+          (rest formula))
+        '()))))
+
+(define call-with-only-variable
+  (function (callee formula)
+    (define variables (list-variables formula))
+    (if (> (count-items variables) 1)
+        (fail "name the variable, like derive(a*x, x)"))
+    ; The derivative of a constant is 0 for any variable.
+    (callee formula (if (is-empty variables) 'x (first variables)))))
+
+(define call-known-function
+  (function (name argument) (build-function-call name (list (expect-formula argument)))))
+
+; Programs can define these names again, like any variable.
+(define math:e '(exp 1))
+(define math:pi 'π)
+(define math:π 'π)
+
+(define math:sin (function (x) (call-known-function 'sin x)))
+(define math:cos (function (x) (call-known-function 'cos x)))
+(define math:exp (function (x) (call-known-function 'exp x)))
+(define math:ln (function (x) (call-known-function 'ln x)))
+(define math:sqrt (function (x) (call-known-function 'sqrt x)))
+
+(define math:floor
+  (function (x)
+    (if (not (is-number x)) (fail "floor expects a number, got" (format-math x)))
+    (floor x)))
+
+(define math:is_number (function (value) (is-number value)))
+(define math:is_unknown (function (value) (is-unknown value)))
+; True when both are written the same way. a == b also compares what they are worth.
+(define math:is_same (function (left right) (= left right)))
+(define math:is_free (function (formula x) (not (contains-variable formula x))))
+
+(define math:length (function (items) (count-items (get-list-items items))))
+(define math:append
+  (function (items item) (join-lists (expect-math-list items) (list item))))
+
+; Joins the items of a list into one text.
+(define math:join
+  (function (items)
+    (fold-items
+      (function (joined item) (join-texts joined (format-math item)))
+      ""
+      (get-list-items items))))
+
+(define math:abs (function (x) (call-known-function 'abs x)))
+(define math:atan (function (x) (call-known-function 'atan x)))
+(define math:is_integer (function (value) (is-integer value)))
+
+; ---- Taking formulas apart ----
+
+(define build-list (function (items) (prepend '[] items)))
+
+(define math:variables
+  (function (value) (build-list (list-variables value))))
+
+; 2*x*y -> [2, x, y]
+(define math:list_factors
+  (function (formula)
+    (build-list (if (is-call-to '* formula) (rest formula) (list formula)))))
+
+; Every formula inside this one, itself included.
+(define math:list_parts
+  (function (formula)
+    (define collect-parts
+      (function (found part)
+        (if (contains-item found part) found
+            (fold-items collect-parts
+              (prepend part found)
+              (if (is-list part) (rest part) '())))))
+    (build-list (reverse-items (collect-parts '() formula)))))
+
+; Measures how long a formula is.
+(define math:count_parts
+  (function (formula)
+    (if (is-list formula)
+        (fold-items
+          (function (total part) (+ total (math:count_parts part)))
+          1
+          (rest formula))
+        1)))
+
+(define math:contains_call
+  (function (formula name)
+    (if (is-list formula)
+        (or (= (format-value (first formula)) name)
+            (has-item (function (part) (math:contains_call part name)) (rest formula)))
+        false)))
+
+; Applies the operation of a formula to new operands.
+(define rebuild-formula
+  (function (operation operands)
+    (if (= operation '+) (build-sum operands)
+    (if (= operation '*) (build-product operands)
+    (if (= operation '^) (build-power (first operands) (get-second operands))
+    (if (contains-item '(sin cos exp ln abs atan) operation)
+        (build-function-call operation operands)
+        (prepend operation operands)))))))
+
+(define math:replace
+  (function (formula part replacement)
+    (if (= formula part) replacement
+    (if (is-list formula)
+        (rebuild-formula (first formula)
+          (map-items
+            (function (operand) (math:replace operand part replacement))
+            (rest formula)))
+        formula))))
+
+; An unknown that no program can write.
+(define math:make_hidden_unknown
+  (function (number) (make-symbol (join-texts "hidden-" (format-value number)))))
+
+(define maximum-degree 50)
+
+; 2*x^2 + 1 -> [2, 0, 1], and 0 -> []. Returns nothing if the formula is not a polynomial
+; of x with plain numbers.
+(define math:coefficients
+  (function (formula x)
+    (define pairs (map-items split-term (list-terms formula)))
+    (define get-power
+      (function (factors)
+        (if (= factors 1) 0
+        (if (= factors x) 1
+        (if (and (is-call-to '^ factors) (= (get-second factors) x)
+                 (is-integer (get-third factors))
+                 (> (get-third factors) 0) (<= (get-third factors) maximum-degree))
+            (get-third factors)
+            -1)))))
+    (if (has-item (function (pair) (= (get-power (first pair)) -1)) pairs)
+        (return nothing))
+    ; Terms are sorted from the highest power to the lowest.
+    (define items '())
+    (while (not (is-empty pairs))
+      (define power (get-power (first (first pairs))))
+      (define next-power (if (is-empty (rest pairs)) -1 (get-power (first (get-second pairs)))))
+      (set items (prepend (get-second (first pairs)) items))
+      (while (> power (+ next-power 1))
+        (set items (prepend 0 items))
+        (set power (- power 1)))
+      (set pairs (rest pairs)))
+    (build-list (reverse-items items))))
+
+; ---- Simplifying and showing values ----
+
+(define math:simplify_operands
+  (function (formula)
+    (if (is-list formula)
+        (rebuild-formula (first formula) (map-items math:simplify_formula (rest formula)))
+        formula)))
+
+; Works on any value: the items of a list, or both sides of an equation.
+(define math:simplify
+  (function (value)
+    (if (or (is-call-to '[] value) (is-comparison value))
+        (prepend (first value) (map-items math:simplify (rest value)))
+    (if (is-formula value) (math:simplify_formula value)
+        value))))
+
+(define show-value
+  (function (value) (format-math (math:simplify value))))
+
+; The web page needs what a program shows as values, the newest first. Elsewhere it is printed.
+(define collects-outputs false)
+(define cell-outputs '())
+
+(define show-output
+  (function (value)
+    (if collects-outputs
+        (set cell-outputs (prepend (describe-output (math:simplify value)) cell-outputs))
+        (print (show-value value)))))
+
+(define describe-output
+  (function (value)
+    (if (is-call-to 'plot value) value
+    (if (is-text value) (list 'text value)
+        (list 'formula (format-math value) (format-latex value))))))
+
+; The terminal prompt handles save itself, so a call only arrives here from elsewhere.
+(define math:save
+  (function (path) (fail "save works in the terminal prompt. Here, use the Save button")))
+
+(define math:print (function (value) (show-output value)))
+(define math:error (function (message) (fail (format-math message))))
+
+(define math:help "Try these, one line at a time:
+  1/3 + 1/6                   exact numbers
+  unknown x, y                names to calculate with
+  x + x + 3
+  derive(x^3)                 derivative. With several unknowns: derive(x*y, x)
+  integrate(1/x)              integral, without the + C
+  expand((x + 1)^3)
+  plot(sin(x))                graph, in lunarsolve --web. A range: plot(sin(x), -5, 5)
+  plot(x^2 + y^2 + z^2 == 4)  surface of an equation
+  f(n) = n^2 + 1              your own function
+  f(5)
+  function sum_to(n)          a longer one
+    total = 0
+    for k in 1..n
+      total = total + k
+    end
+    return total
+  end
+  save(\"play.math\")           write this session to a file. Run it: lunarsolve play.math
+
+Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
+Constants: e pi
+Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
+Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")
+
+(set protected-names
+  '(sin cos exp ln sqrt abs atan floor is_number is_integer is_unknown is_same is_free length
+    append join print error help simplify replace variables coefficients list_factors list_parts
+    count_parts contains_call simplify_operands make_hidden_unknown plot save π))

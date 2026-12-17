@@ -1,0 +1,207 @@
+# Integrals. Every result leaves out "+ C".
+#
+# find_integral returns nothing when it finds no answer, so callers can try something else.
+# The attempts argument limits how deep substitutions and parts can nest.
+
+function integrate(formula, x)
+  if not is_unknown(x)
+    error("integrate needs an unknown as its second argument")
+  end
+  formula = simplify(formula)
+  result = find_integral(formula, x, 4)
+  if result == nothing
+    result = find_integral(expand(formula), x, 4)
+  end
+  if result == nothing
+    error(join(["cannot integrate ", formula, " yet"]))
+  end
+  return simplify(result)
+end
+
+function find_integral(formula, x, attempts)
+  if is_free(formula, x)
+    return formula*x
+  end
+  match formula
+    u + v => return add_results(find_integral(u, x, attempts), find_integral(v, x, attempts))
+    _ => 0
+  end
+  constant = 1
+  others = 1
+  for factor in list_factors(formula)
+    if is_free(factor, x)
+      constant = constant*factor
+    else
+      others = others*factor
+    end
+  end
+  if not is_same(constant, 1)
+    return scale_result(find_integral(others, x, attempts), constant)
+  end
+  result = find_basic_integral(formula, x)
+  if result == nothing
+    result = integrate_fraction(formula, x)
+  end
+  if result == nothing and attempts > 0
+    result = integrate_by_substitution(formula, x, attempts - 1)
+  end
+  if result == nothing and attempts > 0
+    result = integrate_by_parts(formula, x, attempts - 1)
+  end
+  return result
+end
+
+function add_results(a, b)
+  if a == nothing or b == nothing
+    return nothing
+  end
+  return a + b
+end
+
+function scale_result(a, factor)
+  if a == nothing
+    return nothing
+  end
+  return a*factor
+end
+
+# True for a*x + b, when a is not 0
+function is_linear(formula, x)
+  if is_free(formula, x)
+    return false
+  end
+  return is_free(derive(formula, x), x)
+end
+
+# x^n and n^x assume the usual case: n is not -1, and n is not 1.
+function find_basic_integral(formula, x)
+  match formula
+    u if is_same(u, x) => x^2/2
+    u^n if is_linear(u, x) and is_same(n, -1) => ln(abs(u))/derive(u, x)
+    u^n if is_linear(u, x) and is_free(n, x) => u^(n + 1)/((n + 1)*derive(u, x))
+    b^u if is_free(b, x) and is_linear(u, x) => b^u/(ln(b)*derive(u, x))
+    sin(u) if is_linear(u, x) => -cos(u)/derive(u, x)
+    cos(u) if is_linear(u, x) => sin(u)/derive(u, x)
+    exp(u) if is_linear(u, x) => exp(u)/derive(u, x)
+    ln(u) if is_linear(u, x) => (u*ln(u) - u)/derive(u, x)
+    ln(abs(u)) if is_linear(u, x) => (u*ln(abs(u)) - u)/derive(u, x)
+    atan(u) if is_linear(u, x) => (u*atan(u) - ln(u^2 + 1)/2)/derive(u, x)
+    abs(u) if is_linear(u, x) => u*abs(u)/(2*derive(u, x))
+    sin(u)^2 if is_linear(u, x) => (u/2 - sin(2*u)/4)/derive(u, x)
+    cos(u)^2 if is_linear(u, x) => (u/2 + sin(2*u)/4)/derive(u, x)
+    sin(u)^-2 if is_linear(u, x) => -cos(u)/(sin(u)*derive(u, x))
+    cos(u)^-2 if is_linear(u, x) => sin(u)/(cos(u)*derive(u, x))
+    _ => nothing
+  end
+end
+
+# ---- Fractions of polynomials, up to a quadratic at the bottom ----
+
+function integrate_fraction(formula, x)
+  parts = split_fraction(formula)
+  if count_expanded_terms(parts[1]) > 200 or count_expanded_terms(parts[2]) > 200
+    return nothing
+  end
+  top = coefficients(expand(parts[1]), x)
+  bottom = coefficients(expand(parts[2]), x)
+  if top == nothing or bottom == nothing
+    return nothing
+  end
+  divided = divide_polynomials(top, bottom)
+  whole = build_polynomial(divided[1], x)
+  top = divided[2]
+  result = nothing
+  if length(top) == 0
+    result = 0
+  elseif length(bottom) == 2
+    result = top[1]*ln(abs(x + bottom[2]/bottom[1]))/bottom[1]
+  elseif length(bottom) == 3
+    result = integrate_over_quadratic(top, bottom, x)
+  end
+  return add_results(integrate_polynomial(whole, x), result)
+end
+
+function integrate_polynomial(formula, x)
+  result = 0
+  list = coefficients(formula, x)
+  for k in 1..length(list)
+    power = length(list) - k + 1
+    result = result + list[k]*x^power/power
+  end
+  return result
+end
+
+# (p*x + q)/(a*x^2 + b*x + c)
+function integrate_over_quadratic(top, bottom, x)
+  a = bottom[1]
+  b = bottom[2]
+  c = bottom[3]
+  p = 0
+  q = top[1]
+  if length(top) == 2
+    p = top[1]
+    q = top[2]
+  end
+  quadratic = a*x^2 + b*x + c
+  slope = 2*a*x + b
+  rest = q - p*b/(2*a)
+  shape = 4*a*c - b^2
+  if shape > 0
+    inverse = 2*atan(slope/sqrt(shape))/sqrt(shape)
+  elseif shape == 0
+    inverse = -2/slope
+  else
+    root = sqrt(-shape)
+    inverse = (ln(abs(x + (b - root)/(2*a))) - ln(abs(x + (b + root)/(2*a))))/root
+  end
+  return p*ln(abs(quadratic))/(2*a) + rest*inverse
+end
+
+# ---- Substitution: if the formula is g(u)*u', integrate g(u) over u ----
+
+function integrate_by_substitution(formula, x, attempts)
+  t = make_hidden_unknown(attempts)
+  for inner in list_parts(formula)
+    if not is_free(inner, x) and not is_same(inner, x) and not is_same(inner, formula)
+      slope = simplify(derive(inner, x))
+      if not is_same(slope, 0)
+        outer = replace(simplify(formula/slope), inner, t)
+        if is_free(outer, x)
+          result = find_integral(outer, t, attempts)
+          if result != nothing
+            return replace(result, t, inner)
+          end
+        end
+      end
+    end
+  end
+  return nothing
+end
+
+# ---- Parts: the integral of u*v' is u*v minus the integral of u'*v ----
+
+function integrate_by_parts(formula, x, attempts)
+  for u in list_factors(formula)
+    if becomes_simpler(u, x)
+      v = find_integral(formula/u, x, attempts)
+      if v != nothing
+        rest = find_integral(expand(simplify(derive(u, x)*v)), x, attempts)
+        if rest != nothing
+          return u*v - rest
+        end
+      end
+    end
+  end
+  return nothing
+end
+
+# True for the factors worth deriving.
+function becomes_simpler(u, x)
+  match u
+    ln(v) => true
+    ln(v)^n => is_integer(n) and n > 0
+    atan(v) => true
+    v^n if is_same(v, x) => is_integer(n) and n > 0
+    _ => is_same(u, x)
+  end
+end

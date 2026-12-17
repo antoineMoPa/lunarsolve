@@ -1,0 +1,65 @@
+# Run with: lunarsolve examples/tour.math
+
+unknown x, y
+
+# Functions work on numbers and on unknowns.
+f(x) = 3*x^2 + 1/4
+f(1/2)                      # 1
+f(y)                        # 3*y^2 + 1/4
+
+# Derivatives
+derive(1/x)                 # -1/x^2
+derive(x^2*y, y)            # x^2
+derive(x^x)                 # x^x*(ln(x) + 1)
+
+# Integrals, without the + C
+integrate(1/x)                     # ln(abs(x))
+integrate(x^2*sin(x))              # -x^2*cos(x) + 2*x*sin(x) + 2*cos(x)
+
+# Results come out simplified. expand multiplies out.
+(x**2 - 1)/(x - 1)                 # x + 1
+expand((x + 1)^3)                  # x^3 + 3*x^2 + 3*x + 1
+
+# Loops, conditions and exact numbers of any size
+function fact(n)
+  result = 1
+  for k in 1..n
+    result = result*k
+  end
+  return result
+end
+fact(30)                    # 265252859812191058636308480000000
+
+function collatz(n)
+  steps = [n]
+  while n != 1
+    if floor(n/2) == n/2
+      n = n/2
+    else
+      n = 3*n + 1
+    end
+    steps = append(steps, n)
+  end
+  return steps
+end
+collatz(6)                  # [6, 3, 10, 5, 16, 8, 4, 2, 1]
+
+# == is an equation when the answer depends on an unknown.
+2*x + 3 == 7                # 2*x + 3 == 7
+x + 1 == x                  # false
+
+# match takes formulas apart.
+function count_operations(formula)
+  match formula
+    a + b => count_operations(a) + count_operations(b) + 1
+    a*b => count_operations(a) + count_operations(b) + 1
+    a^b => count_operations(a) + count_operations(b) + 1
+    _ => 0
+  end
+end
+count_operations(3*x^2 + y)           # 3
+
+# Rarely needed: teach derive a function of your own.
+unknown tan(x)
+rule derive(tan(u), x) => (1 + tan(u)^2)*derive(u, x)
+derive(tan(x^2))            # 2*x*(tan(x^2)^2 + 1)

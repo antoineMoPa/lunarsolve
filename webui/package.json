@@ -1,0 +1,23 @@
+{
+  "name": "lunarsolve-webui",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "check": "tsc",
+    "build": "tsc && node scripts/build.ts",
+    "test": "tsc && node --test 'tests/unit/*.test.ts'",
+    "test:browser": "cargo build --release --manifest-path ../vm/Cargo.toml && node --test 'tests/browser/*.test.ts'"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "katex": "^0.19.1",
+    "three": "^0.187.0"
+  }
+}

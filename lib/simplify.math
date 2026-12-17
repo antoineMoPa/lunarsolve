@@ -1,0 +1,193 @@
+# Rewrites a formula in a shorter way. The prompt and print() apply simplify to every result.
+
+# ---- Expanding: (x + 1)*(x - 1) -> x^2 - 1 ----
+
+function expand(formula)
+  match formula
+    u + v => expand(u) + expand(v)
+    u*v => expand_product(expand(u), expand(v))
+    u^n if is_integer(n) and n > 1 => expand_power(expand(u), n)
+    _ => formula
+  end
+end
+
+function expand_product(left, right)
+  match left
+    u + v => return expand_product(u, right) + expand_product(v, right)
+    _ => 0
+  end
+  match right
+    u + v => return expand_product(left, u) + expand_product(left, v)
+    _ => 0
+  end
+  return left*right
+end
+
+function expand_power(base, exponent)
+  if count_expanded_terms(base) == 1
+    return base^exponent
+  end
+  result = 1
+  for k in 1..exponent
+    result = expand_product(result, base)
+  end
+  return result
+end
+
+# How many terms expand would write before it merges them.
+function count_expanded_terms(formula)
+  match formula
+    u + v => count_expanded_terms(u) + count_expanded_terms(v)
+    u*v => count_expanded_terms(u)*count_expanded_terms(v)
+    u^n if is_integer(n) and n > 1 => count_power_terms(count_expanded_terms(u), n)
+    _ => 1
+  end
+end
+
+function count_power_terms(base_terms, exponent)
+  if base_terms == 1
+    return 1
+  end
+  if exponent > 100
+    return 1000000
+  end
+  return base_terms^exponent
+end
+
+# ---- Trigonometry: sin(u)^2 + cos(u)^2 -> 1 ----
+
+# Writes squared cosines with sines, or the opposite. Both write sin(2*u) and cos(2*u) with u.
+function rewrite_trigonometry(formula, removes_cosines)
+  match formula
+    cos(u)^n if removes_cosines and is_integer(n) and n > 1 => rewrite_trigonometry(cos(u)^(n - 2), true)*(1 - sin(u)^2)
+    sin(u)^n if not removes_cosines and is_integer(n) and n > 1 => rewrite_trigonometry(sin(u)^(n - 2), false)*(1 - cos(u)^2)
+    cos(2*u) if removes_cosines => 1 - 2*sin(u)^2
+    cos(2*u) => 2*cos(u)^2 - 1
+    sin(2*u) => 2*sin(u)*cos(u)
+    u + v => rewrite_trigonometry(u, removes_cosines) + rewrite_trigonometry(v, removes_cosines)
+    u*v => rewrite_trigonometry(u, removes_cosines)*rewrite_trigonometry(v, removes_cosines)
+    _ => formula
+  end
+end
+
+# ---- Fractions: 1/x + 1/y -> (x + y)/(x*y), and (x^2 - 1)/(x - 1) -> x + 1 ----
+
+# Returns [numerator, denominator]
+function split_fraction(formula)
+  match formula
+    u + v => add_fractions(split_fraction(u), split_fraction(v))
+    u*v => multiply_fractions(split_fraction(u), split_fraction(v))
+    u^n if is_integer(n) and n < 0 => swap_fraction(split_fraction(u^(-n)))
+    u^n if is_integer(n) and n <= 20 => raise_fraction(split_fraction(u), n)
+    _ => [formula, 1]
+  end
+end
+
+add_fractions(a, b) = [a[1]*b[2] + b[1]*a[2], a[2]*b[2]]
+multiply_fractions(a, b) = [a[1]*b[1], a[2]*b[2]]
+raise_fraction(a, n) = [a[1]^n, a[2]^n]
+swap_fraction(a) = [a[2], a[1]]
+
+function combine_fractions(formula)
+  parts = split_fraction(formula)
+  if count_expanded_terms(parts[1]) > 200 or count_expanded_terms(parts[2]) > 200
+    return formula
+  end
+  top = expand(parts[1])
+  bottom = expand(parts[2])
+  names = variables([top, bottom])
+  if length(names) == 1
+    return divide_common_factor(top, bottom, names[1])
+  end
+  return top/bottom
+end
+
+function divide_common_factor(top, bottom, x)
+  top_list = coefficients(top, x)
+  bottom_list = coefficients(bottom, x)
+  if top_list == nothing or bottom_list == nothing or length(top_list) == 0
+    return top/bottom
+  end
+  factor = find_common_factor(top_list, bottom_list)
+  new_top = build_polynomial(divide_polynomials(top_list, factor)[1], x)
+  new_bottom = build_polynomial(divide_polynomials(bottom_list, factor)[1], x)
+  # A leading 1 at the bottom gives every fraction one single form.
+  scale = coefficients(new_bottom, x)[1]
+  return expand(new_top/scale)/expand(new_bottom/scale)
+end
+
+# ---- Polynomials as lists of coefficients, highest power first: 2*x^2 + 1 is [2, 0, 1] ----
+
+# Returns [quotient, remainder]. The divisor must not be [].
+function divide_polynomials(top, bottom)
+  quotient = []
+  while length(top) >= length(bottom)
+    ratio = top[1]/bottom[1]
+    quotient = append(quotient, ratio)
+    next = []
+    for k in 2..length(top)
+      value = top[k]
+      if k <= length(bottom)
+        value = value - ratio*bottom[k]
+      end
+      next = append(next, value)
+    end
+    top = next
+  end
+  return [quotient, remove_leading_zeros(top)]
+end
+
+function remove_leading_zeros(list)
+  result = []
+  for value in list
+    if length(result) > 0 or value != 0
+      result = append(result, value)
+    end
+  end
+  return result
+end
+
+# Euclid's algorithm
+function find_common_factor(a, b)
+  while length(b) > 0
+    remainder = divide_polynomials(a, b)[2]
+    a = b
+    b = remainder
+  end
+  return a
+end
+
+function build_polynomial(list, x)
+  result = 0
+  for value in list
+    result = expand(result*x) + value
+  end
+  return result
+end
+
+# ---- simplify ----
+
+function choose_shorter(a, b)
+  if count_parts(b) < count_parts(a)
+    return b
+  end
+  return a
+end
+
+# Tries a few ways to write the formula and keeps the shortest.
+function simplify_formula(formula)
+  formula = simplify_operands(formula)
+  if count_parts(formula) < 4 or count_expanded_terms(formula) > 200
+    return formula
+  end
+  expanded = expand(formula)
+  best = choose_shorter(formula, expanded)
+  if contains_call(expanded, "cos") or contains_call(expanded, "sin")
+    best = choose_shorter(best, expand(rewrite_trigonometry(expanded, true)))
+    best = choose_shorter(best, expand(rewrite_trigonometry(expanded, false)))
+  end
+  if count_parts(formula) <= 60
+    best = choose_shorter(best, combine_fractions(formula))
+  end
+  return best
+end

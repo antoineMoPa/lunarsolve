@@ -1,0 +1,48 @@
+; The math language. (run-math "unknown x; derive(1/x)") -> "-1/x^2"
+
+(load "translator.lisp")
+(load "library.lisp")
+(load "plots.lisp")
+(load-text calculus-source "calculus.math")
+(load-text simplify-source "simplify.math")
+(load-text integrals-source "integrals.math")
+
+(define run-tree
+  (function (tree) ((compile-code (translate-program tree)))))
+
+(define run-program
+  (function (text) (run-tree (parse-math text))))
+
+; Runs a file like a notebook: each top level statement shows its value, as in the prompt.
+(define run-file
+  (function (text)
+    (set collects-outputs false)
+    (run-statements text)))
+
+; Runs a cell of the web page. cell-outputs then holds what it shows.
+(define run-cell
+  (function (text)
+    (set collects-outputs true)
+    (set cell-outputs '())
+    (run-statements text)))
+
+(define run-statements
+  (function (text)
+    (define statements (rest (parse-math text)))
+    (while (not (is-empty statements))
+      (define value (run-tree (first statements)))
+      (if (not (= value nothing)) (show-output value))
+      (set statements (rest statements)))))
+
+; Returns the text of the last value, or nothing.
+(define run-math
+  (function (text)
+    (define value (run-program text))
+    (if (= value nothing) nothing (show-value value))))
+
+; The library defines its own names here, and programs cannot replace them later.
+(set is-loading-library true)
+(run-program calculus-source)
+(run-program simplify-source)
+(run-program integrals-source)
+(set is-loading-library false)

@@ -1,0 +1,25 @@
+import katex from "katex";
+
+import { createButton, createElement } from "../shared/dom_helpers.ts";
+import type { FormulaText } from "../engine/engine_client.ts";
+
+/** Writes the plain text instead if KaTeX cannot read the formula. */
+export function renderFormulaInto(element: HTMLElement, formula: FormulaText, displayMode: boolean): void {
+  try {
+    katex.render(formula.latex, element, { displayMode, throwOnError: true, strict: "ignore", maxExpand: 10000 });
+  } catch {
+    element.textContent = formula.text;
+  }
+}
+
+export function createFormulaView(formula: FormulaText): HTMLElement {
+  const body = createElement("div", { class: "formula-body" });
+  renderFormulaInto(body, formula, true);
+  const copy = createButton("copy", "formula-copy", () => {
+    void navigator.clipboard.writeText(formula.text).then(() => {
+      copy.textContent = "copied";
+      setTimeout(() => (copy.textContent = "copy"), 1200);
+    });
+  }, "Copy as code");
+  return createElement("div", { class: "formula" }, body, copy);
+}

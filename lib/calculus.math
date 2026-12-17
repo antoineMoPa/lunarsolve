@@ -1,0 +1,21 @@
+# Derivatives. Formulas have no minus or division here:
+# a - b is a + -1*b, and a/b is a*b^-1.
+#
+# The first rule that fits wins. Programs can add rules for their own functions:
+#   unknown tan(x)
+#   rule derive(tan(u), x) => (1 + tan(u)^2)*derive(u, x)
+
+rule derive(c, x) if not is_unknown(x) => error("derive needs an unknown as its second argument")
+rule derive(c, x) if is_free(c, x) => 0
+rule derive(x, x) => 1
+rule derive(u + v, x) => derive(u, x) + derive(v, x)
+rule derive(u*v, x) => derive(u, x)*v + u*derive(v, x)
+rule derive(u^n, x) if is_free(n, x) => n*u^(n - 1)*derive(u, x)
+rule derive(u^v, x) => u^v*(derive(v, x)*ln(u) + v*derive(u, x)/u)
+rule derive(sin(u), x) => cos(u)*derive(u, x)
+rule derive(cos(u), x) => -sin(u)*derive(u, x)
+rule derive(exp(u), x) => exp(u)*derive(u, x)
+rule derive(ln(abs(u)), x) => derive(u, x)/u
+rule derive(ln(u), x) => derive(u, x)/u
+rule derive(abs(u), x) => abs(u)*derive(u, x)/u
+rule derive(atan(u), x) => derive(u, x)/(u^2 + 1)

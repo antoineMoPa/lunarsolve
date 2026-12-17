@@ -1,0 +1,40 @@
+//! The files of /lib, built into the executable so that it runs from anywhere.
+
+use std::path::{Path, PathBuf};
+
+const BUILT_IN_DIRECTORY: &str = "<built-in>";
+
+macro_rules! include_library {
+    ($($name:literal),* $(,)?) => {
+        [$(($name, include_str!(concat!("../../lib/", $name)))),*]
+    };
+}
+
+const FILES: [(&str, &str); 13] = include_library![
+    "calculus.math",
+    "formatter.lisp",
+    "integrals.math",
+    "latex.lisp",
+    "library.lisp",
+    "lists.lisp",
+    "math.lisp",
+    "parser.lisp",
+    "plots.lisp",
+    "simplify.lisp",
+    "simplify.math",
+    "tokenizer.lisp",
+    "translator.lisp",
+];
+
+pub fn build_main_path() -> PathBuf {
+    Path::new(BUILT_IN_DIRECTORY).join("math.lisp")
+}
+
+/// Returns None for a path outside the built-in directory, or for an unknown file.
+pub fn find_built_in_file(path: &Path) -> Option<&'static str> {
+    let name = path.strip_prefix(BUILT_IN_DIRECTORY).ok()?.to_str()?;
+    FILES
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, text)| *text)
+}
