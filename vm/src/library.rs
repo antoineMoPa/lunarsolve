@@ -10,9 +10,11 @@ macro_rules! include_library {
     };
 }
 
-const FILES: [(&str, &str); 17] = include_library![
+const FILES: [(&str, &str); 19] = include_library![
     "activations.lisp",
     "calculus.math",
+    "complex.lisp",
+    "complex_plots.lisp",
     "discrete.lisp",
     "formatter.lisp",
     "integrals.math",

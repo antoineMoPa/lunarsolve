@@ -402,6 +402,7 @@
   expand((x + 1)^3)
   plot(sin(x))                graph, in lunarsolve --web. A range: plot(sin(x), -5, 5)
   plot(x^2 + y^2 + z^2 == 4)  surface of an equation
+  plot_complex(z^2 - 1)       colors of a complex formula. fractal(z^2 + c): Mandelbrot set
   f(n) = n^2 + 1              your own function
   f(5)
   function sum_to(n)          a longer one
@@ -420,7 +421,7 @@ Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factor
 Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softmax
 Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
   inverse rank solve matmul
-Constants: e pi
+Constants: e pi i (the imaginary unit: (1 + 2i)*(3 - i), sqrt(-4), re im conj arg abs)
 Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
 Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")
 
@@ -432,4 +433,5 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
     binomial fibonacci totient power_mod inverse_mod bezout
     dot cross norm transpose identity zeros size trace det inverse rank solve matmul
     fft ifft fft2 ifft2 convolve convolve2d filter moving_average blur_kernel sobel_x sobel_y
-    load_image load_image_rgb load_sound show_image play_sound))
+    load_image load_image_rgb load_sound show_image play_sound
+    re im conj arg rationalize_imaginary plot_complex fractal))

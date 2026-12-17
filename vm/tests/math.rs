@@ -75,7 +75,7 @@ fn simplifies_formulas() {
         ("sqrt(x^2)", "sqrt(x^2)"),
         ("sqrt(8)", "2*sqrt(2)"),
         ("sqrt(6)/2", "sqrt(6)/2"),
-        ("sqrt(-3)", "sqrt(-3)"),
+        ("sqrt(-3)", "sqrt(3)*i"),
         ("1/sqrt(2)", "sqrt(2)/2"),
         ("8^(1/3)", "2"),
         ("sqrt(4*x)", "2*sqrt(x)"),

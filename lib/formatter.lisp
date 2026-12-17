@@ -21,6 +21,7 @@
   (function (expression)
     (if (is-call-to '+ expression) (format-sum (rest expression))
     (if (is-pi expression) "pi"
+    (if (= expression 'ⅈ) "i"
     (if (= expression '(exp 1)) "e"
     (if (is-call-to 'plot expression)
         (join-texts "plot of "
@@ -48,7 +49,7 @@
         (join-texts (format-value (first expression))
                     "("
                     (join-with ", " (map-items format-math (rest expression)))
-                    ")")))))))))))))
+                    ")"))))))))))))))
 
 ; Adds parentheses around an expression that binds less tightly than its surroundings.
 (define format-operand

@@ -1,9 +1,12 @@
 // The API of vm/src/web.
 
 export type Range = [start: number, end: number];
-export type PlotShape = "curves" | "contours" | "heights" | "surfaces";
+export type PlotShape = "curves" | "contours" | "heights" | "surfaces" | "complex" | "fractal";
 
 export interface FormulaText { text: string; latex: string }
+
+/** A complex formula that the graphics card draws: a GLSL vec2 expression of v0 (z) and v1 (c). */
+export interface ShaderFormula extends FormulaText { glsl?: string; iterations?: number; isJulia?: boolean }
 
 export interface PlotDescription {
   kind: "plot";
@@ -11,7 +14,9 @@ export interface PlotDescription {
   shape: PlotShape;
   axes: string[];
   ranges: Range[];
-  items: FormulaText[];
+  items: ShaderFormula[];
+  /** The GLSL functions of the complex plots. */
+  shaderHelpers?: string;
 }
 
 /** Pixels are base64: rows of 1 (gray) or 3 (red, green, blue) bytes per pixel. */

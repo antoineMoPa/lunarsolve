@@ -96,7 +96,7 @@
     (if (= tree true) true (list 'check-condition (translate tree)))))
 
 ; These take any number of arguments, as one list.
-(define variadic-names '(plot gcd pgcd lcm ppcm))
+(define variadic-names '(plot plot_complex fractal gcd pgcd lcm ppcm))
 
 (define translate-call
   (function (callee arguments)

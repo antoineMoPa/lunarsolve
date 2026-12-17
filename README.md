@@ -33,6 +33,13 @@ x + x + 3                  # 2*x + 3
 (x^2 - 1)/(x - 1)          # x + 1
 expand((x + 1)^2)          # x^2 + 2*x + 1
 
+# Complex numbers (i is the imaginary unit)
+(1 + 2i)*(3 - i)           # 5 + 5*i
+1/(1 + i)                  # 1/2 - i/2
+sqrt(-4)                   # 2*i
+exp(i*pi)                  # -1
+abs(3 + 4i)                # 5, also re im conj arg
+
 # Calculus
 derive(1/x)                # -1/x^2
 derive(x^2*y, y)           # x^2
@@ -61,6 +68,10 @@ plot(x^2 + y^2 == 4)       # a circle
 plot(x*y)                  # a surface, z = x*y
 unknown z
 plot(x^2 + y^2 + z^2 == 4) # a sphere
+unknown z, c
+plot_complex((z^2 - 1)/(z^2 + z + 1))   # domain coloring, drawn by the GPU
+fractal(z^2 + c)                        # the Mandelbrot set
+fractal(z^2 + (-4/5 + 39/250*i), 300)   # a Julia set, 300 iterations
 
 # Activation functions (exact on numbers, item by item on lists)
 relu(-3)                   # 0

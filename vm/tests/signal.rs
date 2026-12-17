@@ -57,12 +57,9 @@ fn computes_known_transforms() {
     ] {
         assert_eq!(run_one(source), expected, "{source}");
     }
-    // Real input with a complex answer keeps the form re + im*ⅈ.
-    let spectrum = run_one("fft([1, 2, 3, 4])");
-    assert!(
-        spectrum.starts_with("[10,") && spectrum.contains('ⅈ'),
-        "{spectrum}"
-    );
+    // Real input with a complex answer.
+    assert_eq!(run_one("fft([1, 2, 3, 4])"), "[10, -2 + 2*i, -2, -2 - 2*i]");
+    assert_eq!(run_one("ifft(fft([1, 2, 3, 4]))"), "[1, 2, 3, 4]");
 }
 
 #[test]

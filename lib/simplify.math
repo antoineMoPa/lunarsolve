@@ -177,6 +177,7 @@ end
 # Tries a few ways to write the formula and keeps the shortest.
 function simplify_formula(formula)
   formula = simplify_operands(formula)
+  formula = rationalize_imaginary(formula)
   if count_parts(formula) < 4 or count_expanded_terms(formula) > 200
     return formula
   end
