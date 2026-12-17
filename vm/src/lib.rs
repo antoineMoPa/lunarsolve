@@ -1,5 +1,6 @@
 //! source text -> reader -> loader -> values -> compiler -> bytecode -> machine
 
+pub mod activations;
 pub mod bytecode;
 pub mod compiler;
 pub mod discrete;

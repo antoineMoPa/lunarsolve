@@ -292,7 +292,9 @@
     (if (= operation '^) (build-power (first operands) (get-second operands))
     (if (contains-item '(sin cos exp ln abs atan) operation)
         (build-function-call operation operands)
-        (prepend operation operands)))))))
+    (if (contains-item activation-names operation)
+        (build-activation-call operation operands)
+        (prepend operation operands))))))))
 
 (define math:replace
   (function (formula part replacement)
@@ -403,6 +405,7 @@
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial
   fibonacci totient power_mod inverse_mod bezout
+Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softmax
 Constants: e pi
 Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
 Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")
