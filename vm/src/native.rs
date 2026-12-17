@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 
 use crate::list::List;
 use crate::rational::Rational;
+use crate::signal::SignalFunction;
 use crate::value::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,6 +43,8 @@ pub enum Native {
     Print,
     /// Exact integer functions, picked by a symbol: (discrete-math 'gcd 12 18).
     DiscreteMath,
+    /// FFT, filters and media loading, in signal/.
+    Signal(SignalFunction),
 }
 
 const NAMES: [(&str, Native); 32] = [
@@ -85,9 +88,13 @@ impl Native {
             .iter()
             .find(|(known, _)| *known == name)
             .map(|(_, native)| *native)
+            .or_else(|| SignalFunction::find_by_name(name).map(Native::Signal))
     }
 
     pub fn get_name(self) -> &'static str {
+        if let Native::Signal(function) = self {
+            return function.get_name();
+        }
         NAMES
             .iter()
             .find(|(_, known)| *known == self)
@@ -98,6 +105,11 @@ impl Native {
         self.compute_result(arguments)
             .map_err(|message| match self {
                 Native::Fail | Native::DiscreteMath => message,
+                // signal-load-image fails as load_image, the name programs use.
+                Native::Signal(function) => {
+                    let name = function.get_name().trim_start_matches("signal-").replace('-', "_");
+                    format!("{name}: {message}")
+                }
                 _ => format!("{}: {message}", self.get_name()),
             })
     }
@@ -159,6 +171,7 @@ impl Native {
                 Ok(Value::Number(expect_number(number)?.round_down()))
             }
             Native::DiscreteMath => crate::discrete::call_discrete_function(arguments),
+            Native::Signal(function) => function.call_with(arguments),
             Native::CompileCode => Err("only the machine can compile".to_string()),
             Native::Fail => Err(join_for_reading(arguments)),
             Native::CountItems => {

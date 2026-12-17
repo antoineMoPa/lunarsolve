@@ -20,7 +20,12 @@
     (or (is-number value) (is-symbol value)
         (and (is-list value)
              (not (is-call-to '[] value)) (not (is-call-to 'plot value))
+             (not (is-media value))
              (not (is-comparison value))))))
+
+; show_image and play_sound build (image matrix) and (sound rate vector).
+(define is-media
+  (function (value) (or (is-call-to 'image value) (is-call-to 'sound value))))
 
 (define expect-formula
   (function (value)
@@ -371,11 +376,13 @@
   (function (value)
     (if collects-outputs
         (set cell-outputs (prepend (describe-output (math:simplify value)) cell-outputs))
-        (print (show-value value)))))
+        (if (is-media value)
+            (print (signal-describe-media value))
+            (print (show-value value))))))
 
 (define describe-output
   (function (value)
-    (if (is-call-to 'plot value) value
+    (if (or (is-call-to 'plot value) (is-media value)) value
     (if (is-text value) (list 'text value)
         (list 'formula (format-math value) (format-latex value))))))
 
@@ -404,6 +411,7 @@
     end
     return total
   end
+  fft([1, 2, 3, 4])           FFT, filters: also load_image, show_image, play_sound
   save(\"play.math\")           write this session to a file. Run it: lunarsolve play.math
 
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
@@ -422,4 +430,6 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
     count_parts contains_call simplify_operands make_hidden_unknown plot save π
     gcd pgcd lcm ppcm mod quotient is_prime next_prime primes factor divisors factorial
     binomial fibonacci totient power_mod inverse_mod bezout
-    dot cross norm transpose identity zeros size trace det inverse rank solve matmul))
+    dot cross norm transpose identity zeros size trace det inverse rank solve matmul
+    fft ifft fft2 ifft2 convolve convolve2d filter moving_average blur_kernel sobel_x sobel_y
+    load_image load_image_rgb load_sound show_image play_sound))

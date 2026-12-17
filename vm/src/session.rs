@@ -7,6 +7,7 @@ use crate::error::Error;
 use crate::library::build_main_path;
 use crate::machine::Machine;
 use crate::plot::Plot;
+use crate::signal::media::Media;
 use crate::value::Value;
 
 pub struct Session {
@@ -17,6 +18,7 @@ pub enum Output {
     Formula { text: String, latex: String },
     Text(String),
     Plot(Plot),
+    Media(Media),
 }
 
 /// What one input produced. Outputs from before an error are kept.
@@ -140,6 +142,9 @@ fn read_output(value: &Value) -> Result<Output, String> {
             text: text.format_for_reading(),
             latex: latex.format_for_reading(),
         }),
+        [Value::Symbol(kind), ..] if matches!(&**kind, "image" | "sound") => {
+            Media::read_value(value).map(Output::Media)
+        }
         _ => Plot::read_value(value).map(Output::Plot),
     }
 }

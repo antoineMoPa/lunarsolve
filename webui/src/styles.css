@@ -44,6 +44,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .formula:hover .formula-copy, .formula-copy:focus-visible { opacity: 1; }
 .formula-copy:hover { color: var(--text); }
 .output-text { white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 0; font: 12.5px/19px var(--mono); }
+.output-media { margin: 8px 0; }
+.output-image { display: block; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; max-width: 100%; }
+.output-media audio { display: block; max-width: 100%; }
+.media-caption { color: var(--dim); font: 11.5px/18px var(--mono); padding-top: 3px; }
 .error { color: var(--red); padding: 4px 0; overflow-wrap: anywhere; }
 .error .button { margin-left: 10px; color: var(--text); }
 

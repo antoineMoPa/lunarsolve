@@ -15,6 +15,7 @@ pub fn describe_cell_result(result: CellResult, plots: &mut Vec<Plot>) -> Json {
             Output::Formula { text, latex } => {
                 json!({ "kind": "formula", "text": text, "latex": latex })
             }
+            Output::Media(media) => media.describe_as_json(),
             Output::Plot(plot) => {
                 let description = describe_plot(&plot, plots.len());
                 plots.push(plot);

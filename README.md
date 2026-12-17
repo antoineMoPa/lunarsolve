@@ -90,6 +90,17 @@ sum_even(10)               # 30
 list = [1, x, 3]
 list[2]                    # x
 length(list)               # 3
+
+# Signal processing
+fft([1, 2, 1, 2])          # [6, 0, -2, 0]. Results are rounded to 1e-9
+ifft(fft([1, 2, 3]))       # [1, 2, 3]
+convolve([1, 2, 3], [1, 1])                  # [1, 3, 5, 3]
+moving_average([1, 2, 3, 4], 2)              # [1/2, 3/2, 5/2, 7/2]
+filter([1], [1, -1/2], [1, 0, 0, 0])         # [1, 1/2, 1/4, 1/8]
+m = load_image("photo.png")     # gray 0..255, longest side at most 256
+show_image(convolve2d(m, blur_kernel(5)))    # shown in the web page
+v = load_sound("a.wav")         # [sample rate, samples], first 65536 samples
+play_sound(v[2], v[1])
 ```
 
 In the prompt, `help` shows more, and `save("play.math")` writes your session to a file.
