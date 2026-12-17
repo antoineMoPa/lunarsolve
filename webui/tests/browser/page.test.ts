@@ -76,6 +76,15 @@ test("shows formulas with KaTeX", async () => {
   await takeScreenshot("formulas");
 });
 
+test("shows matrices as KaTeX matrices", async () => {
+  await runSource("unknown a, b, c, d");
+  const cell = await runSource("inverse([[a, b], [c, d]])");
+  await cell.locator(".katex").waitFor();
+  assert.ok((await cell.locator(".katex .mtable").count()) >= 1, "the matrix is a table");
+  assert.ok((await cell.locator(".katex .delimsizing, .katex .minner").count()) >= 1, "it has brackets");
+  await takeScreenshot("matrix");
+});
+
 test("adds a line inside an unfinished block", async () => {
   await newInput().fill("function double(n)");
   await newInput().press("Enter");

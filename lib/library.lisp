@@ -5,6 +5,7 @@
 ; as plots.lisp describes it.
 
 (load "formatter.lisp")
+(load "matrices.lisp")
 
 ; ---- Checks ----
 
@@ -51,12 +52,14 @@
 (define add
   (function (left right)
     (if (are-numbers left right) (+ left right)
-        (add-formulas (expect-formula left) (expect-formula right)))))
+    (if (or (is-math-list left) (is-math-list right)) (add-lists left right)
+        (add-formulas (expect-formula left) (expect-formula right))))))
 
 (define multiply
   (function (left right)
     (if (are-numbers left right) (* left right)
-        (build-product (list (expect-formula left) (expect-formula right))))))
+    (if (or (is-math-list left) (is-math-list right)) (multiply-lists left right)
+        (build-product (list (expect-formula left) (expect-formula right)))))))
 
 (define subtract
   (function (left right)
@@ -67,7 +70,8 @@
 
 (define raise
   (function (base exponent)
-    (build-power (expect-formula base) (expect-formula exponent))))
+    (if (is-math-list base) (raise-matrix base exponent)
+        (build-power (expect-formula base) (expect-formula exponent)))))
 
 ; ---- Comparisons ----
 ; Each returns true, false, or the comparison itself when it depends on an unknown.
@@ -406,6 +410,8 @@ Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan fl
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial
   fibonacci totient power_mod inverse_mod bezout
 Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softmax
+Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
+  inverse rank solve matmul
 Constants: e pi
 Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
 Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")
@@ -415,4 +421,5 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
     append join print error help simplify replace variables coefficients list_factors list_parts
     count_parts contains_call simplify_operands make_hidden_unknown plot save π
     gcd pgcd lcm ppcm mod quotient is_prime next_prime primes factor divisors factorial
-    binomial fibonacci totient power_mod inverse_mod bezout))
+    binomial fibonacci totient power_mod inverse_mod bezout
+    dot cross norm transpose identity zeros size trace det inverse rank solve matmul))

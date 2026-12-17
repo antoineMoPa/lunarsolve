@@ -46,6 +46,14 @@ power_mod(4, 13, 497)      # 445
 bezout(240, 46)            # [2, -9, 47], u*a + v*b = g
 factorial(50)              # also binomial, fibonacci, totient, divisors, primes
 
+# Vectors and matrices
+m = [[1, 2], [3, 4]]
+m * m                      # [[7, 10], [15, 22]]
+det(m)                     # -2
+inverse(m)                 # [[-2, 1], [3/2, -1/2]]
+solve(m, [5, 6])           # [-4, 9/2]
+det([[a, b], [c, d]])      # a*d - b*c   (with unknown a, b, c, d)
+
 # Plots, in lunarsolve --web
 plot([sin(x), x/3])
 plot(sin(pi*x), -2, 2)     # from -2 to 2
