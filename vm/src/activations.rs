@@ -1,0 +1,100 @@
+//! Activation functions on floating point numbers, for plots. Mirrors lib/activations.lisp.
+
+pub fn relu(x: f64) -> f64 {
+    x.max(0.0)
+}
+
+/// 0 below zero, 1 from zero up.
+pub fn step(x: f64) -> f64 {
+    if x < 0.0 {
+        0.0
+    } else {
+        1.0
+    }
+}
+
+pub fn leaky_relu(x: f64, slope: f64) -> f64 {
+    if x >= 0.0 {
+        x
+    } else {
+        slope * x
+    }
+}
+
+pub fn elu(x: f64, scale: f64) -> f64 {
+    if x >= 0.0 {
+        x
+    } else {
+        scale * x.exp_m1()
+    }
+}
+
+pub fn sigmoid(x: f64) -> f64 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+/// ln(1 + e^x) without overflow.
+pub fn softplus(x: f64) -> f64 {
+    x.max(0.0) + (-x.abs()).exp().ln_1p()
+}
+
+pub fn silu(x: f64) -> f64 {
+    x * sigmoid(x)
+}
+
+pub fn gelu(x: f64) -> f64 {
+    0.5 * x * (1.0 + erf(x / std::f64::consts::SQRT_2))
+}
+
+/// The error function, accurate to about 1e-12.
+pub fn erf(x: f64) -> f64 {
+    if x.is_nan() {
+        return x;
+    }
+    let size = x.abs();
+    let value = if size < 2.5 {
+        // Taylor series: 2/sqrt(pi) * sum (-1)^n x^(2n+1) / (n! (2n+1))
+        let square = size * size;
+        let mut term = size;
+        let mut sum = size;
+        for n in 1..80 {
+            term *= -square / n as f64;
+            let addition = term / (2 * n + 1) as f64;
+            sum += addition;
+            if addition.abs() < 1e-17 {
+                break;
+            }
+        }
+        2.0 / std::f64::consts::PI.sqrt() * sum
+    } else if size > 6.0 {
+        1.0
+    } else {
+        // Continued fraction of erfc: e^-x² / (sqrt(pi) (x + (1/2)/(x + 1/(x + (3/2)/(x + ...)))))
+        let mut fraction = size;
+        for k in (1..=60).rev() {
+            fraction = size + (k as f64 / 2.0) / fraction;
+        }
+        1.0 - (-size * size).exp() / (std::f64::consts::PI.sqrt() * fraction)
+    };
+    value.copysign(x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn computes_the_error_function() {
+        for (x, expected) in [
+            (0.0, 0.0),
+            (0.5, 0.5204998778130465),
+            (1.0, 0.8427007929497149),
+            (2.0, 0.9953222650189527),
+            (2.5, 0.9995930479825550),
+            (3.0, 0.9999779095030014),
+            (-1.0, -0.8427007929497149),
+        ] {
+            assert!((erf(x) - expected).abs() < 1e-9, "erf({x}) = {}", erf(x));
+        }
+    }
+}

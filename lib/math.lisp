@@ -3,6 +3,7 @@
 (load "translator.lisp")
 (load "library.lisp")
 (load "plots.lisp")
+(load "activations.lisp")
 (load-text calculus-source "calculus.math")
 (load-text simplify-source "simplify.math")
 (load-text integrals-source "integrals.math")

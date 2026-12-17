@@ -46,6 +46,13 @@ plot(x*y)                  # a surface, z = x*y
 unknown z
 plot(x^2 + y^2 + z^2 == 4) # a sphere
 
+# Activation functions (exact on numbers, item by item on lists)
+relu(-3)                   # 0
+sigmoid(0)                 # 1/2
+softmax([0, 0])            # [1/2, 1/2]
+derive(sigmoid(x))         # (-sigmoid(x) + 1)*sigmoid(x)
+plot([relu(x), gelu(x), sigmoid(x)], -4, 4)
+
 # Functions
 f(n) = n^2 + 1
 f(5)                       # 26

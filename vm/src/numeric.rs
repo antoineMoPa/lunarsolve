@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use crate::activations;
 use crate::value::Value;
 
 /// One step of a stack program.
@@ -16,6 +17,7 @@ enum Step {
     RaiseToInteger(i32),
     Raise,
     Apply(fn(f64) -> f64),
+    Apply2(fn(f64, f64) -> f64),
 }
 
 pub struct NumericFunction {
@@ -50,6 +52,10 @@ impl NumericFunction {
                     pop_number(stack).powf(exponent)
                 }
                 Step::Apply(function) => function(pop_number(stack)),
+                Step::Apply2(function) => {
+                    let second = pop_number(stack);
+                    function(pop_number(stack), second)
+                }
             };
             stack.push(value);
         }
@@ -100,6 +106,16 @@ fn compile_steps(formula: &Value, names: &[Rc<str>], steps: &mut Vec<Step>) -> R
                 ("ln", 1) => Step::Apply(f64::ln),
                 ("abs", 1) => Step::Apply(f64::abs),
                 ("atan", 1) => Step::Apply(f64::atan),
+                ("relu", 1) => Step::Apply(activations::relu),
+                ("step", 1) => Step::Apply(activations::step),
+                ("sigmoid", 1) => Step::Apply(activations::sigmoid),
+                ("tanh", 1) => Step::Apply(f64::tanh),
+                ("softplus", 1) => Step::Apply(activations::softplus),
+                ("gelu", 1) => Step::Apply(activations::gelu),
+                ("silu", 1) => Step::Apply(activations::silu),
+                ("erf", 1) => Step::Apply(activations::erf),
+                ("leaky_relu", 2) => Step::Apply2(activations::leaky_relu),
+                ("elu", 2) => Step::Apply2(activations::elu),
                 (name, _) => return Err(format!("cannot plot {name}: it has no numeric value")),
             });
         }

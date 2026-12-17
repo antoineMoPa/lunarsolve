@@ -103,7 +103,18 @@
     ; plot takes any number of arguments, as one list.
     (if (= callee 'plot)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
-        (prepend (translate callee) (map-items translate arguments))))))
+        (prepend (translate callee)
+          (map-items translate (add-default-arguments callee arguments)))))))
+
+; leaky_relu(x) means leaky_relu(x, 1/100).
+(define default-second-arguments '((leaky_relu 1/100) (elu 1)))
+
+(define add-default-arguments
+  (function (callee arguments)
+    (define found (keep-items (function (pair) (= (first pair) callee)) default-second-arguments))
+    (if (and (not (is-empty found)) (= (count-items arguments) 1))
+        (join-lists arguments (list (get-second (first found))))
+        arguments)))
 
 (define translate-declaration
   (function (declaration)
