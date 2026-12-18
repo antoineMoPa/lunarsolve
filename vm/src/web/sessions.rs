@@ -6,12 +6,9 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use lunarsolve::plot::{Plot, Shape};
+use lunarsolve::api::ApiSession;
 use lunarsolve::plotting::Range;
-use lunarsolve::session::Session;
-use serde_json::{json, Value as Json};
-
-use super::responses::describe_cell_result;
+use serde_json::Value as Json;
 
 /// Pages do not say when they close, so a new session replaces the least used one.
 const MAXIMUM_SESSION_COUNT: usize = 12;
@@ -32,7 +29,7 @@ enum Task {
         plot: usize,
         item: usize,
         ranges: Vec<Range>,
-        reply: Sender<Option<Shape>>,
+        reply: Sender<Option<Vec<u8>>>,
     },
 }
 
@@ -63,7 +60,7 @@ impl SessionHandle {
         plot: usize,
         item: usize,
         ranges: Vec<Range>,
-    ) -> Option<Option<Shape>> {
+    ) -> Option<Option<Vec<u8>>> {
         self.ask_session(|reply| Task::Sample {
             plot,
             item,
@@ -152,7 +149,7 @@ fn start_session_thread() -> Result<SessionHandle, String> {
     let (started, start) = channel();
     std::thread::Builder::new()
         .stack_size(STACK_SIZE)
-        .spawn(move || match Session::load_library() {
+        .spawn(move || match ApiSession::load_library() {
             Ok(session) => {
                 let stop_flag = session.get_stop_flag();
                 let _ = started.send(Ok(stop_flag.clone()));
@@ -168,8 +165,7 @@ fn start_session_thread() -> Result<SessionHandle, String> {
 }
 
 /// Ends when the pool and every request dropped their handle.
-fn serve_session(mut session: Session, stop_flag: &AtomicBool, tasks: &Receiver<Task>) {
-    let mut plots: Vec<Plot> = Vec::new();
+fn serve_session(mut session: ApiSession, stop_flag: &AtomicBool, tasks: &Receiver<Task>) {
     while let Ok(task) = tasks.recv() {
         // A page that left does not read its answer, so failing to send is fine.
         match task {
@@ -180,12 +176,7 @@ fn serve_session(mut session: Session, stop_flag: &AtomicBool, tasks: &Receiver<
             } => {
                 // A late stop must not end the next program.
                 stop_flag.store(false, Ordering::Relaxed);
-                let answer = if waits_for_end && session.needs_more_lines(&source) {
-                    json!({ "needsMoreLines": true })
-                } else {
-                    describe_cell_result(session.run_cell(&source), &mut plots)
-                };
-                let _ = reply.send(answer);
+                let _ = reply.send(session.run_cell_as_json(&source, waits_for_end));
             }
             Task::Split { program, reply } => {
                 let _ = reply.send(session.split_into_cells(&program));
@@ -196,10 +187,7 @@ fn serve_session(mut session: Session, stop_flag: &AtomicBool, tasks: &Receiver<
                 ranges,
                 reply,
             } => {
-                let shape = plots
-                    .get_mut(plot)
-                    .and_then(|plot| plot.sample_item(item, &ranges));
-                let _ = reply.send(shape);
+                let _ = reply.send(session.sample_plot_as_bytes(plot, item, &ranges));
             }
         }
     }

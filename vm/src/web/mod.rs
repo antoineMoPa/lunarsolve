@@ -1,7 +1,6 @@
 //! `lunarsolve --web`: serves the page of /webui, which build.rs bundles, and the small API
 //! that the page uses to run programs.
 
-mod responses;
 mod sessions;
 
 use std::io::Read;
@@ -11,7 +10,7 @@ use std::sync::Arc;
 use serde_json::{json, Value as Json};
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use responses::{encode_shape, read_ranges};
+use lunarsolve::api::read_ranges;
 use sessions::SessionPool;
 
 /// The browser keeps the notebook per address, so the port should not change between runs.
@@ -193,10 +192,10 @@ fn answer_action(action: &str, body: &Json, sessions: &SessionPool) -> Reply {
             match session.sample_plot(plot as usize, item as usize, ranges) {
                 None => ended(),
                 Some(None) => Reply::build_error(404, "this plot does not exist"),
-                Some(Some(shape)) => Reply {
+                Some(Some(body)) => Reply {
                     status: 200,
                     content_type: "application/octet-stream",
-                    body: encode_shape(&shape),
+                    body,
                 },
             }
         }

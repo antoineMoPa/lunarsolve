@@ -88,8 +88,21 @@ fn read_file(path: &Path) -> Result<String, Error> {
     if let Some(text) = find_built_in_file(path) {
         return Ok(text.to_string());
     }
+    read_user_file(path)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn read_user_file(path: &Path) -> Result<String, Error> {
     std::fs::read_to_string(path).map_err(|error| Error::Load {
         path: path.display().to_string(),
         message: error.to_string(),
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+fn read_user_file(path: &Path) -> Result<String, Error> {
+    Err(Error::Load {
+        path: path.display().to_string(),
+        message: "files are not available in the browser".to_string(),
     })
 }

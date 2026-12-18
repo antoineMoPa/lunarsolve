@@ -1,0 +1,6 @@
+[build]
+target = "wasm32-unknown-unknown"
+
+[target.wasm32-unknown-unknown]
+# Formulas can nest deeply, and Rust recurses on them.
+rustflags = ["-C", "link-arg=-zstack-size=67108864"]

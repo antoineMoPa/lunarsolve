@@ -1,10 +1,58 @@
-//! Converts results into what web/src/engine_client.ts reads.
+//! The API that the page reads (webui/src/engine/engine_client.ts): JSON for cells and plots,
+//! bytes for samples. `lunarsolve --web` serves it over HTTP and the wasm crate calls it directly.
 
-use lunarsolve::plot::{Plot, PlotKind, Shape};
-use lunarsolve::plotting::glsl::GLSL_HELPERS;
-use lunarsolve::plotting::Range;
-use lunarsolve::session::{CellResult, Output};
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+
 use serde_json::{json, Value as Json};
+
+use crate::plot::{Plot, PlotKind, Shape};
+use crate::plotting::glsl::GLSL_HELPERS;
+use crate::plotting::Range;
+use crate::session::{CellResult, Output, Session};
+
+/// A session and the plots that it made, because the page asks for their shapes later.
+pub struct ApiSession {
+    session: Session,
+    plots: Vec<Plot>,
+}
+
+impl ApiSession {
+    pub fn load_library() -> Result<Self, String> {
+        Ok(ApiSession {
+            session: Session::load_library()?,
+            plots: Vec::new(),
+        })
+    }
+
+    pub fn get_stop_flag(&self) -> Arc<AtomicBool> {
+        self.session.get_stop_flag()
+    }
+
+    /// With `waits_for_end`, a program that stops in the middle of a block does not run, and
+    /// the result says that it needs more lines.
+    pub fn run_cell_as_json(&mut self, source: &str, waits_for_end: bool) -> Json {
+        if waits_for_end && self.session.needs_more_lines(source) {
+            return json!({ "needsMoreLines": true });
+        }
+        describe_cell_result(self.session.run_cell(source), &mut self.plots)
+    }
+
+    pub fn split_into_cells(&mut self, program: &str) -> Vec<String> {
+        self.session.split_into_cells(program)
+    }
+
+    /// None if the plot or the item does not exist.
+    pub fn sample_plot_as_bytes(
+        &mut self,
+        plot: usize,
+        item: usize,
+        ranges: &[Range],
+    ) -> Option<Vec<u8>> {
+        let shape = self.plots.get_mut(plot)?.sample_item(item, ranges)?;
+        Some(encode_shape(&shape))
+    }
+}
 
 /// Moves the plots into the list, because the page asks for their shapes later.
 pub fn describe_cell_result(result: CellResult, plots: &mut Vec<Plot>) -> Json {

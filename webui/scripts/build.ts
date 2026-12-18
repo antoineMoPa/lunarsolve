@@ -1,23 +1,41 @@
-// Bundles the page. lunarsolve contains the result: vm/build.rs runs this with the folder to fill.
-//   node scripts/build.ts [folder]      the folder is dist/ by default
+// Bundles the page. Two kinds of build:
+//   node scripts/build.ts [folder]            for `lunarsolve --web` (vm/build.rs runs it). The folder is dist/ by default.
+//   node scripts/build.ts --static [folder]   a static site that runs the engine as wasm. The folder is dist-static/ by default.
+//                                             Needs cargo, the wasm32-unknown-unknown target and wasm-bindgen-cli.
 
 import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const output = process.argv[2] ?? `${root}/dist`;
+const [firstArgument, secondArgument] = process.argv.slice(2);
+const isStatic = firstArgument === "--static";
+const output = (isStatic ? secondArgument : firstArgument) ?? `${root}/${isStatic ? "dist-static" : "dist"}`;
+
+function buildWasmEngine(folder: string): void {
+  const crate = `${root}/../wasm`;
+  execFileSync("cargo", ["build", "--release"], { cwd: crate, stdio: "inherit" });
+  execFileSync("wasm-bindgen", [
+    "--target", "web", "--no-typescript", "--out-name", "lunarsolve_wasm", "--out-dir", folder,
+    `${crate}/target/wasm32-unknown-unknown/release/lunarsolve_wasm.wasm`,
+  ], { stdio: "inherit" });
+}
 
 mkdirSync(output, { recursive: true });
 await build({
-  entryPoints: { app: `${root}/src/main.ts` },
+  entryPoints: isStatic
+    ? { app: `${root}/src/main.ts`, engine_worker: `${root}/src/engine/engine_worker.ts` }
+    : { app: `${root}/src/main.ts` },
   outdir: output,
   bundle: true,
   format: "esm",
   target: "es2022",
   minify: true,
   logLevel: "warning",
+  define: { ENGINE_KIND: JSON.stringify(isStatic ? "wasm" : "http") },
   // Every current browser reads woff2, so the other font formats are left out.
   loader: { ".woff2": "dataurl", ".woff": "empty", ".ttf": "empty" },
 });
 copyFileSync(`${root}/src/index.html`, `${output}/index.html`);
+if (isStatic) buildWasmEngine(output);
