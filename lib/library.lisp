@@ -594,6 +594,7 @@
   clear                       forget variables, functions, unknowns and rules
   help derive                 parameters of a function, with an example
 
+Algebra: solve(x^2 == 4), solve(y == x^3 + 2, x), solve([x + y == 3, x - y == 1], [x, y])
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial
   fibonacci totient power_mod inverse_mod bezout xor bitand bitor, and a // b rounds down

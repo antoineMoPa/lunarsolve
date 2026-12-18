@@ -1,22 +1,9 @@
-//! Checks lib/circuits.lisp, lib/transfer.lisp and lib/modulation.lisp: schematics, the scope's
-//! simulation against known answers, exact transfer functions, and QAM/PSK round trips.
+//! Checks the pictures of lib/circuits.lisp and lib/modulation.lisp: schematics, the scope's
+//! simulation against known answers, and constellations. The text results live in
+//! tests/math/circuits.lisp.
 
 use lunarsolve::session::{Output, Session};
 use lunarsolve::media::Media;
-
-/// Runs one cell. Returns what its last output shows as text, or its error.
-fn run_one(source: &str) -> String {
-    let mut session = Session::load_library().unwrap();
-    let result = session.run_cell(source);
-    if let Some(error) = result.error {
-        return error.message;
-    }
-    match result.outputs.last() {
-        Some(Output::Formula { text, .. } | Output::Text(text)) => text.clone(),
-        Some(Output::Media(media)) => media.describe_as_text(),
-        _ => panic!("nothing shown by {source}"),
-    }
-}
 
 fn run_json(source: &str) -> serde_json::Value {
     let mut session = Session::load_library().unwrap();
@@ -33,13 +20,6 @@ fn read_numbers(json: &serde_json::Value) -> Vec<f64> {
 }
 
 const RC: &str = "rc = schematic(voltage_source(\"in\", \"gnd\", 5), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 1e-6), probe(\"in\"), probe(\"out\"))\n";
-
-#[test]
-fn reads_scientific_numbers_exactly() {
-    for (source, expected) in [("1e-6", "1/1000000"), ("4.7e3", "4700"), ("2.2E+2", "220"), ("2e", "2*e")] {
-        assert_eq!(run_one(source), expected, "{source}");
-    }
-}
 
 #[test]
 fn describes_a_schematic_with_labels_and_units() {
@@ -107,69 +87,6 @@ fn explains_why_a_formula_source_has_no_steady_state() {
     let json = run_json("unknown t\nscope(schematic(voltage_source(\"a\", 0, exp(-t)), resistor(\"a\", 0, 1), probe(\"a\")), 1)");
     assert!(json["steady"].is_null());
     assert!(json["steadyNote"].as_str().unwrap().contains("formula of t"));
-}
-
-#[test]
-fn gives_exact_transfer_functions() {
-    for (source, expected) in [
-        (format!("{RC}transfer(rc, \"out\")"), "1000/(s + 1000)"),
-        (
-            "transfer(schematic(voltage_source(\"in\", 0, 1), inductor(\"in\", \"out\", 1), capacitor(\"out\", 0, 1)), \"out\")".to_string(),
-            "1/(s^2 + 1)",
-        ),
-        (
-            "transfer(schematic(voltage_source(\"in\", 0, 5), resistor(\"in\", \"out\", 1e3), resistor(\"out\", 0, 1e3)), \"out\")".to_string(),
-            "1/2",
-        ),
-    ] {
-        assert_eq!(run_one(&source), expected, "{source}");
-    }
-}
-
-#[test]
-fn reports_mistakes_in_circuits() {
-    assert!(run_one("resistor(\"a\", \"a\", 1)").contains("to itself"));
-    assert!(run_one("resistor(\"a\", \"b\", -1)").contains("above 0"));
-    assert!(run_one("scope(schematic(resistor(\"a\", 0, 1), probe(\"zz\")))").contains("no part touches"));
-    assert!(run_one("scope(schematic(voltage_source(\"a\", 0, 1), voltage_source(\"a\", 0, 2), probe(\"a\")))").contains("no single solution"));
-}
-
-#[test]
-fn maps_bits_to_gray_coded_symbols() {
-    for (source, expected) in [
-        ("psk([0, 1], 2)", "[1, -1]"),
-        ("qam([0, 0, 0, 0], 16)", "[-3 - 3*i]"),
-        ("qam([0, 0, 1, 0], 16)", "[-3 + 3*i]"),
-        ("qam([1, 0, 0, 0], 16)", "[3 - 3*i]"),
-        ("psk([0, 0], 4)", "[sqrt(2)*i/2 + sqrt(2)/2]"),
-        ("text_to_bits(\"A\")", "[0, 1, 0, 0, 0, 0, 0, 1]"),
-        ("bits_to_text(text_to_bits(\"Moon\"))", "Moon"),
-        ("bit_errors([1, 0, 1], [1, 1, 1])", "1"),
-        ("random_bits(8, 3) == random_bits(8, 3)", "true"),
-    ] {
-        assert_eq!(run_one(source), expected, "{source}");
-    }
-}
-
-#[test]
-fn sends_a_text_through_qam_and_back() {
-    for order in [4, 16, 64] {
-        let source = format!(
-            "bits = text_to_bits(\"lunar\")\nback = demodulate(add_noise(modulate(qam(bits, {order}), 16, 2), 0.05, 7), 16, 2)\nbits_to_text(qam_bits(back, {order}))"
-        );
-        assert_eq!(run_one(&source), "lunar", "qam {order}");
-    }
-    let source = "bits = text_to_bits(\"lunar\")\nbits_to_text(psk_bits(demodulate(modulate(psk(bits, 8), 32, 3), 32, 3), 8))";
-    assert_eq!(run_one(source), "lunar");
-}
-
-#[test]
-fn sends_qam_through_a_tuned_rlc_channel() {
-    let source = "bits = text_to_bits(\"Moon\")\nwave = modulate(qam(bits, 16), 32, 4)\nrate = 32000\n\
-        channel = schematic(voltage_source(\"tx\", 0, samples(wave, rate)), resistor(\"tx\", \"a\", 10), inductor(\"a\", \"b\", 10e-3), capacitor(\"b\", \"rx\", 158e-9), resistor(\"rx\", 0, 100), probe(\"rx\"))\n\
-        received = simulate(channel, length(wave)/rate, rate)\n\
-        bits_to_text(qam_bits(demodulate(received, 32, 4) * 11/10, 16))";
-    assert_eq!(run_one(source), "Moon");
 }
 
 #[test]

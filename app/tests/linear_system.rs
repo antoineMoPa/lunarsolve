@@ -1,4 +1,4 @@
-//! The generic linear system kernel (crates/kernels/src/linear_system.rs): dense solves, BDF2 steps
+//! The generic linear system kernel (crates/kernels/src/linear_system.rs): BDF2 steps
 //! of G·x + C·x' = B·u(t), and periodic steady states. No circuit here: a cooling body.
 
 use lunarsolve::machine::Machine;
@@ -16,14 +16,6 @@ fn read_number(text: &str) -> f64 {
         let (top, bottom) = text.split_once('/').unwrap_or_else(|| panic!("not a number: {text}"));
         top.parse::<f64>().unwrap() / bottom.parse::<f64>().unwrap()
     })
-}
-
-#[test]
-fn solves_dense_systems() {
-    assert_eq!(evaluate_lisp("(floats-to-list (solve-linear-system '((2 1) (1 3)) '(3 5)))"), "([] 4/5 7/5)");
-    // (1 + i)·z = 2: z = 1 - i.
-    assert_eq!(evaluate_lisp("(solve-linear-system '((1)) '(2) '((1)) '(0))"), "((floats 1) (floats -1))");
-    assert!(evaluate_lisp("(solve-linear-system '((1 1) (1 1)) '(1 2))").contains("no single solution"));
 }
 
 #[test]

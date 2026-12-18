@@ -1,0 +1,17 @@
+; plots: what plot cannot draw.
+(group "explains what it cannot plot")
+(math "unknown x, y, z, a, b, t")
+(math "plot()" "write what to plot, like plot(sin(x))")
+(math "plot(x + y + z)" "with 3 unknowns, plot needs an equation, like x + y + z == 1")
+(math "plot(a + b + x + y == 1)" "plot draws up to 3 unknowns, and this has a, b, x, y. Give some of them a value")
+(math "plot(x == x)" "this equation is always true")
+(math "plot(x < 2)" "plot cannot draw x < 2 yet, only equations with ==")
+(math "plot(x, 5, 1)" "a range goes from a smaller to a larger number")
+(math "plot(x*y, x, 0, 1)" "plot also needs a range for y")
+(math "plot(x, 1)" "write the ranges like plot(x^2, -5, 5) or plot(x*y, x, -5, 5, y, 0, 1)")
+(math "plot(x) + 1" "cannot calculate with plot of x. To see it, run: lunarsolve --web")
+
+(group "explains a bad range of t")
+(math "unknown x, y, z, a, b, t")
+(math "plot(sin(x), t, 0, 1)" "the formula has no t, so there is nothing to animate")
+(math "plot(sin(x + t), t, 3, 1)" "a range goes from a smaller to a larger number")

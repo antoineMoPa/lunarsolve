@@ -1,0 +1,10 @@
+; complex_plots: what plot_complex and fractal cannot draw.
+(group "explains what it cannot draw")
+(math "unknown z, c, w, t")
+(math "plot_complex(3)" "plot_complex needs a formula with one unknown, like plot_complex(z^2 - 1), and this has 0")
+(math "plot_complex(z + w)" "plot_complex needs a formula with one unknown, like plot_complex(z^2 - 1), and this has 2")
+(math "plot_complex(z, 1)" "write the range like plot_complex(z^2 - 1, -3, 3)")
+(math "fractal(w^2)" "fractal needs a formula of z, and maybe c, like fractal(z^2 + c)")
+(math "fractal(c^2)" "fractal needs a formula of z, and maybe c, like fractal(z^2 + c)")
+(math "fractal(z^2 + c, 0)" "the number of iterations is a whole number from 1 to 5000, like fractal(z^2 + c, 500)")
+(math "fractal(z^2 + c, 100, t, 0, 1)" "the formula has no t, so there is nothing to animate")

@@ -9,6 +9,7 @@
 (load "automata.lisp")
 (load "complex.lisp")
 (load "complex_plots.lisp")
+(load "solve.lisp")
 (load "quantum.lisp")
 (load "circuits.lisp")
 (load "transfer.lisp")

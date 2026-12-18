@@ -1,4 +1,5 @@
-//! Checks the FFT, the filters and the loading of images and sounds.
+//! Checks the loading of images and sounds, and the media they show. The FFT and the filters are
+//! in tests/math/signal.lisp.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -43,76 +44,6 @@ fn write_png(path: &Path, width: u32, height: u32, color: png::ColorType, data: 
         .unwrap()
         .write_image_data(data)
         .unwrap();
-}
-
-#[test]
-fn computes_known_transforms() {
-    for (source, expected) in [
-        ("fft([1, 0, 0, 0])", "[1, 1, 1, 1]"),
-        ("fft([1, 2, 1, 2])", "[6, 0, -2, 0]"),
-        ("fft([1, 1, 1, 1, 1])", "[5, 0, 0, 0, 0]"),
-        ("fft([4])", "[4]"),
-        ("fft2([[1, 2], [3, 4]])", "[[10, -2], [-4, 0]]"),
-        ("ifft([4, 0, 0, 0])", "[1, 1, 1, 1]"),
-    ] {
-        assert_eq!(run_one(source), expected, "{source}");
-    }
-    // Real input with a complex answer.
-    assert_eq!(run_one("fft([1, 2, 3, 4])"), "[10, -2 + 2*i, -2, -2 - 2*i]");
-    assert_eq!(run_one("ifft(fft([1, 2, 3, 4]))"), "[1, 2, 3, 4]");
-}
-
-#[test]
-fn inverts_the_transform_for_any_length() {
-    // 100 and 37 use Bluestein, 8 and 64 radix-2, 6 and 15 the direct sum.
-    for size in [1, 2, 3, 6, 8, 15, 37, 64, 100] {
-        let source = format!(
-            "v = []\nfor k in 1..{size}\n  v = append(v, (k * 7) - floor(k / 3))\nend\nis_same(ifft(fft(v)), v)"
-        );
-        assert_eq!(run_one(&source), "true", "size {size}");
-    }
-    assert_eq!(
-        run_one("v = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0]\nis_same(fft(v)[1], 5)"),
-        "true"
-    );
-}
-
-#[test]
-fn convolves_and_filters_exactly() {
-    for (source, expected) in [
-        ("convolve([1, 2, 3], [0, 1, 1/2])", "[0, 1, 5/2, 4, 3/2]"),
-        ("convolve([1, 2, 3], [1])", "[1, 2, 3]"),
-        (
-            "convolve2d([[1, 2], [3, 4]], [[0, 0, 0], [0, 1, 0], [0, 0, 0]])",
-            "[[1, 2], [3, 4]]",
-        ),
-        (
-            "convolve2d([[1, 1, 1], [1, 1, 1], [1, 1, 1]], blur_kernel(3))[2][2]",
-            "1",
-        ),
-        ("filter([1], [1, -1/2], [1, 0, 0, 0])", "[1, 1/2, 1/4, 1/8]"),
-        ("filter([1, 1], [2], [2, 4, 6])", "[1, 3, 5]"),
-        (
-            "moving_average([1, 2, 3, 4, 5], 2)",
-            "[1/2, 3/2, 5/2, 7/2, 9/2]",
-        ),
-        ("blur_kernel(2)", "[[1/4, 1/4], [1/4, 1/4]]"),
-        (
-            "convolve2d([[0, 0, 0], [0, 0, 9], [0, 0, 9]], sobel_x)[2][2]",
-            "27",
-        ),
-    ] {
-        assert_eq!(run_one(source), expected, "{source}");
-    }
-}
-
-#[test]
-fn explains_bad_arguments() {
-    assert!(run_one("unknown a\nfft([a, 1])").contains("expected numbers"));
-    assert!(run_one("fft(3)").contains("expected a list"));
-    assert!(run_one("convolve2d([[1, 2], [3]], [[1]])").contains("same length"));
-    assert!(run_one("filter([1], [0], [1])").contains("not 0"));
-    assert!(run_one("load_image(\"/nowhere/missing.png\")").contains("cannot open"));
 }
 
 #[test]
@@ -197,7 +128,4 @@ fn shows_images_and_sounds() {
         panic!("no sound");
     };
     assert_eq!((rate, samples), (8000, vec![0.0, 0.5, -0.5]));
-
-    assert_eq!(run_one("show_image([[1, 2]])"), "image 2x1 (gray)");
-    assert!(run_one("play_sound([0], 0)").contains("sample rate"));
 }

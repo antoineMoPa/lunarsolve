@@ -52,6 +52,14 @@ x + x + 3                  # 2*x + 3
 (x^2 - 1)/(x - 1)          # x + 1
 expand((x + 1)^2)          # x^2 + 2*x + 1
 
+# Equations: solve gives every root, over the complex numbers
+solve(x^2 - 5x + 6 == 0)   # [2, 3]
+p = x**3 + 2
+solve(p == 29)             # [3, -3/2 + 3*sqrt(3)*i/2, -3/2 - 3*sqrt(3)*i/2]
+solve(exp(2x) - 3exp(x) + 2 == 0)        # [0, ln(2)]
+solve([x + y == 3, x - y == 1], [x, y])  # [[x == 2, y == 1]], one list per solution
+solve(x^5 - x - 1 == 0)    # numeric roots when there is no exact one
+
 # Complex numbers (i is the imaginary unit)
 (1 + 2i)*(3 - i)           # 5 + 5*i
 1/(1 + i)                  # 1/2 - i/2
@@ -211,3 +219,7 @@ npm run test:browser     # the page in Chrome, against lunarsolve --web
 ## License
 
 MIT
+
+## Tests
+
+Most tests are lisp: `tests/math/*.lisp` (the math language) and `tests/vm/*.lisp` (the VM). Each case is a form like `(math "solve(x^2 == 4)" "[-2, 2]")`; `app/tests/lisp_cases.rs` lists the forms. Rust tests in `app/tests/` keep only what needs the host: plots, media, JSON, files. Run them all with `cargo test --workspace`.

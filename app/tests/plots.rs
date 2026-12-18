@@ -61,47 +61,14 @@ fn chooses_the_kind_of_plot() {
     }
 }
 
+/// Sampling refuses a function without a numeric value, after the cell runs: the other errors are
+/// in tests/math/plots.lisp.
 #[test]
 fn explains_what_it_cannot_plot() {
-    for (source, expected) in [
-        ("plot()", "write what to plot, like plot(sin(x))"),
-        (
-            "plot(x + y + z)",
-            "with 3 unknowns, plot needs an equation, like x + y + z == 1",
-        ),
-        (
-            "plot(a + b + x + y == 1)",
-            "plot draws up to 3 unknowns, and this has a, b, x, y. Give some of them a value",
-        ),
-        ("plot(x == x)", "this equation is always true"),
-        (
-            "plot(x < 2)",
-            "plot cannot draw x < 2 yet, only equations with ==",
-        ),
-        (
-            "plot(x, 5, 1)",
-            "a range goes from a smaller to a larger number",
-        ),
-        ("plot(x*y, x, 0, 1)", "plot also needs a range for y"),
-        (
-            "plot(x, 1)",
-            "write the ranges like plot(x^2, -5, 5) or plot(x*y, x, -5, 5, y, 0, 1)",
-        ),
-        (
-            "unknown g(x); plot(g(x))",
-            "cannot plot g: it has no numeric value",
-        ),
-        (
-            "plot(x) + 1",
-            "cannot calculate with plot of x. To see it, run: lunarsolve --web",
-        ),
-    ] {
-        assert_eq!(
-            run_plot(source).err().as_deref(),
-            Some(expected),
-            "{source}"
-        );
-    }
+    assert_eq!(
+        run_plot("unknown g(x); plot(g(x))").err().as_deref(),
+        Some("cannot plot g: it has no numeric value")
+    );
 }
 
 #[test]
@@ -287,11 +254,6 @@ fn reads_the_range_of_t() {
         assert_eq!((time.start, time.end), (1.0, 3.0), "{source}");
         assert_eq!((plot.ranges[0].start, plot.ranges[0].end), (-5.0, 5.0), "{source}");
     }
-    assert_eq!(
-        run_plot("plot(sin(x), t, 0, 1)").err().as_deref(),
-        Some("the formula has no t, so there is nothing to animate")
-    );
-    assert!(run_plot("plot(sin(x + t), t, 3, 1)").is_err());
 }
 
 #[test]

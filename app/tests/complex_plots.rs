@@ -43,19 +43,14 @@ fn draws_the_mandelbrot_and_julia_sets() {
     assert!(glsl.contains("csquare(v0)") && glsl.contains("vec2(-0.8, 0.0)") && glsl.contains("0.156"), "{glsl}");
 }
 
+/// Sampling refuses a function the graphics card cannot draw, after the cell runs: the other
+/// errors are in tests/math/complex_plots.lisp.
 #[test]
 fn explains_what_it_cannot_draw() {
-    for (source, expected) in [
-        ("plot_complex(3)", "plot_complex needs a formula with one unknown, like plot_complex(z^2 - 1), and this has 0"),
-        ("plot_complex(z + w)", "plot_complex needs a formula with one unknown, like plot_complex(z^2 - 1), and this has 2"),
-        ("plot_complex(z, 1)", "write the range like plot_complex(z^2 - 1, -3, 3)"),
-        ("fractal(w^2)", "fractal needs a formula of z, and maybe c, like fractal(z^2 + c)"),
-        ("fractal(c^2)", "fractal needs a formula of z, and maybe c, like fractal(z^2 + c)"),
-        ("fractal(z^2 + c, 0)", "the number of iterations is a whole number from 1 to 5000, like fractal(z^2 + c, 500)"),
-        ("unknown g(z); plot_complex(g(z))", "cannot draw g: the graphics card only knows + * ^ sin cos exp ln abs atan"),
-    ] {
-        assert_eq!(run_plot(source).err().as_deref(), Some(expected), "{source}");
-    }
+    assert_eq!(
+        run_plot("unknown g(z); plot_complex(g(z))").err().as_deref(),
+        Some("cannot draw g: the graphics card only knows + * ^ sin cos exp ln abs atan")
+    );
 }
 
 #[test]
@@ -76,5 +71,4 @@ fn animates_complex_plots_with_t() {
     assert_eq!((domain.ranges[0].start, domain.ranges[0].end), (-3.0, 3.0));
     assert_eq!(domain.time.map(|time| (time.start, time.end)), Some((0.0, 1.0)));
     assert!(run_plot("fractal(z^2 + c)").unwrap().time.is_none());
-    assert!(run_plot("fractal(z^2 + c, 100, t, 0, 1)").is_err());
 }

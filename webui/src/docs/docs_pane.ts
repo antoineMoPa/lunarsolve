@@ -5,7 +5,7 @@ import type { SymbolDoc } from "../engine/engine_client.ts";
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 
 /** The order of the groups in the list. Others come after them. Internal ones stay out of it. */
-const GROUP_ORDER = ["Calculus", "Functions", "Integers", "Lists", "Matrices", "Complex", "Activations", "Signal", "Plots", "Language", "Constants", "Rules"];
+const GROUP_ORDER = ["Algebra", "Calculus", "Functions", "Integers", "Lists", "Matrices", "Complex", "Activations", "Signal", "Plots", "Language", "Constants", "Rules"];
 const HIDDEN_GROUP = "Internal";
 
 const rankGroup = (group: string) => {

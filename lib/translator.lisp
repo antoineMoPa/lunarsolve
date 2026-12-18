@@ -125,6 +125,9 @@
     ; derive(1/x) and integrate(1/x) leave out the variable when there is only one.
     (if (and (or (= callee 'derive) (= callee 'integrate)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
+    ; solve(x^2 == 4) finds the unknown itself.
+    (if (and (= callee 'solve) (= (count-items arguments) 1))
+        (list (translate callee) (translate (first arguments)) nothing)
     ; bitplot reads its formula as it was written, because i is the pixel here, not the imaginary unit.
     (if (= callee 'bitplot)
         (if (or (= (count-items arguments) 1) (= (count-items arguments) 4))
@@ -139,7 +142,7 @@
     (if (contains-item variadic-names callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee)
-          (map-items translate (add-default-arguments callee arguments))))))))))
+          (map-items translate (add-default-arguments callee arguments)))))))))))
 
 ; leaky_relu(x) means leaky_relu(x, 1/100). approx(x) means approx(x, 10).
 (define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10)))

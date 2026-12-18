@@ -55,6 +55,14 @@ end
 sum_even(10)`,
   },
 
+  { group: "Algebra", title: "Solve an equation", source: "unknown x\nsolve(x^2 - 5x + 6 == 0)" },
+  { group: "Algebra", title: "Solve a formula you named", source: "unknown x\ny = x**3 + 2\nsolve(y == 29)" },
+  { group: "Algebra", title: "Solve for x in a formula", source: "unknown x, y\nsolve(y == x**3 + 2, x)" },
+  { group: "Algebra", title: "Quadratic formula", source: "unknown x, a, b, c\nsolve(a*x^2 + b*x + c == 0, x)" },
+  { group: "Algebra", title: "Fractions, exp and sqrt", source: "unknown x\nsolve(1/x + 1/(x + 1) == 1)\nsolve(exp(2x) - 3exp(x) + 2 == 0)\nsolve(x - 3sqrt(x) + 2 == 0)" },
+  { group: "Algebra", title: "System of equations", source: "unknown x, y\nsolve([x + y == 3, x^2 + y^2 == 5])" },
+  { group: "Algebra", title: "Numeric roots", source: "unknown x\nsolve(x^5 - x - 1 == 0)" },
+
   { group: "Calculus", title: "Derivative", source: "unknown x\nderive(sin(x)/x)" },
   { group: "Calculus", title: "Integral", source: "unknown x\nintegrate(x*exp(x))" },
   { group: "Calculus", title: "Partial derivative", source: "unknown x, y\nderive(x^2*y, y)" },

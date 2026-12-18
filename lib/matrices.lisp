@@ -464,13 +464,9 @@
       (set count (- count 1)))
     items))
 
-(document 'solve "Matrices" "solve(matrix, target)" "The x with matrix*x = target."
-  '(("matrix" "a square matrix")
-   ("target" "a vector or a matrix"))
-  "solve([[1, 2], [3, 4]], [5, 6])")
-
 ; solve(A, b) finds x with A*x = b. b is a vector, or a matrix with one column per solution.
-(define math:solve
+; math:solve (solve.lisp) calls it for a matrix.
+(define solve-linear-matrix
   (function (matrix target)
     (expect-square-matrix "solve" matrix)
     (if (not (or (is-vector target) (is-matrix target)))

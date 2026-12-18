@@ -7,6 +7,7 @@ pub mod discrete;
 pub mod floats;
 pub mod linear_system;
 pub mod numeric;
+pub mod polynomial;
 pub mod random;
 pub mod signal;
 
@@ -32,8 +33,8 @@ fn call_approximate_formula(arguments: &[Value]) -> Result<Value, String> {
 }
 
 /// Every function of this crate, for `register_natives`.
-pub fn list_natives() -> [&'static [NativeFunction]; 4] {
-    [&NATIVES, &signal::NATIVES, &floats::NATIVES, &linear_system::NATIVES]
+pub fn list_natives() -> [&'static [NativeFunction]; 5] {
+    [&NATIVES, &signal::NATIVES, &floats::NATIVES, &linear_system::NATIVES, &polynomial::NATIVES]
 }
 
 /// The float functions formulas may call besides basic math (activations), for
