@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Locator, type Page } from "playwright-core";
 
 // npm run test:browser builds it first.
-const program = fileURLToPath(new URL("../../../vm/target/release/lunarsolve", import.meta.url));
+const program = fileURLToPath(new URL("../../../target/release/lunarsolve", import.meta.url));
 let server: ChildProcess | undefined;
 let browser: Browser | undefined;
 let page: Page;

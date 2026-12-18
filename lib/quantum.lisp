@@ -7,7 +7,7 @@
 ;   circuit(2, [H, 1], [CNOT, 1, 2])         the same, drawn with its bars and Bloch spheres
 ;   bloch(state), show_state(state), measure(state, 1000)
 ;
-; The work on numbers (sampling, the pictures) is native, in vm/src/quantum.rs.
+; The work on numbers (sampling, the pictures) is native, in crates/quantum/.
 
 (load "complex.lisp")
 

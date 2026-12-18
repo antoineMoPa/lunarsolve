@@ -1,0 +1,58 @@
+/* Circuits: the schematic drawn by netlistsvg, and the scope. */
+.plot.circuit { --ch1: #f7d722; --ch2: #2ed3f2; --ch3: #f25ad6; --ch4: #4fdc62; }
+.plot.circuit.with-schematic > .circuit-body { border-bottom: 1px solid var(--line); }
+
+.circuit-body { overflow-x: auto; padding: 10px 12px; }
+.schematic { display: flex; justify-content: center; }
+.schematic-note { color: var(--dim); font-size: 11.5px; padding: 8px 0; }
+.schematic-parts { white-space: pre; font-family: var(--mono); }
+
+.schematic-svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.schematic-svg path, .schematic-svg line, .schematic-svg circle, .schematic-svg rect { fill: none; stroke: #c3c9d6; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.schematic-svg line { stroke: #8f98aa; stroke-width: 1.2; }
+.schematic-svg .symbol { stroke: var(--text); stroke-width: 1.8; }
+.schematic-svg .detail { stroke-width: 1.4; }
+.schematic-svg .body { fill: var(--panel); }
+.schematic-svg .ground { stroke: #8f98aa; stroke-width: 1.4; }
+.schematic-svg text { fill: var(--text); stroke: none; font: 600 10px var(--mono); }
+.schematic-svg text.value { fill: var(--dim); font-weight: 400; }
+.schematic-svg text.middle { text-anchor: middle; }
+.schematic-svg text.end { text-anchor: end; }
+.schematic-svg circle.probe-dot { stroke: none; fill: var(--probe); }
+.schematic-svg .probe-stem { stroke: var(--probe); stroke-width: 1.6; }
+.schematic-svg rect.probe-flag { fill: var(--probe); stroke: none; }
+.schematic-svg text.probe-text { fill: #0b0d10; font: 700 10.5px var(--mono); }
+.schematic-svg circle.junction { fill: #8f98aa; stroke: none; }
+.schematic-svg circle.junction.probe-wire { fill: var(--probe); }
+.schematic-svg line.probe-wire { stroke: var(--probe); stroke-width: 1.6; }
+.schematic-svg .probe-ch1 { --probe: var(--ch1); }
+.schematic-svg .probe-ch2 { --probe: var(--ch2); }
+.schematic-svg .probe-ch3 { --probe: var(--ch3); }
+.schematic-svg .probe-ch4 { --probe: var(--ch4); }
+
+/* The scope: a dark bezel around a black screen, knobs under it. */
+.scope { display: flex; flex-direction: column; }
+.scope-head { gap: 6px 12px; }
+.scope-toggles { flex-wrap: wrap; gap: 8px; }
+.scope-segments { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); }
+/* Every segment keeps a 1px border, transparent until pressed, so nothing moves. */
+.scope-segment { padding: 1px 8px; font-size: 12px; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 5px; }
+.scope-segment:hover:not(:disabled) { color: var(--text); }
+.scope-segment[aria-pressed="true"] { color: var(--text); background: #2b3446; border-color: var(--accent); }
+.scope-segment:disabled { opacity: .45; cursor: not-allowed; }
+
+.scope-screen { padding: 10px; background: linear-gradient(#20242d, #191c23); display: flex; justify-content: center; }
+.scope-canvas { display: block; border-radius: 4px; box-shadow: 0 0 0 1px #000, 0 0 0 3px #2b303b, inset 0 0 18px #000; cursor: crosshair; touch-action: none; }
+.scope-canvas:active { cursor: grabbing; }
+.scope-screen.square .scope-canvas:active { cursor: crosshair; }
+
+.scope-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 7px 10px; border-top: 1px solid var(--line); font: 12px/20px var(--mono); }
+.scope-knob { display: inline-flex; align-items: center; gap: 6px; }
+.scope-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 7px; border-radius: 4px; color: #0b0d10; background: var(--channel-color); font-weight: 700; font-size: 11.5px; }
+.scope-chip.off { color: var(--channel-color); background: transparent; box-shadow: inset 0 0 0 1px var(--channel-color); opacity: .6; }
+.scope-scale { display: inline-flex; align-items: center; gap: 2px; }
+.scope-step { width: 18px; height: 18px; border-radius: 4px; color: var(--dim); line-height: 16px; }
+.scope-step:hover { color: var(--text); background: var(--panel-2); }
+.scope-value { color: var(--text); white-space: nowrap; }
+.scope-tag { color: var(--dim); }
+.scope-name { color: var(--dim); }

@@ -2,7 +2,7 @@
 ;
 ; On exact numbers they return exact values when there is one: relu(-3) is 0, sigmoid(0) is 1/2.
 ; Otherwise the call stays as written: sigmoid(x). A list gets the function item by item.
-; plot draws them with numbers on the way (vm/src/numeric.rs).
+; plot draws them with numbers on the way (crates/kernels/src/numeric.rs).
 
 (define activation-names '(relu leaky_relu sigmoid tanh softplus gelu silu elu erf step))
 

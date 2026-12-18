@@ -1,0 +1,14 @@
+[package]
+name = "lunarsolve-kernels"
+description = "Generic fast numerics for lunarsolve: formulas as floats, FFT, filters, big integers, image and sound files."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lunarsolve-vm.workspace = true
+hound.workspace = true
+num-bigint.workspace = true
+num-integer.workspace = true
+num-traits.workspace = true
+png.workspace = true

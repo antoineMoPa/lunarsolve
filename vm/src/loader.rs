@@ -5,9 +5,23 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::error::Error;
-use crate::library::find_built_in_file;
 use crate::reader::read_program;
 use crate::value::Value;
+
+/// Finds a file built into the program, like the lisp library. The host sets it.
+pub type BuiltInFiles = fn(&Path) -> Option<&'static str>;
+
+static BUILT_IN_FILES: std::sync::RwLock<Option<BuiltInFiles>> = std::sync::RwLock::new(None);
+
+/// Lets `load` read files from the program itself before the disk.
+pub fn register_built_in_files(find: BuiltInFiles) {
+    *BUILT_IN_FILES.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(find);
+}
+
+fn find_built_in_file(path: &Path) -> Option<&'static str> {
+    let find = *BUILT_IN_FILES.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    find.and_then(|find| find(path))
+}
 
 /// Paths are relative to the file that contains the `load`. One program loads a file only once.
 #[derive(Default)]

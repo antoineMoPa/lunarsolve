@@ -1,24 +1,17 @@
+//! The lunarsolve VM: a small lisp.
+//!
 //! source text -> reader -> loader -> values -> compiler -> bytecode -> machine
+//!
+//! It knows numbers (exact fractions), lists, texts and symbols. Other crates register their
+//! fast functions (native::register_natives) and built-in files (loader::register_built_in_files).
 
-pub mod activations;
-pub mod api;
-pub mod approx;
-pub mod automata;
 pub mod bytecode;
 pub mod compiler;
-pub mod discrete;
 pub mod error;
-pub mod library;
 pub mod list;
 pub mod loader;
 pub mod machine;
 pub mod native;
-pub mod numeric;
-pub mod plot;
-pub mod plotting;
-pub mod quantum;
 pub mod rational;
 pub mod reader;
-pub mod session;
-pub mod signal;
 pub mod value;

@@ -9,7 +9,7 @@ Lunarsolve runs on a lisp VM in Rust, with a plotting notebook.
 You need [Rust](https://rustup.rs) and [Node](https://nodejs.org) 22.18 or later. From this folder:
 
 ```
-cargo install --path vm
+cargo install --path app
 ```
 
 ## Use
@@ -19,6 +19,19 @@ lunarsolve              # start the prompt
 lunarsolve file.math    # run a file
 lunarsolve --web        # open the notebook with plots, at http://localhost:4747
 ```
+
+## Layout
+
+| Folder | What |
+|---|---|
+| `lib/` | The math language and its library, in lisp |
+| `vm/` | The lisp VM: exact numbers, lists, texts, compiler, machine. Other crates register their native functions |
+| `crates/kernels` | Generic fast numerics: formulas as floats, FFT, filters, big integers, files |
+| `crates/plotting`, `quantum`, `circuits` | Plots and automata, quantum pictures, circuit simulation and modulation |
+| `crates/library`, `crates/page` | `lib/` and `webui/` built into the program, each in a small crate so an edit rebuilds little |
+| `app/` | `lunarsolve`: sessions, the page's API, the prompt, the web server |
+| `webui/` | The notebook page |
+| `wasm/` | The engine for the browser |
 
 ## Run in the browser
 
@@ -117,6 +130,20 @@ bell = circuit_state(2, [H, 1], [CNOT, 1, 2])   # [sqrt(2)/2, 0, 0, sqrt(2)/2]
 probabilities(bell)        # [1/2, 0, 0, 1/2]. measure(bell, 1000) samples, collapse(bell, 1, 0)
 circuit(2, [H, 1], [CNOT, 1, 2])   # in --web: the circuit, a click per step, bars and Bloch spheres
 bloch(Ry(t) * ket("0"))    # Bloch spheres, animated with t. show_state(state): bars colored by phase
+
+# Circuits: parts between named nodes, "gnd" or 0 is the ground. 1e-6 is exact
+rc = schematic(voltage_source("in", 0, square(5, 100)), resistor("in", "out", 1e3),
+               capacitor("out", 0, 2e-6), probe("in"), probe("out"))   # draws it in --web
+scope(rc)                  # an oscilloscope: from switch-on, or in steady state. YT, XY
+transfer(rc, "out")        # 500/(s + 500), exact. Also inductor, current_source, sine, triangle
+simulate(rc, 0.05, 1e3)    # the probes as lists, 1000 samples per second
+
+# Digital modulation (symbols stay exact)
+qam(text_to_bits("Hi"), 16)          # [-1 - 3*i, 3 - 3*i, -1 + 3*i, 3 - i]. Also psk(bits, 4)
+wave = modulate(psk(random_bits(32), 4), 32, 2)   # 32 samples and 2 carrier cycles per symbol
+back = demodulate(add_noise(wave, 0.2), 32, 2)    # psk_bits(back, 4) gives the bits back
+constellation(back)        # I across, Q up. eye(signal, 32): the eye diagram
+voltage_source("tx", 0, samples(wave, 32000))     # feeds a wave into a circuit
 
 # Activation functions (exact on numbers, item by item on lists)
 relu(-3)                   # 0

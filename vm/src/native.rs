@@ -1,14 +1,40 @@
 //! Functions implemented in Rust. Their names are reserved, so `+` always means addition.
+//!
+//! The VM itself knows only the language: numbers, lists, texts, symbols. Other crates add their
+//! fast functions (FFT, plots, circuits...) with `register_natives` before a program runs.
 
 use std::cmp::Ordering;
+use std::sync::RwLock;
 
-use crate::automata::AutomataFunction;
 use crate::list::List;
 use crate::rational::Rational;
-use crate::signal::SignalFunction;
 use crate::value::Value;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// A function that another crate gives the VM. Its errors reach programs as they are.
+#[derive(Debug)]
+pub struct NativeFunction {
+    pub name: &'static str,
+    pub call: fn(&[Value]) -> Result<Value, String>,
+}
+
+static REGISTERED: RwLock<Vec<&'static NativeFunction>> = RwLock::new(Vec::new());
+
+/// Adds functions for programs to call. A name given twice keeps its first function.
+pub fn register_natives(functions: &'static [NativeFunction]) {
+    let mut registered = REGISTERED.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    for function in functions {
+        if !registered.iter().any(|known| known.name == function.name) {
+            registered.push(function);
+        }
+    }
+}
+
+fn find_registered(name: &str) -> Option<&'static NativeFunction> {
+    let registered = REGISTERED.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    registered.iter().find(|function| function.name == name).copied()
+}
+
+#[derive(Debug, Clone, Copy)]
 pub enum Native {
     Add,
     Subtract,
@@ -47,19 +73,20 @@ pub enum Native {
     RestoreGlobals,
     Fail,
     Print,
-    /// Exact integer functions, picked by a symbol: (discrete-math 'gcd 12 18).
-    DiscreteMath,
-    /// (approximate-formula formula digits): numeric parts become marked decimals.
-    ApproximateFormula,
-    /// FFT, filters and media loading, in signal/.
-    Signal(SignalFunction),
-    /// Cellular automata and the bit explorer, in automata/.
-    Automata(AutomataFunction),
-    /// (quantum-sample probabilities shots): measurement counts, in quantum.rs.
-    QuantumSample,
+    /// A function of another crate, from `register_natives`.
+    Registered(&'static NativeFunction),
 }
 
-const NAMES: [(&str, Native); 37] = [
+impl PartialEq for Native {
+    fn eq(&self, other: &Native) -> bool {
+        match (self, other) {
+            (Native::Registered(a), Native::Registered(b)) => std::ptr::eq(*a, *b),
+            (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
+        }
+    }
+}
+
+const NAMES: [(&str, Native); 34] = [
     ("+", Native::Add),
     ("-", Native::Subtract),
     ("*", Native::Multiply),
@@ -94,9 +121,6 @@ const NAMES: [(&str, Native); 37] = [
     ("restore-globals", Native::RestoreGlobals),
     ("fail", Native::Fail),
     ("print", Native::Print),
-    ("discrete-math", Native::DiscreteMath),
-    ("approximate-formula", Native::ApproximateFormula),
-    ("quantum-sample", Native::QuantumSample),
 ];
 
 impl Native {
@@ -105,16 +129,12 @@ impl Native {
             .iter()
             .find(|(known, _)| *known == name)
             .map(|(_, native)| *native)
-            .or_else(|| SignalFunction::find_by_name(name).map(Native::Signal))
-            .or_else(|| AutomataFunction::find_by_name(name).map(Native::Automata))
+            .or_else(|| find_registered(name).map(Native::Registered))
     }
 
     pub fn get_name(self) -> &'static str {
-        if let Native::Signal(function) = self {
-            return function.get_name();
-        }
-        if let Native::Automata(function) = self {
-            return function.get_name();
+        if let Native::Registered(function) = self {
+            return function.name;
         }
         NAMES
             .iter()
@@ -125,13 +145,7 @@ impl Native {
     pub fn call_with(self, arguments: &[Value]) -> Result<Value, String> {
         self.compute_result(arguments)
             .map_err(|message| match self {
-                Native::Fail | Native::DiscreteMath | Native::ApproximateFormula | Native::Automata(_)
-                | Native::QuantumSample => message,
-                // signal-load-image fails as load_image, the name programs use.
-                Native::Signal(function) => {
-                    let name = function.get_name().trim_start_matches("signal-").replace('-', "_");
-                    format!("{name}: {message}")
-                }
+                Native::Fail | Native::Registered(_) => message,
                 _ => format!("{}: {message}", self.get_name()),
             })
     }
@@ -192,21 +206,7 @@ impl Native {
                 let [number] = expect_arguments(arguments)?;
                 Ok(Value::Number(expect_number(number)?.round_down()))
             }
-            Native::DiscreteMath => crate::discrete::call_discrete_function(arguments),
-            Native::ApproximateFormula => {
-                let [formula, digits] = expect_arguments(arguments)?;
-                let digits = expect_number(digits)?
-                    .to_small_integer()
-                    .filter(|digits| (1..=100).contains(digits))
-                    .ok_or("approx expects a number of digits from 1 to 100")?;
-                crate::approx::approximate_formula(formula, digits as u32)
-            }
-            Native::Signal(function) => function.call_with(arguments),
-            Native::Automata(function) => function.call_with(arguments),
-            Native::QuantumSample => {
-                let [probabilities, shots] = expect_arguments(arguments)?;
-                crate::quantum::sample_measurements(probabilities, shots)
-            }
+            Native::Registered(function) => (function.call)(arguments),
             Native::CompileCode | Native::RememberGlobals | Native::RestoreGlobals => {
                 Err("only the machine can run this".to_string())
             }

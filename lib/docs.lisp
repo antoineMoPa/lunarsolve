@@ -1,5 +1,5 @@
 ; The documentation of the math language: `help derive` in the prompt, and the Docs pane of the
-; web page (vm/src/api.rs reads list-symbol-docs).
+; web page (app/src/api.rs reads list-symbol-docs).
 ;
 ; Each library name is documented where it is defined. In lisp, right above its define:
 ;

@@ -1,4 +1,4 @@
-; Signal processing. The work happens in vm/src/signal/.
+; Signal processing. The work happens in crates/kernels/src/signal/.
 ;
 ; Vectors and matrices are math lists of exact numbers. Complex results are written
 ; re + im*ⅈ. The FFT rounds to 1e-9. Images and sounds show up in the web page.

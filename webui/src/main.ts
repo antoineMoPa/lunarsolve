@@ -5,6 +5,7 @@ import "./samples/samples.css";
 import "./automata/automata.css";
 import "./docs/docs.css";
 import "./quantum/quantum.css";
+import "./circuits/circuits.css";
 
 import { FramesLayout, type Id } from "./frames/frames_layout.ts";
 import { FramesView, type FramePane } from "./frames/frames_view.ts";

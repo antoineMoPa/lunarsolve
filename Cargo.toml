@@ -1,0 +1,41 @@
+# The engine, in layers. Each layer only knows the ones below it.
+#
+#   vm/               the lisp VM: values, exact numbers, compiler, machine
+#   crates/kernels    generic fast numerics: formulas as floats, FFT, filters, integers, files
+#   crates/plotting   plots, contours, surfaces, GLSL, automata
+#   crates/quantum    quantum pictures and sampling
+#   crates/circuits   circuit simulation and modulation
+#   crates/library    the lisp library of lib/, built into the program
+#   crates/page       the web page of webui/, built into the program
+#   app/              lunarsolve: sessions, the page's API, the prompt, the web server
+#
+# wasm/ builds apart, with its own size profile.
+
+[workspace]
+resolver = "2"
+members = ["vm", "crates/*", "app"]
+exclude = ["wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+lunarsolve-vm = { path = "vm" }
+lunarsolve-kernels = { path = "crates/kernels" }
+lunarsolve-plotting = { path = "crates/plotting" }
+lunarsolve-quantum = { path = "crates/quantum" }
+lunarsolve-circuits = { path = "crates/circuits" }
+lunarsolve-library = { path = "crates/library" }
+lunarsolve-page = { path = "crates/page" }
+hound = "3.5.1"
+num-bigint = "0.5.1"
+num-integer = "0.1.47"
+num-traits = "0.2.19"
+png = "0.18.1"
+serde_json = "1.0.157"
+
+# The math tests run a lot of lisp.
+[profile.test]
+opt-level = 1

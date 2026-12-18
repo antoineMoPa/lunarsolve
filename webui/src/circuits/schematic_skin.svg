@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     xmlns:s="https://github.com/nturley/netlistsvg">
+  <!-- Our skin for netlistsvg, from its analog.svg. The colors are in circuits.css, under .schematic-svg.
+       ELK keeps room for each text at its x and y, about 6 pixels per letter, so texts start there and grow right. -->
+  <s:properties
+    constants="false"
+    splitsAndJoins="false"
+    genericsLaterals="true">
+    <s:layoutEngine
+        org.eclipse.elk.layered.spacing.nodeNodeBetweenLayers="12"
+        org.eclipse.elk.layered.compaction.postCompaction.strategy="4"
+        org.eclipse.elk.spacing.nodeNode="38"
+        org.eclipse.elk.layered.considerModelOrder.strategy="NODES_AND_EDGES"
+        org.eclipse.elk.direction="DOWN"/>
+  </s:properties>
+<style></style>
+
+<g s:type="gnd" s:width="20" s:height="22" transform="translate(80,35)">
+  <s:alias val="gnd"/>
+  <path d="M0,0 H20 M4,5 H16 M8,10 H12 M10,0 V-12" class="symbol ground $cell_id"/>
+  <g s:x="10" s:y="-12" s:pid="A" s:position="top"/>
+</g>
+
+<g s:type="resistor_h" s:width="56" s:height="12" transform="translate(5,110)">
+  <s:alias val="r_h"/>
+  <text class="ref middle $cell_id" x="28" y="-6" s:attribute="ref">X1</text>
+  <text class="value middle $cell_id" x="28" y="25" s:attribute="value">Xk</text>
+  <path d="M12,0 H44 V12 H12 Z" class="symbol body $cell_id"/>
+  <path d="M0,6 H12 M44,6 H56" class="connect $cell_id"/>
+  <g s:x="0" s:y="6" s:pid="A" s:position="left"/>
+  <g s:x="56" s:y="6" s:pid="B" s:position="right"/>
+</g>
+
+<g s:type="resistor_v" s:width="12" s:height="56" transform="translate(25,130)">
+  <s:alias val="r_v"/>
+  <text x="18" y="25" s:attribute="ref" class="ref $cell_id">X1</text>
+  <text x="18" y="39" s:attribute="value" class="value $cell_id">Xk</text>
+  <path d="M0,12 V44 H12 V12 Z" class="symbol body $cell_id"/>
+  <path d="M6,0 V12 M6,44 V56" class="connect $cell_id"/>
+  <g s:x="6" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="6" s:y="56" s:pid="B" s:position="bottom"/>
+</g>
+
+<g s:type="capacitor_h" s:width="50" s:height="28" transform="translate(60,100)">
+  <s:alias val="c_h"/>
+  <text x="25" y="-5" s:attribute="ref" class="ref middle $cell_id">X1</text>
+  <text x="25" y="41" s:attribute="value" class="value middle $cell_id">Xu</text>
+  <path d="M21,0 V28 M29,0 V28" class="symbol $cell_id"/>
+  <path d="M0,14 H21 M29,14 H50" class="connect $cell_id"/>
+  <g s:x="0" s:y="14" s:pid="A" s:position="left"/>
+  <g s:x="50" s:y="14" s:pid="B" s:position="right"/>
+</g>
+
+<g s:type="capacitor_v" s:width="28" s:height="50" transform="translate(70,130)">
+  <s:alias val="c_v"/>
+  <text x="34" y="22" s:attribute="ref" class="ref $cell_id">X1</text>
+  <text x="34" y="36" s:attribute="value" class="value $cell_id">Xu</text>
+  <path d="M0,21 H28 M0,29 H28" class="symbol $cell_id"/>
+  <path d="M14,0 V21 M14,29 V50" class="connect $cell_id"/>
+  <g s:x="14" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="14" s:y="50" s:pid="B" s:position="bottom"/>
+</g>
+
+<g s:type="inductor_h" s:width="56" s:height="12" transform="translate(115,110)">
+  <s:alias val="l_h"/>
+  <text class="ref middle $cell_id" x="28" y="-6" s:attribute="ref">X1</text>
+  <text class="value middle $cell_id" x="28" y="25" s:attribute="value">XmH</text>
+  <path d="M8,9 A5,5 0 0 1 18,9 A5,5 0 0 1 28,9 A5,5 0 0 1 38,9 A5,5 0 0 1 48,9" class="symbol $cell_id"/>
+  <path d="M0,9 H8 M48,9 H56" class="connect $cell_id"/>
+  <g s:x="0" s:y="9" s:pid="A" s:position="left"/>
+  <g s:x="56" s:y="9" s:pid="B" s:position="right"/>
+</g>
+
+<g s:type="inductor_v" s:width="12" s:height="56" transform="translate(135,130)">
+  <s:alias val="l_v"/>
+  <text x="18" y="25" s:attribute="ref" class="ref $cell_id">X1</text>
+  <text x="18" y="39" s:attribute="value" class="value $cell_id">XmH</text>
+  <path d="M3,8 A5,5 0 0 1 3,18 A5,5 0 0 1 3,28 A5,5 0 0 1 3,38 A5,5 0 0 1 3,48" class="symbol $cell_id"/>
+  <path d="M3,0 V8 M3,48 V56" class="connect $cell_id"/>
+  <g s:x="3" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="3" s:y="56" s:pid="B" s:position="bottom"/>
+</g>
+
+<g s:type="voltage_source" s:width="34" s:height="56" transform="translate(20,180)">
+  <s:alias val="v"/>
+  <text x="40" y="24" s:attribute="ref" class="ref $cell_id">X1</text>
+  <text x="40" y="38" s:attribute="value" class="value $cell_id">XV</text>
+  <circle cx="17" cy="28" r="17" class="symbol body $cell_id"/>
+  <path d="M17,16 V24 M13,20 H21 M13,37 H21" class="symbol detail $cell_id"/>
+  <path d="M17,0 V11 M17,45 V56" class="connect $cell_id"/>
+  <g s:x="17" s:y="0" s:pid="+" s:position="top"/>
+  <g s:x="17" s:y="56" s:pid="-" s:position="bottom"/>
+</g>
+
+<g s:type="voltage_source_sine" s:width="34" s:height="56" transform="translate(20,250)">
+  <s:alias val="v_sine"/>
+  <text x="40" y="24" s:attribute="ref" class="ref $cell_id">X1</text>
+  <text x="40" y="38" s:attribute="value" class="value $cell_id">XV</text>
+  <circle cx="17" cy="28" r="17" class="symbol body $cell_id"/>
+  <path d="M7,28 C10,19 14,19 17,28 S24,37 27,28" class="symbol detail $cell_id"/>
+  <path d="M17,0 V11 M17,45 V56" class="connect $cell_id"/>
+  <g s:x="17" s:y="0" s:pid="+" s:position="top"/>
+  <g s:x="17" s:y="56" s:pid="-" s:position="bottom"/>
+</g>
+
+<g s:type="voltage_source_square" s:width="34" s:height="56" transform="translate(70,250)">
+  <s:alias val="v_square"/>
+  <text x="40" y="24" s:attribute="ref" class="ref $cell_id">X1</text>
+  <text x="40" y="38" s:attribute="value" class="value $cell_id">XV</text>
+  <circle cx="17" cy="28" r="17" class="symbol body $cell_id"/>
+  <path d="M7,32 H12 V23 H17 V32 H22 V23 H27" class="symbol detail $cell_id"/>
+  <path d="M17,0 V11 M17,45 V56" class="connect $cell_id"/>
+  <g s:x="17" s:y="0" s:pid="+" s:position="top"/>
+  <g s:x="17" s:y="56" s:pid="-" s:position="bottom"/>
+</g>
+
+<g s:type="current_source" s:width="34" s:height="56" transform="translate(75,180)">
+  <s:alias val="i"/>
+  <text x="40" y="24" s:attribute="ref" class="ref $cell_id">X1</text>
+  <text x="40" y="38" s:attribute="value" class="value $cell_id">XA</text>
+  <circle cx="17" cy="28" r="17" class="symbol body $cell_id"/>
+  <path d="M17,38 V18 M12,23 L17,17 L22,23" class="symbol detail $cell_id"/>
+  <path d="M17,0 V11 M17,45 V56" class="connect $cell_id"/>
+  <g s:x="17" s:y="0" s:pid="+" s:position="top"/>
+  <g s:x="17" s:y="56" s:pid="-" s:position="bottom"/>
+</g>
+
+<!-- Probe flags: where the scope is connected. The flag width follows its text once drawn. -->
+<g s:type="probe_0" s:width="64" s:height="30" transform="translate(150,180)">
+  <s:alias val="probe_0"/>
+  <path d="M10,30 V18" class="probe-stem probe-ch1 $cell_id"/>
+  <circle cx="10" cy="30" r="2.6" class="probe-dot probe-ch1 $cell_id"/>
+  <rect x="0" y="0" width="64" height="18" rx="4" class="probe-flag probe-ch1 $cell_id"/>
+  <text x="6" y="13" s:attribute="value" class="probe-text $cell_id">CH1</text>
+  <g s:x="10" s:y="30" s:pid="A" s:position="bottom"/>
+</g>
+<g s:type="probe_1" s:width="64" s:height="30" transform="translate(150,220)">
+  <s:alias val="probe_1"/>
+  <path d="M10,30 V18" class="probe-stem probe-ch2 $cell_id"/>
+  <circle cx="10" cy="30" r="2.6" class="probe-dot probe-ch2 $cell_id"/>
+  <rect x="0" y="0" width="64" height="18" rx="4" class="probe-flag probe-ch2 $cell_id"/>
+  <text x="6" y="13" s:attribute="value" class="probe-text $cell_id">CH2</text>
+  <g s:x="10" s:y="30" s:pid="A" s:position="bottom"/>
+</g>
+<g s:type="probe_2" s:width="64" s:height="30" transform="translate(150,260)">
+  <s:alias val="probe_2"/>
+  <path d="M10,30 V18" class="probe-stem probe-ch3 $cell_id"/>
+  <circle cx="10" cy="30" r="2.6" class="probe-dot probe-ch3 $cell_id"/>
+  <rect x="0" y="0" width="64" height="18" rx="4" class="probe-flag probe-ch3 $cell_id"/>
+  <text x="6" y="13" s:attribute="value" class="probe-text $cell_id">CH3</text>
+  <g s:x="10" s:y="30" s:pid="A" s:position="bottom"/>
+</g>
+<g s:type="probe_3" s:width="64" s:height="30" transform="translate(150,300)">
+  <s:alias val="probe_3"/>
+  <path d="M10,30 V18" class="probe-stem probe-ch4 $cell_id"/>
+  <circle cx="10" cy="30" r="2.6" class="probe-dot probe-ch4 $cell_id"/>
+  <rect x="0" y="0" width="64" height="18" rx="4" class="probe-flag probe-ch4 $cell_id"/>
+  <text x="6" y="13" s:attribute="value" class="probe-text $cell_id">CH4</text>
+  <g s:x="10" s:y="30" s:pid="A" s:position="bottom"/>
+</g>
+
+<g s:type="generic" s:width="30" s:height="40" transform="translate(150, 400)">
+  <text x="15" y="-4" class="ref middle $cell_id" s:attribute="ref">generic</text>
+  <rect width="30" height="40" x="0" y="0" s:generic="body" class="symbol $cell_id"/>
+  <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" s:position="right">
+    <text x="5" y="-4" class="value $cell_id">out0</text>
+  </g>
+  <g transform="translate(30,30)" s:x="30" s:y="30" s:pid="out1" s:position="right">
+    <text x="5" y="-4" class="value $cell_id">out1</text>
+  </g>
+  <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" s:position="left">
+    <text x="-3" y="-4" class="value end $cell_id">in0</text>
+  </g>
+  <g transform="translate(0,30)" s:x="0" s:y="30" s:pid="in1" s:position="left">
+    <text x="-3" y="-4" class="value end $cell_id">in1</text>
+  </g>
+</g>
+</svg>

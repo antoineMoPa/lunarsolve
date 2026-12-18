@@ -10,6 +10,9 @@
 (load "complex.lisp")
 (load "complex_plots.lisp")
 (load "quantum.lisp")
+(load "circuits.lisp")
+(load "transfer.lisp")
+(load "modulation.lisp")
 (load-text calculus-source "calculus.math")
 (load-text simplify-source "simplify.math")
 (load-text integrals-source "integrals.math")
@@ -45,7 +48,8 @@
 (define run-math
   (function (text)
     (define value (run-program text))
-    (if (= value nothing) nothing (show-value value))))
+    (if (= value nothing) nothing
+    (if (is-media value) (signal-describe-media value) (show-value value)))))
 
 ; The library defines its own names here, and programs cannot replace them later.
 (set is-loading-library true)

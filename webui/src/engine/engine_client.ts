@@ -1,4 +1,4 @@
-// The types of the engine API (vm/src/api.rs). HttpEngine and WasmEngine implement it.
+// The types of the engine API (app/src/api.rs). HttpEngine and WasmEngine implement it.
 
 export type Range = [start: number, end: number];
 export type PlotShape = "curves" | "contours" | "heights" | "surfaces" | "complex" | "fractal";
@@ -53,6 +53,44 @@ export interface QuantumDescription {
   steps: CircuitStep[]; states: QuantumState[]; time?: Range;
 }
 
+/** A part of a circuit, between two nodes ("gnd" is the ground). `value` is for people: "1 kΩ", "sine 5 V 50 Hz". */
+export interface CircuitPart {
+  kind: "resistor" | "capacitor" | "inductor" | "voltage_source" | "current_source";
+  label: string; value: string; nodes: [plus: string, minus: string];
+}
+
+/** A scope probe: the voltage of `plus` minus `minus`. `channel` counts from 0 and picks the color. */
+export interface CircuitProbe { channel: number; label: string; plus: string; minus: string }
+
+/** schematic(...): the drawing of a circuit, with its probes as colored flags. */
+export interface SchematicDescription { kind: "schematic"; parts: CircuitPart[]; probes: CircuitProbe[] }
+
+/** One trace of a scope. `values[k]` is at the time `start + k*step` of its run (or the k-th point of an xy picture). */
+export interface ScopeChannel { label: string; unit: string }
+
+/** Samples of every channel at the same times: `values[channel][k]` at `start + k*step` seconds. */
+export interface ScopeRun { start: number; step: number; values: number[][] }
+
+/**
+ * scope(circuit, duration), scope(signals..., rate), constellation(symbols...).
+ * - `transient`: from the moment the circuit is switched on (everything at 0), or the samples of a signal.
+ * - `steady`: the same times once the start has died away; null when the sources repeat with no period, with `steadyNote` saying why.
+ * - `display`: "yt" draws value against time; "xy" draws channel 1 against channel 2 (and 3 against 4); "dots" is xy without lines (constellations).
+ * - `period`: the period of the sources in seconds, when they have one, for a trigger.
+ * - `symbolStep`: for eye diagrams of modulated signals, the length of a symbol in seconds.
+ */
+export interface ScopeDescription {
+  kind: "scope";
+  schematic: SchematicDescription | null;
+  channels: ScopeChannel[];
+  transient: ScopeRun;
+  steady: ScopeRun | null;
+  steadyNote: string | null;
+  display: "yt" | "xy" | "dots";
+  period: number | null;
+  symbolStep: number | null;
+}
+
 export type Output =
   | { kind: "text"; text: string }
   | ({ kind: "formula" } & FormulaText)
@@ -61,7 +99,9 @@ export type Output =
   | SoundDescription
   | LifeDescription
   | BitplotDescription
-  | QuantumDescription;
+  | QuantumDescription
+  | SchematicDescription
+  | ScopeDescription;
 
 export interface CellError { message: string; undefinedName: string | null }
 

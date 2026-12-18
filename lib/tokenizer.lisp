@@ -112,6 +112,29 @@
         (skip-characters text (+ end 1) is-digit)
         end)))
 
+; 4.7e3 and 1e-6: the length of the exponent after a number, or 0. 2e alone is 2*e.
+(define find-exponent-length
+  (function (text position)
+    (define mark (peek-text text position (+ position 1)))
+    (define sign (peek-text text (+ position 1) (+ position 2)))
+    (define start (if (or (= sign "-") (= sign "+")) (+ position 2) (+ position 1)))
+    (define digit (peek-text text start (+ start 1)))
+    (if (and (or (= mark "e") (= mark "E")) (not (= digit "")) (is-digit digit))
+        (- (skip-characters text start is-digit) position)
+        0)))
+
+; "1e-6" -> 1/1000000, exact.
+(define parse-scientific-number
+  (function (mantissa exponent)
+    (define sign (get-character exponent 0))
+    (define digits (if (or (= sign "-") (= sign "+")) (slice-text exponent 1 (count-items exponent)) exponent))
+    (define scale 1)
+    (define power (parse-number digits))
+    (while (> power 0)
+      (set scale (* scale 10))
+      (set power (- power 1)))
+    (if (= sign "-") (/ (parse-number mantissa) scale) (* (parse-number mantissa) scale))))
+
 (define build-word-token
   (function (word line)
     (define name (make-symbol word))
@@ -156,8 +179,14 @@
           (do
             (set end (find-number-end text position))
             (define number (slice-text text position end))
+            (define exponent-length (find-exponent-length text end))
+            (define value
+              (if (> exponent-length 0)
+                  (parse-scientific-number number (slice-text text (+ end 1) (+ end exponent-length)))
+                  (parse-number number)))
+            (set end (+ end exponent-length))
             (define word (slice-text text end (skip-characters text end is-name-character)))
-            (set tokens (prepend (list 'value (parse-number number) line) tokens))
+            (set tokens (prepend (list 'value value line) tokens))
             (if (and (not (= word "")) (= (first (build-word-token word line)) 'name))
                 (set tokens (prepend (list 'times word line) tokens))))
       (if (or (is-letter character) (= character "_"))

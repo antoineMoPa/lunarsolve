@@ -1,0 +1,6 @@
+[package]
+name = "lunarsolve-library"
+description = "The lisp library of lib/, built into lunarsolve."
+version.workspace = true
+edition.workspace = true
+license.workspace = true

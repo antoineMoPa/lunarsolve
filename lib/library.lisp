@@ -27,7 +27,9 @@
 ; bitplot build (image matrix), (life start rule) and (bitplot text glsl).
 (define is-media
   (function (value) (or (is-call-to 'image value) (is-call-to 'sound value)
-        (is-call-to 'life value) (is-call-to 'bitplot value) (is-call-to 'quantum value))))
+        (is-call-to 'life value) (is-call-to 'bitplot value) (is-call-to 'quantum value)
+        (is-call-to 'schematic value) (is-call-to 'scope value) (is-call-to 'scope-signals value) (is-call-to 'constellation value)
+        (is-call-to 'part value) (is-call-to 'probe value) (is-call-to 'wave value))))
 
 (define expect-formula
   (function (value)

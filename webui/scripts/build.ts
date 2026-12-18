@@ -1,5 +1,5 @@
 // Bundles the page. Two kinds of build:
-//   node scripts/build.ts [folder]            for `lunarsolve --web` (vm/build.rs runs it). The folder is dist/ by default.
+//   node scripts/build.ts [folder]            for `lunarsolve --web` (crates/page/build.rs runs it). The folder is dist/ by default.
 //   node scripts/build.ts --static [folder]   a static site that runs the engine as wasm. The folder is dist-static/ by default.
 //                                             Needs cargo, the wasm32-unknown-unknown target and wasm-bindgen-cli.
 
@@ -30,12 +30,19 @@ await build({
   outdir: output,
   bundle: true,
   format: "esm",
+  // The static site loads netlistsvg (and ELK, ~1.3 MB) in its own file, only when a circuit is drawn.
+  // lunarsolve --web serves app.js alone, so there it stays in app.js.
+  splitting: isStatic,
   target: "es2022",
   minify: true,
   logLevel: "warning",
   define: { ENGINE_KIND: JSON.stringify(isStatic ? "wasm" : "http") },
   // Every current browser reads woff2, so the other font formats are left out.
-  loader: { ".woff2": "dataurl", ".woff": "empty", ".ttf": "empty" },
+  loader: { ".woff2": "dataurl", ".woff": "empty", ".ttf": "empty", ".svg": "text" },
+  // The browser build of ELK, with no web worker and no node modules. An alias resolves from absWorkingDir, so netlistsvg
+  // gets our newer ELK (it keeps cell order), not the old one it lists.
+  alias: { elkjs: "elkjs/lib/elk.bundled.js" },
+  absWorkingDir: root,
 });
 copyFileSync(`${root}/src/index.html`, `${output}/index.html`);
 if (isStatic) buildWasmEngine(output);

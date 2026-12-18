@@ -1,4 +1,4 @@
-; Cellular automata and the bit explorer. The work is native (vm/src/automata/).
+; Cellular automata and the bit explorer. The work is native (crates/plotting/src/automata/).
 ;
 ;   automaton(30)                   an elementary rule (0 to 255) from one live cell: an image
 ;   automaton(110, 201, 100)        width 201, 100 steps

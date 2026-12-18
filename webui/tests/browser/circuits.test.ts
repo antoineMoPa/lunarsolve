@@ -1,0 +1,116 @@
+// Circuits, scopes and constellations in Chrome, against a real lunarsolve --web.
+// SCREENSHOTS=folder keeps pictures.
+
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { chromium, type Browser, type Locator, type Page } from "playwright-core";
+
+const program = fileURLToPath(new URL("../../../target/release/lunarsolve", import.meta.url));
+let server: ChildProcess | undefined;
+let browser: Browser | undefined;
+let page: Page;
+const problems: string[] = [];
+
+before(async () => {
+  const started = spawn(program, ["--web"], { stdio: ["ignore", "pipe", "inherit"] });
+  server = started;
+  const url = await new Promise<string>((resolve, reject) => {
+    started.once("exit", () => reject(new Error("the server ended")));
+    started.stdout.on("data", (text: Buffer) => {
+      const found = /http:\S+/.exec(String(text));
+      if (found) resolve(found[0]);
+    });
+  });
+  browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  page = await browser.newPage({ viewport: { width: 1000, height: 1100 } });
+  page.on("dialog", (dialog) => void dialog.accept());
+  page.on("pageerror", (error) => problems.push(String(error)));
+  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  await page.goto(url);
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+const newInput = () => page.locator(".new-input textarea");
+const cells = () => page.locator(".cell");
+
+async function runSource(source: string): Promise<Locator> {
+  const count = await cells().count();
+  await newInput().fill(source);
+  await newInput().press("Enter");
+  await page.waitForFunction((expected) => document.querySelectorAll(".cell").length === expected, count + 1);
+  return cells().nth(count);
+}
+
+async function takeScreenshot(cell: Locator, name: string): Promise<void> {
+  await page.waitForTimeout(300);
+  if (process.env.SCREENSHOTS) await cell.screenshot({ path: join(process.env.SCREENSHOTS, `${name}.png`) });
+}
+
+const readCanvasPicture = (cell: Locator) => cell.locator("canvas.scope-canvas").evaluate((element: HTMLCanvasElement) => element.toDataURL());
+
+const RC = 'rc = schematic(voltage_source("in", "gnd", square(5, 100)), resistor("in", "out", 1e3), capacitor("out", "gnd", 2e-6), probe("in"), probe("out"))';
+
+test("draws a circuit with its probe flags", async () => {
+  const cell = await runSource(`${RC}\nrc`);
+  const drawing = cell.locator(".schematic svg");
+  await drawing.waitFor();
+  const text = (await drawing.textContent()) ?? "";
+  for (const part of ["R1", "1 kΩ", "C1", "2 µF", "CH1", "CH2"]) assert.ok(text.includes(part), `the schematic shows ${part}`);
+  await takeScreenshot(cell, "circuit_schematic");
+});
+
+test("switches a scope between switch-on and steady state", async () => {
+  const cell = await runSource(`${RC}\nscope(rc)`);
+  await cell.locator("canvas.scope-canvas").waitFor();
+  await page.waitForTimeout(200);
+  const switchOn = await readCanvasPicture(cell);
+  await cell.getByRole("button", { name: "Steady state" }).click();
+  await page.waitForTimeout(200);
+  assert.notEqual(await readCanvasPicture(cell), switchOn, "the steady state looks different");
+  await takeScreenshot(cell, "circuit_scope_steady");
+  await cell.getByRole("button", { name: "XY" }).click();
+  await takeScreenshot(cell, "circuit_scope_xy");
+});
+
+test("explains why a formula source has no steady state", async () => {
+  const cell = await runSource('unknown t\nscope(schematic(voltage_source("a", 0, exp(-t)), resistor("a", 0, 1), probe("a")), 1)');
+  const steady = cell.getByRole("button", { name: "Steady state" });
+  assert.equal(await steady.isDisabled(), true);
+  assert.match((await steady.getAttribute("title")) ?? "", /formula of t/);
+});
+
+test("draws a noisy QAM-16 constellation over its ideal points", async () => {
+  const cell = await runSource("bits = random_bits(400, 1)\nconstellation(add_noise(qam(bits, 16), 0.2, 2), qam(bits, 16))");
+  await cell.locator("canvas.scope-canvas").waitFor();
+  assert.equal(await cell.getByRole("button", { name: "Steady state" }).count(), 0, "a constellation has no time");
+  await takeScreenshot(cell, "circuit_constellation");
+});
+
+test("sends QAM through an RLC channel and reads the text back", async () => {
+  const cell = await runSource([
+    'bits = text_to_bits("Moon")', "symbols = qam(bits, 16)", "rate = 32000", "wave = modulate(symbols, 32, 4)",
+    'channel = schematic(voltage_source("tx", 0, samples(wave, rate)), resistor("tx", "a", 10), inductor("a", "b", 10e-3), capacitor("b", "rx", 158e-9), resistor("rx", 0, 100), probe("tx"), probe("rx"))',
+    "scope(channel)",
+    "received = demodulate(simulate(channel, length(wave)/rate, rate)[2], 32, 4) * 11/10",
+    "constellation(received, symbols)",
+    "bits_to_text(qam_bits(received, 16))",
+  ].join("\n"));
+  await cell.locator(".schematic svg").waitFor();
+  assert.equal(await cell.locator("canvas.scope-canvas").count(), 2, "a scope and a constellation");
+  assert.match((await cell.textContent()) ?? "", /Moon/);
+  await takeScreenshot(cell, "circuit_qam_channel");
+});
+
+test("shows an eye diagram", async () => {
+  const cell = await runSource("eye(modulate(psk(random_bits(64, 3), 2), 16, 0), 16)");
+  await cell.getByRole("button", { name: "Eye" }).click();
+  await takeScreenshot(cell, "circuit_eye");
+  assert.deepEqual(problems, []);
+});

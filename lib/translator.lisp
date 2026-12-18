@@ -117,7 +117,8 @@
 
 ; These take any number of arguments, as one list.
 (define variadic-names '(plot plot_complex fractal gcd pgcd lcm ppcm automaton life
-                       ket tensor controlled circuit circuit_state))
+                       ket tensor controlled circuit circuit_state
+                       probe sine square schematic scope transfer constellation random_bits add_noise))
 
 (define translate-call
   (function (callee arguments)
