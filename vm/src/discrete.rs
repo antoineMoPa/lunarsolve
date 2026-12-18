@@ -26,6 +26,9 @@ pub fn call_discrete_function(arguments: &[Value]) -> Result<Value, String> {
     let Some((Value::Symbol(name), values)) = arguments.split_first() else {
         return Err("expects a function name first".to_string());
     };
+    if let Some(value) = convert_text_function(name, values)? {
+        return Ok(value);
+    }
     let integers = values
         .iter()
         .map(|value| match value {
@@ -75,6 +78,56 @@ fn compute_discrete_function(name: &str, integers: &[BigInt]) -> Result<Value, S
         }
         _ => Err(format!("{name} does not take {} argument(s)", integers.len())),
     }
+}
+
+/// text_to_number, number_to_text, and power_mod on a text: a text is the big-endian number
+/// of its UTF-8 bytes, so "A" is 65 and "AB" is 65*256 + 66.
+fn convert_text_function(name: &str, values: &[Value]) -> Result<Option<Value>, String> {
+    match (name, values) {
+        ("text_to_number", [Value::Text(characters)]) => {
+            Ok(Some(number(convert_text_to_number(characters))))
+        }
+        ("text_to_number", [other]) => Err(format!("text_to_number expects a text, got {other}")),
+        ("number_to_text", [Value::Number(value)]) => {
+            let integer = value
+                .to_big_integer()
+                .ok_or_else(|| format!("number_to_text expects an integer, got {value}"))?;
+            convert_number_to_text(&integer).map(Some)
+        }
+        ("power_mod", [Value::Text(characters), exponent, modulus]) => {
+            let message = convert_text_to_number(characters);
+            let too_long = matches!(modulus, Value::Number(n) if n.to_big_integer().is_some_and(|n| message >= n));
+            if too_long {
+                return Err(
+                    "power_mod: the text is too long for this modulus, pick bigger primes".into(),
+                );
+            }
+            let arguments = [
+                Value::Symbol("power_mod".into()),
+                number(message),
+                exponent.clone(),
+                modulus.clone(),
+            ];
+            call_discrete_function(&arguments).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
+fn convert_text_to_number(characters: &[char]) -> BigInt {
+    let text: String = characters.iter().collect();
+    BigInt::from_bytes_be(num_bigint::Sign::Plus, text.as_bytes())
+}
+
+fn convert_number_to_text(integer: &BigInt) -> Result<Value, String> {
+    if integer.is_negative() {
+        return Err("number_to_text expects a number from 0".to_string());
+    }
+    let (_, bytes) = integer.to_bytes_be();
+    let bytes = if integer.is_zero() { Vec::new() } else { bytes };
+    String::from_utf8(bytes)
+        .map(|text| Value::build_text(&text))
+        .map_err(|_| format!("number_to_text: {integer} is not the number of a text"))
 }
 
 fn number(integer: BigInt) -> Value {
@@ -366,5 +419,23 @@ mod tests {
         assert_eq!(call("binomial", &[10, 3]), "120");
         assert_eq!(call("totient", &[36]), "12");
         assert_eq!(call("inverse_mod", &[3, 7]), "5");
+    }
+
+    #[test]
+    fn turns_texts_into_numbers_and_back() {
+        let to_number = |text: &str| {
+            call_discrete_function(&[
+                Value::Symbol("text_to_number".into()),
+                Value::build_text(text),
+            ])
+        };
+        let ab = to_number("AB").unwrap();
+        assert_eq!(ab.format_for_reading(), "16706");
+        let back = call_discrete_function(&[Value::Symbol("number_to_text".into()), ab]).unwrap();
+        assert_eq!(back, Value::build_text("AB"));
+        let accented = to_number("é ✓").unwrap();
+        let back =
+            call_discrete_function(&[Value::Symbol("number_to_text".into()), accented]).unwrap();
+        assert_eq!(back, Value::build_text("é ✓"));
     }
 }

@@ -141,14 +141,31 @@
 (define math:totient
   (function (n) (do (check-integers "totient" (list n)) (discrete-math 'totient n))))
 (document 'power_mod "Integers" "power_mod(a, b, n)" "a^b mod n, fast even for huge b."
-  '(("a" "the base")
+  '(("a" "the base, or a text: its text_to_number")
    ("b" "the exponent, from 0")
    ("n" "the modulus"))
   "power_mod(4, 13, 497)")
 
 (define math:power_mod
   (function (a b n)
-    (do (check-integers "power_mod" (list a b n)) (discrete-math 'power_mod a b n))))
+    (do (check-integers "power_mod" (if (is-text a) (list b n) (list a b n)))
+        (discrete-math 'power_mod a b n))))
+(document 'text_to_number "Integers" "text_to_number(text)"
+  "The number of a text's UTF-8 bytes, read in base 256. RSA encrypts it."
+  '(("text" "any text"))
+  "text_to_number(\"Hi\")")
+
+(define math:text_to_number
+  (function (text)
+    (do (if (not (is-text text)) (fail "text_to_number" "expects a text, got" (format-math text)))
+        (discrete-math 'text_to_number text))))
+(document 'number_to_text "Integers" "number_to_text(n)"
+  "The text whose UTF-8 bytes, read in base 256, give n. Undoes text_to_number."
+  '(("n" "an integer from 0"))
+  "number_to_text(18537)")
+
+(define math:number_to_text
+  (function (n) (do (check-integers "number_to_text" (list n)) (discrete-math 'number_to_text n))))
 (document 'inverse_mod "Integers" "inverse_mod(a, n)" "The x with a*x mod n = 1."
   '(("a" "an integer prime with n")
    ("n" "the modulus"))

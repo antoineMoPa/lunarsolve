@@ -69,6 +69,7 @@ gcd(12, 18, 30)            # 6, also pgcd. lcm and ppcm too
 factor(360)                # [[2, 3], [3, 2], [5, 1]]
 is_prime(2^61 - 1)         # true
 power_mod(4, 13, 497)      # 445
+text_to_number("Hi")       # 18537, number_to_text undoes it. power_mod("Hi", e, n) encrypts a text (RSA)
 bezout(240, 46)            # [2, -9, 47], u*a + v*b = g
 7 // 2, -7 // 2             # 3, -4: whole-number division, rounds down. / stays exact
 xor(12, 10)                # 6, also bitand and bitor, on integers of any size

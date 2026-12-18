@@ -92,6 +92,18 @@ sum_even(10)`,
   { group: "Integers", title: "Primes up to 100", source: "primes(100)" },
   { group: "Integers", title: "Bézout coefficients", source: "bezout(240, 46)" },
   { group: "Integers", title: "Modular power", source: "power_mod(4, 13, 497)" },
+  {
+    group: "Integers", title: "RSA encryption",
+    source: `# Two secret primes give a public key (n, e) and a private key d
+p = next_prime(10^30)
+q = next_prime(3*10^30)
+n = p*q
+e = 65537
+d = inverse_mod(e, (p - 1)*(q - 1))
+cipher = power_mod("Hello RSA", e, n)
+print(cipher)
+number_to_text(power_mod(cipher, d, n))`,
+  },
   { group: "Integers", title: "Factorial", source: "factorial(50)" },
   { group: "Integers", title: "Fibonacci", source: "fibonacci(100)" },
   { group: "Integers", title: "Binomial", source: "binomial(10, 3)" },
