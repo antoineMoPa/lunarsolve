@@ -114,3 +114,21 @@ test("shows an eye diagram", async () => {
   await takeScreenshot(cell, "circuit_eye");
   assert.deepEqual(problems, []);
 });
+
+test("draws a Bode plot beside its circuit, and hides a system", async () => {
+  const cell = await runSource(`${RC}\nunknown s\nbode(rc, "out", butter(2, 80, 8000))`);
+  await cell.locator("canvas.bode-canvas").waitFor();
+  assert.equal(await cell.locator(".schematic svg").count(), 1, "the circuit shows beside the plot");
+  await page.waitForTimeout(200);
+  const both = await readCanvasPicture(cell);
+  const canvas = cell.locator("canvas.bode-canvas");
+  const box = await canvas.boundingBox();
+  assert.ok(box, "the plot has a size");
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.3);
+  await takeScreenshot(cell, "bode_cursor");
+  await page.mouse.move(0, 0);
+  await cell.getByRole("button", { name: "Show or hide order 2 filter at 8 kHz" }).click();
+  await page.waitForTimeout(200);
+  assert.notEqual(await readCanvasPicture(cell), both, "hiding the filter changes the picture");
+  assert.deepEqual(problems, []);
+});

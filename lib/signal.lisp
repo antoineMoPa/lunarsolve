@@ -46,7 +46,7 @@
   (function (matrix kernel)
     (signal-convolve2d (expect-math-list matrix) (expect-math-list kernel))))
 
-(document 'filter "Signal" "filter(b, a, vector)" "Runs a filter: a[1]*y[n] = sum of b[k]*x[n-k] - sum of a[k]*y[n-k]."
+(document 'filter "Signal" "filter(b, a, vector)" "Runs a filter: a[1]*y[n] = sum of b[k]*x[n-k] - sum of a[k]*y[n-k]. Also filter(f, vector) with f = [b, a, rate], like butter(...) makes."
   '(("b" "the coefficients on the input")
    ("a" "the coefficients on the output. a[1] is not 0")
    ("vector" "the input signal"))
@@ -54,8 +54,18 @@
 
 ; a[0]*y[n] = b[0]*x[n] + b[1]*x[n-1] + ... - a[1]*y[n-1] - ..., like scipy lfilter.
 (define math:filter
-  (function (b a vector)
-    (signal-filter (expect-math-list b) (expect-math-list a) (expect-math-list vector))))
+  (function (arguments)
+    (define count (count-items arguments))
+    (if (= count 2)
+        (do
+          (define designed (expect-math-list (first arguments)))
+          (if (not (and (>= (count-items designed) 3) (is-call-to '[] (get-second designed))))
+              (fail "filter(f, vector) needs f = [b, a, rate], like butter(2, 100, 8000) makes"))
+          (set arguments (list (get-second designed) (get-third designed) (get-second arguments)))))
+    (if (not (= (count-items arguments) 3))
+        (fail "write filter(b, a, vector) or filter(f, vector), like filter([1], [1, -1/2], [1, 0, 0, 0])"))
+    (signal-filter (expect-math-list (first arguments)) (expect-math-list (get-second arguments))
+                   (expect-math-list (get-third arguments)))))
 
 (define build-repeated-items
   (function (item count)

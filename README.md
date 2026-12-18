@@ -140,6 +140,16 @@ back = demodulate(add_noise(wave, 0.2), 32, 2)    # psk_bits(back, 4) gives the 
 constellation(back)        # I across, Q up. eye(signal, 32): the eye diagram
 voltage_source("tx", 0, samples(wave, 32000))     # feeds a wave into a circuit
 
+# Bode plots and digital filters, in lunarsolve --web (frequencies in Hz)
+bode(rc, "out")            # gain in dB and phase against a log frequency axis, beside the circuit
+f = butter(2, 100, 8000)   # [b, a, 8000]: a Butterworth low-pass, -3 dB at 100 Hz. Also "high"
+filter(f, signal)          # runs it. bode(500/(s + 500), f) draws the circuit and the filter together
+
+# Lists
+sum([1, 2, 3])             # 6, also product, mean, median, min, max, cumsum, differences
+sort([3, 1, 2])            # [1, 2, 3], also reverse
+linspace(0, 1, 5)          # [0, 1/4, 1/2, 3/4, 1]. range(1, 10, 3) is [1, 4, 7, 10]
+
 # Activation functions (exact on numbers, item by item on lists)
 relu(-3)                   # 0
 sigmoid(0)                 # 1/2

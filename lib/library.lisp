@@ -599,6 +599,7 @@ Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan fl
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial
   fibonacci totient power_mod inverse_mod bezout xor bitand bitor, and a // b rounds down
 Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softmax
+Lists: sum product cumsum differences mean median min max sort reverse linspace range length append
 Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
   inverse rank solve matmul
 Constants: e pi i (the imaginary unit: (1 + 2i)*(3 - i), sqrt(-4), re im conj arg abs)

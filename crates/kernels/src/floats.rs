@@ -14,7 +14,7 @@
 //!   (floats-select xs positions)             the items of xs at those positions (a gather)
 //!   (floats-histogram xs edges)              how many xs fall in [edge i, edge i+1), per bin
 //!
-//! Formulas of floats-map may also call floor.
+//! Formulas of floats-map may also call floor, and atan2(y, x): the angle of the point (x, y).
 
 use std::rc::Rc;
 
@@ -53,7 +53,8 @@ pub static NATIVES: [NativeFunction; 25] = [
 ];
 
 /// Generic float functions for formulas, for `numeric::register_float_functions`.
-pub static FLOAT_FUNCTIONS: [FloatFunction; 1] = [FloatFunction::One("floor", f64::floor)];
+pub static FLOAT_FUNCTIONS: [FloatFunction; 2] =
+    [FloatFunction::One("floor", f64::floor), FloatFunction::Two("atan2", f64::atan2)];
 
 /// The numbers of a value: floats, a number, or a list (math vector or plain) of numbers or of
 /// floats, joined end to end.

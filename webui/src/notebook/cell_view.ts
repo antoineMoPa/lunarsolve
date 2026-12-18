@@ -68,7 +68,7 @@ export class CellView {
     if (output.kind === "text") return createElement("div", { class: "output-text" }, output.text);
     if (output.kind === "image") return createImageView(output);
     if (output.kind === "sound") return createSoundView(output);
-    if (output.kind === "life" || output.kind === "bitplot" || output.kind === "quantum" || output.kind === "schematic" || output.kind === "scope") {
+    if (output.kind === "life" || output.kind === "bitplot" || output.kind === "quantum" || output.kind === "schematic" || output.kind === "scope" || output.kind === "bode") {
       const view = output.kind === "life" ? createLifeView(output)
         : output.kind === "bitplot" ? createBitplotView(output)
         : output.kind === "quantum" ? createQuantumView(output) : createCircuitView(output);

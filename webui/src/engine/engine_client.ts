@@ -93,6 +93,16 @@ export interface ScopeDescription {
   symbolStep: number | null;
 }
 
+/** One system of a Bode plot: values at each frequency in Hz. Gains are in dB (null where infinite), phases in degrees. */
+export interface BodeSystem {
+  label: string; frequencies: number[]; magnitude: (number | null)[]; phase: (number | null)[];
+  /** The frequencies of its poles and zeros, in Hz. */
+  corners: number[];
+}
+
+/** bode(...): circuits and digital filters on one log frequency axis, with the schematic of the first circuit. */
+export interface BodeDescription { kind: "bode"; schematic: SchematicDescription | null; systems: BodeSystem[] }
+
 export type Output =
   | { kind: "text"; text: string }
   | ({ kind: "formula" } & FormulaText)
@@ -103,7 +113,8 @@ export type Output =
   | BitplotDescription
   | QuantumDescription
   | SchematicDescription
-  | ScopeDescription;
+  | ScopeDescription
+  | BodeDescription;
 
 export interface CellError { message: string; undefinedName: string | null }
 

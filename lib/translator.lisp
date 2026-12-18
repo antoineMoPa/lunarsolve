@@ -118,7 +118,8 @@
 ; These take any number of arguments, as one list.
 (define variadic-names '(plot plot_complex fractal gcd pgcd lcm ppcm automaton life
                        ket tensor controlled circuit circuit_state
-                       probe sine square schematic scope transfer constellation random_bits add_noise))
+                       probe sine square schematic scope transfer constellation random_bits add_noise
+                       sum product mean min max range bode filter butter))
 
 (define translate-call
   (function (callee arguments)
