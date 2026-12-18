@@ -1,4 +1,20 @@
 //! Activation functions on floating point numbers, for plots. Mirrors lib/activations.lisp.
+//! They reach formulas through the float function registry of numeric.rs.
+
+use crate::numeric::FloatFunction;
+
+/// What `register_float_functions` takes, so plots and approx know these names.
+pub static FLOAT_FUNCTIONS: [FloatFunction; 9] = [
+    FloatFunction::One("relu", relu),
+    FloatFunction::One("step", step),
+    FloatFunction::One("sigmoid", sigmoid),
+    FloatFunction::One("softplus", softplus),
+    FloatFunction::One("gelu", gelu),
+    FloatFunction::One("silu", silu),
+    FloatFunction::One("erf", erf),
+    FloatFunction::Two("leaky_relu", leaky_relu),
+    FloatFunction::Two("elu", elu),
+];
 
 pub fn relu(x: f64) -> f64 {
     x.max(0.0)

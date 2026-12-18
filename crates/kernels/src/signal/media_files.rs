@@ -25,22 +25,22 @@ pub struct Picture {
     pub pixels: Vec<u8>,
 }
 
-/// A matrix (gray) or 3 matrices (red, green, blue) as pixel bytes.
+/// A matrix (gray) or 3 matrices (red, green, blue) as pixel bytes. A row may be packed floats.
 pub fn read_picture(picture: &Value) -> Result<Picture, String> {
     let rows = read_items(picture, "a matrix of numbers 0 to 255")?;
     let is_color = rows
         .first()
         .and_then(|row| read_items(row, "").ok())
-        .is_some_and(|first| matches!(first.first(), Some(Value::List(_))));
-    let channels: Vec<Vec<Vec<Rational>>> = if is_color {
+        .is_some_and(|first| matches!(first.first(), Some(Value::List(_)) | Some(Value::Floats(_))));
+    let channels: Vec<Vec<Vec<f64>>> = if is_color {
         if rows.len() != 3 {
             return Err("a color image is a list of 3 matrices: red, green, blue".to_string());
         }
         rows.iter()
-            .map(read_number_matrix)
+            .map(read_level_matrix)
             .collect::<Result<_, _>>()?
     } else {
-        vec![read_number_matrix(picture)?]
+        vec![read_level_matrix(picture)?]
     };
     let (height, width) = (channels[0].len(), channels[0][0].len());
     if channels
@@ -53,12 +53,35 @@ pub fn read_picture(picture: &Value) -> Result<Picture, String> {
     for row in 0..height {
         for column in 0..width {
             for channel in &channels {
-                let level = channel[row][column].to_float().round().clamp(0.0, 255.0);
+                let level = channel[row][column].round().clamp(0.0, 255.0);
                 pixels.push(level as u8);
             }
         }
     }
     Ok(Picture { width, height, channels: channels.len(), pixels })
+}
+
+/// Rows of levels: each row a math vector of numbers, or packed floats.
+fn read_level_matrix(matrix: &Value) -> Result<Vec<Vec<f64>>, String> {
+    let rows = read_items(matrix, "a matrix like [[1, 2], [3, 4]]")?;
+    if !rows.iter().any(|row| matches!(row, Value::Floats(_))) {
+        return Ok(read_number_matrix(matrix)?
+            .iter()
+            .map(|row| row.iter().map(Rational::to_float).collect())
+            .collect());
+    }
+    let rows: Vec<Vec<f64>> = rows
+        .iter()
+        .map(|row| match row {
+            Value::Floats(levels) => Ok(levels.to_vec()),
+            other => Ok(read_number_matrix(&build_vector(vec![other.clone()]))?.remove(0).iter().map(Rational::to_float).collect()),
+        })
+        .collect::<Result<_, String>>()?;
+    let width = rows.first().map_or(0, Vec::len);
+    if rows.is_empty() || width == 0 || rows.iter().any(|row| row.len() != width) {
+        return Err("expected a matrix with rows of the same length".to_string());
+    }
+    Ok(rows)
 }
 
 /// Gray 0..255 as a matrix, or red, green and blue matrices.

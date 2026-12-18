@@ -16,7 +16,7 @@ const ZOOM_STEP = 1.4;
 interface View { originI: number; originJ: number; cellsPerPixel: number }
 
 export function createBitplotView(bitplot: BitplotDescription): PlotView {
-  const canvas = createElement("canvas", { class: "plot-canvas bitplot-canvas", tabindex: "0", role: "img", "aria-label": `Bit plot of ${bitplot.text}` });
+  const canvas = createElement("canvas", { class: "plot-canvas bitplot-canvas", tabindex: "0", role: "img", "aria-label": `Bit plot of ${bitplot.formula}` });
   canvas.style.height = `${HEIGHT}px`;
   const hasTime = /\bt\b/.test(bitplot.glsl);
   const readout = createElement("span", { class: "player-readout bitplot-readout" });
@@ -33,7 +33,7 @@ export function createBitplotView(bitplot: BitplotDescription): PlotView {
 
   const playButton = createButton("⏸", "", () => setPlaying(!isPlaying), "Pause");
   const head = createElement("div", { class: "plot-head" },
-    createElement("span", { class: "plot-item bitplot-formula" }, bitplot.text),
+    createElement("span", { class: "plot-item bitplot-formula" }, bitplot.formula),
     createElement("div", { class: "plot-tools" },
       createButton("−", "", () => zoomAt(ZOOM_STEP, canvas.clientWidth / 2, HEIGHT / 2), "Zoom out (or Ctrl + wheel)"),
       createButton("+", "", () => zoomAt(1 / ZOOM_STEP, canvas.clientWidth / 2, HEIGHT / 2), "Zoom in (or Ctrl + wheel)"),

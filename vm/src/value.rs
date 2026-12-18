@@ -18,6 +18,9 @@ pub enum Value {
     /// Characters rather than UTF-8 bytes, so a parser reads any position directly.
     Text(Rc<[char]>),
     List(List),
+    /// A packed vector of decimals, for waves and samples: fast, not exact. Lisp builds and
+    /// combines them with the float natives of the kernels crate.
+    Floats(Rc<[f64]>),
     Native(Native),
     Function(Rc<Function>),
 }
@@ -55,6 +58,7 @@ impl PartialEq for Value {
             (Value::Symbol(a), Value::Symbol(b)) => a == b,
             (Value::Text(a), Value::Text(b)) => a == b,
             (Value::List(a), Value::List(b)) => a == b,
+            (Value::Floats(a), Value::Floats(b)) => a == b,
             (Value::Native(a), Value::Native(b)) => a == b,
             (Value::Function(a), Value::Function(b)) => Rc::ptr_eq(a, b),
             _ => false,
@@ -88,6 +92,13 @@ impl fmt::Display for Value {
                         write!(f, " ")?;
                     }
                     write!(f, "{item}")?;
+                }
+                write!(f, ")")
+            }
+            Value::Floats(numbers) => {
+                write!(f, "(floats")?;
+                for number in numbers.iter() {
+                    write!(f, " {number}")?;
                 }
                 write!(f, ")")
             }

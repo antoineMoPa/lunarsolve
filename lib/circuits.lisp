@@ -8,13 +8,17 @@
 ;   scope(rc, 0.05)              the probes on an oscilloscope: from switch-on, and steady
 ;   transfer(rc, "out")          the exact transfer function H(s) from the first source
 ;
-; Nodes are texts. "gnd" (or 0) is the ground. The simulation is native, in crates/circuits/.
+;
+; Nodes are texts. "gnd" (or 0) is the ground. circuit_equations.lisp writes the node equations,
+; which the generic linear system kernel solves; circuit_pictures.lisp draws schematics and scopes.
 ;
 ;   (part kind plus minus value)       kind: resistor capacitor inductor voltage_source current_source
 ;   (probe plus minus label)
 ;   (wave kind ...)                    a source that changes with time
 ;   (schematic item ...)               parts and probes
-;   (scope circuit duration)           or (scope-signals (signal ...) rate (label ...) symbol-step)
+;
+; scope(...) and constellation(...) give (picture data) at once. A schematic, a part, a probe or a
+; wave stays data, and draws itself when a program shows it.
 
 (load "library.lisp")
 
@@ -210,7 +214,7 @@
     (if (not (has-item (function (item) (is-call-to 'part item)) items))
         (fail "schematic needs parts, like resistor(\"a\", \"b\", 1e3)"))
     (define circuit (prepend 'schematic items))
-    (signal-describe-media circuit)
+    (check-circuit-netlist (read-circuit-netlist circuit))
     circuit))
 
 (define expect-circuit
@@ -241,9 +245,7 @@
     (if (not (= duration nothing))
         (do (expect-wave-number "scope" "the duration" duration)
             (if (and (is-number duration) (<= duration 0)) (fail "scope expects a duration above 0, got" (format-math duration)))))
-    (define picture (list 'scope circuit duration))
-    (signal-describe-media picture)
-    picture))
+    (build-circuit-scope-picture circuit duration)))
 
 ; scope(sine(5, 50)): the wave on a source, with a probe.
 (define wave-test-circuit
@@ -260,9 +262,7 @@
     (define signals (take-items (- (count-items arguments) 1) arguments))
     (map-items (function (signal) (expect-real-signal "scope" signal)) signals)
     (if (> (count-items signals) 4) (fail "scope shows up to 4 signals"))
-    (define picture (list 'scope-signals (build-list signals) rate (build-list labels) symbol-step))
-    (signal-describe-media picture)
-    picture))
+    (build-signal-scope-picture signals rate labels symbol-step)))
 
 (define expect-real-signal
   (function (name signal)
@@ -304,3 +304,5 @@
       nodes)
     found))
 
+(load "circuit_equations.lisp")
+(load "circuit_pictures.lisp")

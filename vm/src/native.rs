@@ -215,6 +215,7 @@ impl Native {
                 let [value] = expect_arguments(arguments)?;
                 let count = match value {
                     Value::Text(characters) => characters.len(),
+                    Value::Floats(numbers) => numbers.len(),
                     other => expect_list(other)?.count_items(),
                 };
                 Ok(Value::Number(Rational::from_count(count)))

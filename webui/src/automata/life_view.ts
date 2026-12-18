@@ -13,17 +13,16 @@ const RANDOM_DENSITY = 0.3;
 
 interface CellTexture { texture: WebGLTexture; framebuffer: WebGLFramebuffer }
 
-function decodeCells(text: string, count: number): Uint8Array {
-  const binary = atob(text);
+function copyCells(start: number[], count: number): Uint8Array {
   const cells = new Uint8Array(count);
-  for (let index = 0; index < Math.min(count, binary.length); index++) cells[index] = binary.charCodeAt(index);
+  for (let index = 0; index < Math.min(count, start.length); index++) cells[index] = start[index] ? 1 : 0;
   return cells;
 }
 
 /** Cells as 0 or 1, from the engine's start or at random. */
 function readStartCells(life: LifeDescription): Uint8Array {
   const count = life.width * life.height;
-  if (life.cells !== null) return decodeCells(life.cells, count);
+  if (life.cells !== null) return copyCells(life.cells, count);
   return Uint8Array.from({ length: count }, () => (Math.random() < RANDOM_DENSITY ? 1 : 0));
 }
 

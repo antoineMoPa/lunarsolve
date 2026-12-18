@@ -1,17 +1,14 @@
-//! `bitplot(formula)`: a condition on the integers i, j (the pixel) and t (the time), drawn by
-//! the graphics card. This turns the formula into a GLSL ES 3.0 expression that the page puts
-//! in its shader.
+//! A condition on the integers i, j and t as a GLSL ES 3.0 bool expression, for a fragment
+//! shader. lib/automata.lisp uses it for `bitplot`, with i, j the pixel and t the time.
 //!
 //! The condition is a bool. An integer formula counts as true when it is not 0. Division and
 //! `mod` by 0 give 0 instead of crashing the shader, and both round down, like in lunarsolve.
 
-use serde_json::{json, Value as Json};
-
-use lunarsolve_vm::rational::Rational;
+use lunarsolve_vm::native::NativeFunction;
 use lunarsolve_vm::value::Value;
 
 /// GLSL functions that the expression calls. The page puts them before its main function.
-pub const BITPLOT_GLSL_HELPERS: &str = "\
+pub const INTEGER_GLSL_HELPERS: &str = "\
 int divide_whole(int a, int b) {
   if (b == 0) return 0;
   int q = a / b;
@@ -43,37 +40,23 @@ struct Translated {
 
 const ATOM: u8 = 10;
 
-/// The tree of the formula as the parser builds it, and the view: a list of 0 or 3 numbers, the
-/// pixel in the bottom left corner and how many pixels the picture is high (0, 0, 256 if none).
-/// Returns (bitplot text glsl i j size).
-pub fn compile_bitplot(tree: &Value, view: &Value) -> Result<Value, String> {
-    let compiled = compile_bitplot_formula(tree)?;
-    let mut items = vec![
-        Value::Symbol("bitplot".into()),
-        Value::build_text(&compiled.0),
-        Value::build_text(&compiled.1),
-    ];
-    items.extend(read_view(view)?);
-    Ok(Value::List(items.into()))
-}
-
-fn read_view(view: &Value) -> Result<Vec<Value>, String> {
-    let Value::List(items) = view else {
-        return Err(format!("unknown view {view}"));
-    };
-    let numbers = items.copy_to_vec();
-    match &numbers[..] {
-        [] => Ok([0, 0, 256].map(|number| Value::Number(Rational::from_count(number))).to_vec()),
-        [Value::Number(_), Value::Number(_), Value::Number(size)] if size.to_float() > 0.0 => Ok(numbers),
-        [Value::Number(_), Value::Number(_), Value::Number(_)] => {
-            Err("the size of a bitplot must be above 0".to_string())
-        }
-        _ => Err("write bitplot(formula, i, j, size), with numbers".to_string()),
-    }
-}
+/// (compile-integer-glsl tree) -> (text glsl helpers): the formula as text, as a GLSL bool
+/// expression, and the GLSL functions that expression calls.
+pub static NATIVES: [NativeFunction; 1] = [NativeFunction {
+    name: "compile-integer-glsl",
+    call: |arguments| {
+        let [tree] = arguments else {
+            return Err(format!("compile-integer-glsl: expects 1 formula, got {}", arguments.len()));
+        };
+        let (text, glsl) = compile_integer_condition(tree)?;
+        Ok(Value::List(
+            vec![Value::build_text(&text), Value::build_text(&glsl), Value::build_text(INTEGER_GLSL_HELPERS)].into(),
+        ))
+    },
+}];
 
 /// Returns the formula as text, and as a GLSL condition.
-pub fn compile_bitplot_formula(tree: &Value) -> Result<(String, String), String> {
+pub fn compile_integer_condition(tree: &Value) -> Result<(String, String), String> {
     let translated = translate_tree(tree)?;
     let glsl = match translated.kind {
         Kind::Condition => translated.glsl,
@@ -282,23 +265,3 @@ fn translate_call(operands: &[Value]) -> Result<Translated, String> {
     }
 }
 
-/// (bitplot text glsl), as the page reads it.
-pub fn describe_bitplot_as_json(value: &Value) -> Result<Json, String> {
-    let Value::List(items) = value else {
-        return Err(format!("unknown output {value}"));
-    };
-    match &items.copy_to_vec()[..] {
-        [Value::Symbol(kind), Value::Text(text), Value::Text(glsl), Value::Number(i), Value::Number(j), Value::Number(size)]
-            if &**kind == "bitplot" =>
-        {
-            Ok(json!({
-                "kind": "bitplot",
-                "text": text.iter().collect::<String>(),
-                "glsl": glsl.iter().collect::<String>(),
-                "shaderHelpers": BITPLOT_GLSL_HELPERS,
-                "view": [i.to_float(), j.to_float(), size.to_float()],
-            }))
-        }
-        _ => Err(format!("unknown output {value}")),
-    }
-}

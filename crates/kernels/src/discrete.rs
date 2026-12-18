@@ -11,9 +11,6 @@ use lunarsolve_vm::value::Value;
 
 const MAX_PRIMES_LIMIT: u64 = 10_000_000;
 const MAX_FACTORIAL: u64 = 20_000;
-const MAX_FIBONACCI: u64 = 1_000_000;
-const MAX_BINOMIAL_STEPS: u64 = 100_000;
-const MAX_DIVISORS: usize = 1_000_000;
 
 /// The first 24 primes. The first 13 prove primality below 3.3e24, all 24 make a miss
 /// astronomically unlikely above that.
@@ -65,11 +62,7 @@ fn compute_discrete_function(name: &str, integers: &[BigInt]) -> Result<Value, S
                 math_list([number(prime), number(count.into())])
             })))
         }
-        ("divisors", [n]) => list_divisors(n),
         ("factorial", [n]) => compute_factorial(n),
-        ("binomial", [n, k]) => compute_binomial(n, k),
-        ("fibonacci", [n]) => compute_fibonacci(n),
-        ("totient", [n]) => compute_totient(n),
         ("power_mod", [a, b, n]) => compute_power_mod(a, b, n),
         ("inverse_mod", [a, n]) => compute_inverse_mod(a, n),
         ("bezout", [a, b]) => {
@@ -297,70 +290,11 @@ fn find_factor_with_rho(n: &BigInt) -> BigInt {
     unreachable!()
 }
 
-fn list_divisors(n: &BigInt) -> Result<Value, String> {
-    let mut divisors = vec![BigInt::one()];
-    for (prime, count) in factor_integer(n)? {
-        let mut grown = Vec::new();
-        let mut power = BigInt::one();
-        for _ in 0..=count {
-            grown.extend(divisors.iter().map(|divisor| divisor * &power));
-            power *= &prime;
-        }
-        if grown.len() > MAX_DIVISORS {
-            return Err(format!("{n} has too many divisors to list"));
-        }
-        divisors = grown;
-    }
-    divisors.sort();
-    Ok(math_list(divisors.into_iter().map(number)))
-}
-
-fn compute_totient(n: &BigInt) -> Result<Value, String> {
-    let mut total = n.clone();
-    for (prime, _) in factor_integer(n)? {
-        total = total / &prime * (&prime - 1);
-    }
-    Ok(number(total))
-}
-
 // ---- Counting ----
 
 fn compute_factorial(n: &BigInt) -> Result<Value, String> {
     let count = read_limited(n, MAX_FACTORIAL, "factorial")?;
     Ok(number((1..=count).fold(BigInt::one(), |product, factor| product * factor)))
-}
-
-fn compute_binomial(n: &BigInt, k: &BigInt) -> Result<Value, String> {
-    if n.is_negative() {
-        return Err(format!("binomial expects n from 0, got {n}"));
-    }
-    if k.is_negative() || k > n {
-        return Ok(number(BigInt::zero()));
-    }
-    // C(n, k) = C(n, n-k), so the loop runs over the smaller side.
-    let smaller = k.clone().min(n - k);
-    let steps = read_limited(&smaller, MAX_BINOMIAL_STEPS, "binomial")?;
-    let mut result = BigInt::one();
-    for i in 1..=steps {
-        // The result is C(n - steps + i, i) here, so the division is exact.
-        result = result * (n - steps + i) / i;
-    }
-    Ok(number(result))
-}
-
-fn compute_fibonacci(n: &BigInt) -> Result<Value, String> {
-    let index = read_limited(n, MAX_FIBONACCI, "fibonacci")?;
-    // Fast doubling over the bits of the index.
-    let (mut current, mut next) = (BigInt::zero(), BigInt::one());
-    for bit in (0..64).rev() {
-        let doubled = &current * (&next * 2 - &current);
-        let squared_sum = &current * &current + &next * &next;
-        (current, next) = (doubled, squared_sum);
-        if (index >> bit) & 1 == 1 {
-            (current, next) = (next.clone(), current + next);
-        }
-    }
-    Ok(number(current))
 }
 
 // ---- Modular arithmetic ----
@@ -415,9 +349,6 @@ mod tests {
         assert_eq!(call("gcd", &[12, 18]), "6");
         assert_eq!(call("mod", &[-7, 3]), "2");
         assert_eq!(call("quotient", &[-7, 3]), "-3");
-        assert_eq!(call("fibonacci", &[10]), "55");
-        assert_eq!(call("binomial", &[10, 3]), "120");
-        assert_eq!(call("totient", &[36]), "12");
         assert_eq!(call("inverse_mod", &[3, 7]), "5");
     }
 

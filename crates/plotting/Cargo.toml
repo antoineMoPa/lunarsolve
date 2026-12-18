@@ -1,6 +1,6 @@
 [package]
 name = "lunarsolve-plotting"
-description = "Plots, contours, surfaces, GLSL and cellular automata for lunarsolve."
+description = "Plots, contours, surfaces and GLSL for lunarsolve."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,4 +8,3 @@ license.workspace = true
 [dependencies]
 lunarsolve-vm.workspace = true
 lunarsolve-kernels.workspace = true
-serde_json.workspace = true

@@ -23,13 +23,34 @@
              (not (is-media value))
              (not (is-comparison value))))))
 
-; show_image and play_sound build (image matrix) and (sound rate vector). automaton, life and
-; bitplot build (image matrix), (life start rule) and (bitplot text glsl).
+; show_image and play_sound build (image matrix) and (sound rate vector). Other domains (life,
+; bitplot, quantum) build (picture data): see app/src/json.rs.
 (define is-media
   (function (value) (or (is-call-to 'image value) (is-call-to 'sound value)
-        (is-call-to 'life value) (is-call-to 'bitplot value) (is-call-to 'quantum value)
-        (is-call-to 'schematic value) (is-call-to 'scope value) (is-call-to 'scope-signals value) (is-call-to 'constellation value)
-        (is-call-to 'part value) (is-call-to 'probe value) (is-call-to 'wave value))))
+        (is-drawn-data value)
+        (is-call-to 'picture value))))
+
+; Domains keep some values as plain data and draw them only when shown, like (schematic ...) of
+; circuits.lisp. (register-picture-maker 'schematic make) adds one: make turns the data into a
+; (picture ...) when a program shows it.
+(define picture-makers '())
+(define picture-maker-kinds '())
+
+(define register-picture-maker
+  (function (kind make)
+    (set picture-makers (prepend (list kind make) picture-makers))
+    (set picture-maker-kinds (prepend kind picture-maker-kinds))))
+
+(define is-drawn-data
+  (function (value)
+    (and (is-list value) (not (is-empty value)) (contains-item picture-maker-kinds (first value)))))
+
+(define convert-data-to-picture
+  (function (value)
+    (if (not (is-drawn-data value)) value
+        (do
+          (define found (keep-items (function (entry) (= (first entry) (first value))) picture-makers))
+          ((get-second (first found)) value)))))
 
 (define expect-formula
   (function (value)
@@ -515,14 +536,15 @@
     (if collects-outputs
         (set cell-outputs (prepend (describe-output (math:simplify value)) cell-outputs))
         (if (is-media value)
-            (print (signal-describe-media value))
+            (print (signal-describe-media (convert-data-to-picture value)))
             (print (show-value value))))))
 
 (define describe-output
   (function (value)
-    (if (or (is-call-to 'plot value) (is-media value)) value
+    (if (is-call-to 'plot value) value
+    (if (is-media value) (convert-data-to-picture value)
     (if (is-text value) (list 'text value)
-        (list 'formula (format-math value) (format-latex value))))))
+        (list 'formula (format-math value) (format-latex value)))))))
 
 (document 'save "Language" "save(path)" "Writes this session to a file, in the terminal prompt."
   '(("path" "the file, like \"play.math\""))

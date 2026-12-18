@@ -2,9 +2,7 @@
 #
 #   vm/               the lisp VM: values, exact numbers, compiler, machine
 #   crates/kernels    generic fast numerics: formulas as floats, FFT, filters, integers, files
-#   crates/plotting   plots, contours, surfaces, GLSL, automata
-#   crates/quantum    quantum pictures and sampling
-#   crates/circuits   circuit simulation and modulation
+#   crates/plotting   plots, contours, surfaces, GLSL
 #   crates/library    the lisp library of lib/, built into the program
 #   crates/page       the web page of webui/, built into the program
 #   app/              lunarsolve: sessions, the page's API, the prompt, the web server
@@ -25,8 +23,6 @@ license = "MIT"
 lunarsolve-vm = { path = "vm" }
 lunarsolve-kernels = { path = "crates/kernels" }
 lunarsolve-plotting = { path = "crates/plotting" }
-lunarsolve-quantum = { path = "crates/quantum" }
-lunarsolve-circuits = { path = "crates/circuits" }
 lunarsolve-library = { path = "crates/library" }
 lunarsolve-page = { path = "crates/page" }
 hound = "3.5.1"

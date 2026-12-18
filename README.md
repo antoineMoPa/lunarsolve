@@ -20,19 +20,6 @@ lunarsolve file.math    # run a file
 lunarsolve --web        # open the notebook with plots, at http://localhost:4747
 ```
 
-## Layout
-
-| Folder | What |
-|---|---|
-| `lib/` | The math language and its library, in lisp |
-| `vm/` | The lisp VM: exact numbers, lists, texts, compiler, machine. Other crates register their native functions |
-| `crates/kernels` | Generic fast numerics: formulas as floats, FFT, filters, big integers, files |
-| `crates/plotting`, `quantum`, `circuits` | Plots and automata, quantum pictures, circuit simulation and modulation |
-| `crates/library`, `crates/page` | `lib/` and `webui/` built into the program, each in a small crate so an edit rebuilds little |
-| `app/` | `lunarsolve`: sessions, the page's API, the prompt, the web server |
-| `webui/` | The notebook page |
-| `wasm/` | The engine for the browser |
-
 ## Run in the browser
 
 The whole engine also runs as WebAssembly, so the notebook works as a static page, with no server. Deploying it to GitHub Pages needs a one-time setting: Settings > Pages > Source: GitHub Actions. `.github/workflows/pages.yml` then publishes it on every push to `main`.

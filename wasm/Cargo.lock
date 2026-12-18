@@ -77,22 +77,10 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "lunarsolve"
 version = "0.1.0"
 dependencies = [
- "lunarsolve-circuits",
  "lunarsolve-kernels",
  "lunarsolve-library",
  "lunarsolve-plotting",
- "lunarsolve-quantum",
  "lunarsolve-vm",
- "serde_json",
-]
-
-[[package]]
-name = "lunarsolve-circuits"
-version = "0.1.0"
-dependencies = [
- "lunarsolve-kernels",
- "lunarsolve-vm",
- "num-integer",
  "serde_json",
 ]
 
@@ -118,16 +106,6 @@ version = "0.1.0"
 dependencies = [
  "lunarsolve-kernels",
  "lunarsolve-vm",
- "serde_json",
-]
-
-[[package]]
-name = "lunarsolve-quantum"
-version = "0.1.0"
-dependencies = [
- "lunarsolve-kernels",
- "lunarsolve-vm",
- "serde_json",
 ]
 
 [[package]]

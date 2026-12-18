@@ -190,8 +190,7 @@ fn read_output(value: &Value) -> Result<Output, String> {
             text: text.format_for_reading(),
             latex: latex.format_for_reading(),
         }),
-        [Value::Symbol(kind), ..] if matches!(&**kind, "image" | "sound" | "life" | "bitplot" | "quantum"
-            | "schematic" | "scope" | "scope-signals" | "constellation" | "part" | "probe" | "wave") => {
+        [Value::Symbol(kind), ..] if matches!(&**kind, "image" | "sound" | "picture") => {
             Media::read_value(value).map(Output::Media)
         }
         _ => Plot::read_value(value).map(Output::Plot),

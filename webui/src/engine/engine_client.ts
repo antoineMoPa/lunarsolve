@@ -31,12 +31,14 @@ export interface SoundDescription { kind: "sound"; rate: number; count: number; 
 export interface LifeDescription {
   kind: "life"; width: number; height: number; rule: string;
   /** How many live neighbours give birth to a cell, or keep it alive. */
-  birth: number[]; survive: number[]; cells: string | null;
+  birth: number[]; survive: number[];
+  /** One 0 or 1 per cell, row by row, or null for a random start. */
+  cells: number[] | null;
 }
 
 /** A condition on the integers i, j and t, as a GLSL bool expression, with the GLSL functions that it calls. */
 export interface BitplotDescription {
-  kind: "bitplot"; text: string; glsl: string; shaderHelpers: string;
+  kind: "bitplot"; formula: string; glsl: string; shaderHelpers: string;
   /** The cell in the bottom left corner (i, j), and how many cells high the picture is. */
   view: [i: number, j: number, size: number];
 }

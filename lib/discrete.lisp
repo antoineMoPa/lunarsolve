@@ -1,5 +1,5 @@
-; Exact integer math: gcd, primes, factors, modular arithmetic. The work is native (discrete.rs),
-; these wrappers check that the arguments are integers.
+; Exact integer math: gcd, primes, factors, modular arithmetic. Big-integer speed work is native
+; (discrete.rs); divisors, binomial, fibonacci and totient are lisp on top of it.
 
 (define check-integers
   (function (name values)
@@ -114,7 +114,27 @@
   "divisors(28)")
 
 (define math:divisors
-  (function (n) (do (check-integers "divisors" (list n)) (discrete-math 'divisors n))))
+  (function (n) (do (check-integers "divisors" (list n)) (build-list (list-divisors n)))))
+
+; From the prime factors: each divisor picks a power of each prime. Sorted from 1 to n.
+(define list-divisors
+  (function (n)
+    (define divisors (list 1))
+    (define pairs (get-list-items (discrete-math 'factor n)))
+    (while (not (is-empty pairs))
+      (define prime (get-list-items (first pairs)))
+      (define base (first prime))
+      (define power 1)
+      (define grown '())
+      (define count 0)
+      (while (<= count (get-second prime))
+        (set grown (join-lists (map-items (function (divisor) (* divisor power)) divisors) grown))
+        (set power (* power base))
+        (set count (+ count 1)))
+      (if (> (count-items grown) 1000000) (fail n "has too many divisors to list"))
+      (set divisors grown)
+      (set pairs (rest pairs)))
+    (sort-items (function (a b) (< a b)) divisors)))
 (document 'factorial "Integers" "factorial(n)" "n! = 1*2*...*n."
   '(("n" "a whole number from 0"))
   "factorial(20)")
@@ -127,19 +147,64 @@
   "binomial(10, 3)")
 
 (define math:binomial
-  (function (n k) (do (check-integers "binomial" (list n k)) (discrete-math 'binomial n k))))
+  (function (n k) (do (check-integers "binomial" (list n k)) (compute-binomial n k))))
+
+; C(n, k) = C(n, n-k), so the loop runs over the smaller side. After step i the result is
+; C(n - steps + i, i), so each division is exact.
+(define compute-binomial
+  (function (n k)
+    (if (< n 0) (fail "binomial expects n from 0, got" n))
+    (if (or (< k 0) (> k n))
+        0
+        (do
+          (define steps (if (< k (- n k)) k (- n k)))
+          (if (> steps 100000) (fail "binomial expects a smaller k, got" k))
+          (define result 1)
+          (define i 1)
+          (while (<= i steps)
+            (set result (/ (* result (+ (- n steps) i)) i))
+            (set i (+ i 1)))
+          result))))
 (document 'fibonacci "Integers" "fibonacci(n)" "The n-th Fibonacci number: 0, 1, 1, 2, 3, 5..."
   '(("n" "the position, from 0"))
   "fibonacci(50)")
 
 (define math:fibonacci
-  (function (n) (do (check-integers "fibonacci" (list n)) (discrete-math 'fibonacci n))))
+  (function (n) (do (check-integers "fibonacci" (list n)) (compute-fibonacci n))))
+
+; Fast doubling: F(2k) = F(k)(2F(k+1) - F(k)), F(2k+1) = F(k)^2 + F(k+1)^2, over the bits of n.
+(define compute-fibonacci
+  (function (n)
+    (if (or (< n 0) (> n 1000000)) (fail "fibonacci expects an integer from 0 to 1000000, got" n))
+    (define bits '())
+    (define rest-n n)
+    (while (> rest-n 0)
+      (set bits (prepend (discrete-math 'mod rest-n 2) bits))
+      (set rest-n (discrete-math 'quotient rest-n 2)))
+    (define current 0)
+    (define next 1)
+    (while (not (is-empty bits))
+      (define doubled (* current (- (* 2 next) current)))
+      (define squared-sum (+ (* current current) (* next next)))
+      (if (= (first bits) 1)
+          (do (set current squared-sum) (set next (+ doubled squared-sum)))
+          (do (set current doubled) (set next squared-sum)))
+      (set bits (rest bits)))
+    current))
 (document 'totient "Integers" "totient(n)" "Euler's totient: how many numbers from 1 to n share no factor with n."
   '(("n" "a positive integer"))
   "totient(36)")
 
 (define math:totient
-  (function (n) (do (check-integers "totient" (list n)) (discrete-math 'totient n))))
+  (function (n) (do (check-integers "totient" (list n)) (compute-totient n))))
+
+; n times (1 - 1/p) for each prime p of n.
+(define compute-totient
+  (function (n)
+    (fold-items (function (total pair)
+                  (define prime (first (get-list-items pair)))
+                  (* (/ total prime) (- prime 1)))
+                n (get-list-items (discrete-math 'factor n)))))
 (document 'power_mod "Integers" "power_mod(a, b, n)" "a^b mod n, fast even for huge b."
   '(("a" "the base, or a text: its text_to_number")
    ("b" "the exponent, from 0")

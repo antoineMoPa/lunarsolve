@@ -2,9 +2,43 @@
 //! Everything else in the language stays exact.
 
 use std::rc::Rc;
+use std::sync::RwLock;
 
-use crate::activations;
 use lunarsolve_vm::value::Value;
+
+/// A float function that formulas can call by name, like `sigmoid`. Other modules and crates
+/// register theirs with `register_float_functions`; this compiler knows only basic math.
+#[derive(Debug, Clone, Copy)]
+pub enum FloatFunction {
+    One(&'static str, fn(f64) -> f64),
+    Two(&'static str, fn(f64, f64) -> f64),
+}
+
+impl FloatFunction {
+    pub fn get_name(self) -> &'static str {
+        match self {
+            FloatFunction::One(name, _) | FloatFunction::Two(name, _) => name,
+        }
+    }
+}
+
+static FLOAT_FUNCTIONS: RwLock<Vec<FloatFunction>> = RwLock::new(Vec::new());
+
+/// Adds functions for formulas to call. A name given twice keeps its first function.
+pub fn register_float_functions(functions: &[FloatFunction]) {
+    let mut known = FLOAT_FUNCTIONS.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    for function in functions {
+        if !known.iter().any(|old| old.get_name() == function.get_name()) {
+            known.push(*function);
+        }
+    }
+}
+
+/// The registered function with that name, if any.
+pub fn find_float_function(name: &str) -> Option<FloatFunction> {
+    let known = FLOAT_FUNCTIONS.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    known.iter().find(|function| function.get_name() == name).copied()
+}
 
 /// One step of a stack program.
 #[derive(Debug, Clone, Copy)]
@@ -117,17 +151,14 @@ fn compile_steps(formula: &Value, names: &[Rc<str>], steps: &mut Vec<Step>) -> R
                 ("ln", 1) => Step::Apply(f64::ln),
                 ("abs", 1) => Step::Apply(f64::abs),
                 ("atan", 1) => Step::Apply(f64::atan),
-                ("relu", 1) => Step::Apply(activations::relu),
-                ("step", 1) => Step::Apply(activations::step),
-                ("sigmoid", 1) => Step::Apply(activations::sigmoid),
                 ("tanh", 1) => Step::Apply(f64::tanh),
-                ("softplus", 1) => Step::Apply(activations::softplus),
-                ("gelu", 1) => Step::Apply(activations::gelu),
-                ("silu", 1) => Step::Apply(activations::silu),
-                ("erf", 1) => Step::Apply(activations::erf),
-                ("leaky_relu", 2) => Step::Apply2(activations::leaky_relu),
-                ("elu", 2) => Step::Apply2(activations::elu),
-                (name, _) => return Err(format!("cannot plot {name}: it has no numeric value")),
+                ("sqrt", 1) => Step::Apply(f64::sqrt),
+                ("tan", 1) => Step::Apply(f64::tan),
+                (name, count) => match find_float_function(name) {
+                    Some(FloatFunction::One(_, function)) if count == 1 => Step::Apply(function),
+                    Some(FloatFunction::Two(_, function)) if count == 2 => Step::Apply2(function),
+                    _ => return Err(format!("cannot plot {name}: it has no numeric value")),
+                },
             });
         }
         _ => return Err(reject_formula()),

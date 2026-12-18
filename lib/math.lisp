@@ -49,7 +49,7 @@
   (function (text)
     (define value (run-program text))
     (if (= value nothing) nothing
-    (if (is-media value) (signal-describe-media value) (show-value value)))))
+    (if (is-media value) (signal-describe-media (convert-data-to-picture value)) (show-value value)))))
 
 ; The library defines its own names here, and programs cannot replace them later.
 (set is-loading-library true)

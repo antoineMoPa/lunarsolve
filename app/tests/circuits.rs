@@ -23,7 +23,7 @@ fn run_json(source: &str) -> serde_json::Value {
     let result = session.run_cell(source);
     assert!(result.error.is_none(), "{:?}", result.error);
     match result.outputs.into_iter().last() {
-        Some(Output::Media(media @ Media::Circuit(_))) => media.describe_as_json(),
+        Some(Output::Media(media @ Media::Picture(_))) => media.describe_as_json(),
         _ => panic!("no circuit picture from {source}"),
     }
 }

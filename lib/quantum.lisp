@@ -7,7 +7,8 @@
 ;   circuit(2, [H, 1], [CNOT, 1, 2])         the same, drawn with its bars and Bloch spheres
 ;   bloch(state), show_state(state), measure(state, 1000)
 ;
-; The work on numbers (sampling, the pictures) is native, in crates/quantum/.
+; Amplitudes stay exact. Sampling and pictures turn them into floats once, in
+; quantum_pictures.lisp.
 
 (load "complex.lisp")
 
@@ -231,7 +232,7 @@
     (if (not (and (is-integer shots) (>= shots 1) (<= shots 1000000)))
         (fail "measure expects from 1 to 1000000 shots, got" (format-math shots)))
     (define qubit-count (count-state-qubits state))
-    (define counts (quantum-sample (list-probabilities state) shots))
+    (define counts (sample-basis-states (list-probabilities state) shots))
     (build-list
       (keep-items (function (pair) (not (= pair nothing)))
         (map-items
@@ -594,46 +595,4 @@
     (define states (run-circuit-steps (first circuit) (get-second circuit)))
     (get-item-at states (- (count-items states) 1))))
 
-; ---- Pictures ----
-; (quantum view qubit-count steps states): view is bloch, bars or circuit, each step is
-; (label (qubit ...) control-count), each state a list of (real imaginary) formulas.
-
-(define split-state
-  (function (state)
-    (map-items (function (amplitude) (expect-complex-parts "quantum" amplitude)) (rest state))))
-
-(document 'circuit "Quantum" "circuit(start, steps...)" "Draws a circuit, with the bars of the state and the Bloch sphere of each qubit after any step."
-  '(("start" "how many qubits, all at |0>, or a state")
-   ("steps..." "[gate, qubits...], like [H, 1] or [CNOT, 1, 2]. A name first labels the box: [\"QFT\", qft(2), 1, 2]"))
-  "circuit(2, [H, 1], [CNOT, 1, 2])")
-
-(define math:circuit
-  (function (arguments)
-    (define circuit (read-circuit "circuit" arguments))
-    (define states (run-circuit-steps (first circuit) (get-second circuit)))
-    (list 'quantum 'circuit (count-state-qubits (first circuit))
-      (map-items
-        (function (step)
-          (define found
-            (if (= (get-third step) nothing) (describe-gate (first step)) (list (get-third step) 0)))
-          (list (first found) (get-second step) (get-second found)))
-        (get-second circuit))
-      (map-items split-state states))))
-
-(document 'bloch "Quantum" "bloch(state)" "Draws each qubit on a Bloch sphere. A qubit entangled with others gets a shorter arrow. t animates it."
-  '(("state" "a vector of 2^n amplitudes"))
-  "bloch(ket(\"+\"))")
-
-(define math:bloch
-  (function (state)
-    (expect-state "bloch" state)
-    (list 'quantum 'bloch (count-state-qubits state) '() (list (split-state state)))))
-
-(document 'show_state "Quantum" "show_state(state)" "Draws the probability of each basis state, colored by its phase. t animates it."
-  '(("state" "a vector of 2^n amplitudes"))
-  "show_state(ket(\"+-\"))")
-
-(define math:show_state
-  (function (state)
-    (expect-state "show_state" state)
-    (list 'quantum 'bars (count-state-qubits state) '() (list (split-state state)))))
+(load "quantum_pictures.lisp")

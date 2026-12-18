@@ -5,7 +5,7 @@
 
 use num_bigint::BigInt;
 
-use crate::activations;
+use crate::numeric::{find_float_function, FloatFunction};
 use lunarsolve_vm::rational::Rational;
 use crate::signal::fft::Complex;
 use lunarsolve_vm::value::Value;
@@ -237,20 +237,13 @@ fn apply_function(name: &str, numbers: &[Complex]) -> Option<Complex> {
         ("abs", [x]) => Some(Complex::new(x.re.hypot(x.im), 0.0)),
         ("atan", _) => real(f64::atan),
         ("tanh", _) => real(f64::tanh),
-        ("relu", _) => real(activations::relu),
-        ("step", _) => real(activations::step),
-        ("sigmoid", _) => real(activations::sigmoid),
-        ("softplus", _) => real(activations::softplus),
-        ("gelu", _) => real(activations::gelu),
-        ("silu", _) => real(activations::silu),
-        ("erf", _) => real(activations::erf),
-        ("leaky_relu", [x, slope]) if x.im == 0.0 && slope.im == 0.0 => {
-            Some(Complex::new(activations::leaky_relu(x.re, slope.re), 0.0))
-        }
-        ("elu", [x, scale]) if x.im == 0.0 && scale.im == 0.0 => {
-            Some(Complex::new(activations::elu(x.re, scale.re), 0.0))
-        }
-        _ => None,
+        (name, _) => match (find_float_function(name)?, numbers) {
+            (FloatFunction::One(_, function), _) => real(function),
+            (FloatFunction::Two(_, function), [x, y]) if x.im == 0.0 && y.im == 0.0 => {
+                Some(Complex::new(function(x.re, y.re), 0.0))
+            }
+            _ => None,
+        },
     }
 }
 

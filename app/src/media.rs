@@ -1,14 +1,11 @@
-//! What programs show besides formulas and plots: images, sounds, automata, quantum pictures,
-//! circuits. Each domain crate describes its own picture; this hub only routes them.
+//! What programs show besides formulas and plots: images, sounds, and any picture a lisp domain
+//! describes as plain data (quantum states, automata, circuits). This hub only routes them.
 
 use serde_json::{json, Value as Json};
 
-use lunarsolve_circuits::scope::ScopePicture;
+use crate::json::convert_value_to_json;
 use lunarsolve_kernels::signal::media_files::{encode_base64, encode_wav, read_picture, Picture};
 use lunarsolve_kernels::signal::values::read_number_vector;
-use lunarsolve_plotting::automata::bitplot::describe_bitplot_as_json;
-use lunarsolve_plotting::automata::life::LifeStart;
-use lunarsolve_quantum::QuantumPicture;
 use lunarsolve_vm::rational::Rational;
 use lunarsolve_vm::value::Value;
 
@@ -25,14 +22,9 @@ pub enum Media {
         rate: u32,
         samples: Vec<f64>,
     },
-    /// A Game of Life that the page runs on the graphics card.
-    Life(LifeStart),
-    /// A formula of i, j and t that the page draws pixel by pixel on the graphics card.
-    Bitplot(Json),
-    /// Bloch spheres, probability bars or a circuit, from lib/quantum.lisp.
-    Quantum(QuantumPicture),
-    /// Schematics, scopes and constellations, from lib/circuits.lisp and lib/modulation.lisp.
-    Circuit(ScopePicture),
+    /// (picture data): any picture a lisp domain describes as plain data. The page reads
+    /// data["kind"]; data["text"] describes it in the terminal.
+    Picture(Json),
 }
 
 impl Media {
@@ -57,17 +49,12 @@ impl Media {
                     samples: samples.iter().map(Rational::to_float).collect(),
                 })
             }
-            [Value::Symbol(kind), ..] if &**kind == "life" => LifeStart::read_value(value).map(Media::Life),
-            [Value::Symbol(kind), ..] if &**kind == "bitplot" => {
-                describe_bitplot_as_json(value).map(Media::Bitplot)
-            }
-            [Value::Symbol(kind), ..] if &**kind == "quantum" => {
-                QuantumPicture::read_value(value).map(Media::Quantum)
-            }
-            [Value::Symbol(kind), ..]
-                if matches!(&**kind, "schematic" | "scope" | "scope-signals" | "constellation" | "part" | "probe" | "wave") =>
-            {
-                ScopePicture::read_value(value).map(Media::Circuit)
+            [Value::Symbol(kind), data] if &**kind == "picture" => {
+                let data = convert_value_to_json(data)?;
+                if !data["kind"].is_string() {
+                    return Err("a picture needs a \"kind\" text".to_string());
+                }
+                Ok(Media::Picture(data))
             }
             _ => Err(format!("unknown output {value}")),
         }
@@ -88,12 +75,9 @@ impl Media {
             Media::Sound { rate, samples } => {
                 format!("sound {} samples at {rate} Hz", samples.len())
             }
-            Media::Life(start) => start.describe_as_text(),
-            Media::Bitplot(description) => {
-                format!("bitplot {}", description["text"].as_str().unwrap_or(""))
-            }
-            Media::Quantum(picture) => picture.describe_as_text(),
-            Media::Circuit(picture) => picture.describe_as_text(),
+            Media::Picture(data) => data["text"]
+                .as_str()
+                .map_or_else(|| data["kind"].as_str().unwrap_or("picture").to_string(), str::to_string),
         }
     }
 
@@ -113,10 +97,7 @@ impl Media {
                 "kind": "sound", "rate": rate, "count": samples.len(),
                 "wav": encode_base64(&encode_wav(*rate, samples)),
             }),
-            Media::Life(start) => start.describe_as_json(),
-            Media::Bitplot(description) => description.clone(),
-            Media::Quantum(picture) => picture.describe_as_json(),
-            Media::Circuit(picture) => picture.describe_as_json(),
+            Media::Picture(data) => data.clone(),
         }
     }
 }

@@ -1,11 +1,12 @@
 //! lunarsolve: the math language around the VM. Sessions, the page's API and the media the page
 //! shows. The program (main.rs) adds the prompt and the web server.
 //!
-//!   lunarsolve-vm  <-  kernels  <-  plotting, quantum, circuits  <-  this crate
+//!   lunarsolve-vm  <-  kernels  <-  plotting  <-  this crate
 //!
 //! `prepare_engine` gives the VM the functions of every crate and the built-in lisp library.
 
 pub mod api;
+pub mod json;
 pub mod media;
 pub mod session;
 
@@ -34,9 +35,8 @@ pub fn prepare_engine() {
             register_natives(natives);
         }
         register_natives(&lunarsolve_plotting::NATIVES);
-        register_natives(&lunarsolve_quantum::NATIVES);
-        register_natives(&lunarsolve_circuits::NATIVES);
         register_natives(&HOST_NATIVES);
+        lunarsolve_kernels::register_float_functions();
         lunarsolve_vm::loader::register_built_in_files(lunarsolve_library::find_built_in_file);
     });
 }

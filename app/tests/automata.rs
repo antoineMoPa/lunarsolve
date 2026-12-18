@@ -93,31 +93,38 @@ fn describes_life_starts() {
     assert!(run_one("life(\"hello\")").contains("glider"));
     assert!(run_one("life(\"glider\", \"B9/S1\")").contains("looks like"));
     assert!(run_one("life([[2, 0]])").contains("only 0 and 1"));
-    let Media::Life(start) = run_media("life([[1, 1], [1, 1]])") else { panic!("not a life") };
-    let cells = start.cells.unwrap();
-    assert_eq!(cells.iter().map(|cell| usize::from(*cell)).sum::<usize>(), 4);
+    let Media::Picture(start) = run_media("life([[1, 1], [1, 1]])") else { panic!("not a life") };
+    assert_eq!(start["kind"], "life");
+    let cells = start["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 64 * 64);
+    assert_eq!(cells.iter().map(|cell| cell.as_f64().unwrap()).sum::<f64>(), 4.0);
+    assert_eq!(cells[31 * 64 + 31], 1.0);
+    let Media::Picture(random) = run_media("life(\"random\", \"b63/s32\")") else { panic!("not a life") };
+    assert!(random["cells"].is_null());
+    assert_eq!(random["birth"], serde_json::json!([3, 6]));
+    assert_eq!(random["rule"], "B36/S23");
 }
 
 #[test]
 fn compiles_bitplot_formulas() {
-    let Media::Bitplot(description) = run_media("bitplot(mod(xor(i, j), j // i) < 1)") else {
+    let Media::Picture(description) = run_media("bitplot(mod(xor(i, j), j // i) < 1)") else {
         panic!("not a bitplot");
     };
-    assert_eq!(description["text"], "mod(xor(i, j), j // i) < 1");
+    assert_eq!(description["formula"], "mod(xor(i, j), j // i) < 1");
     assert_eq!(description["glsl"], "(modulo_whole((i ^ j), divide_whole(j, i)) < 1)");
-    let Media::Bitplot(description) = run_media("bitplot(xor(i, j) - i < mod(t, 5000))") else {
+    let Media::Picture(description) = run_media("bitplot(xor(i, j) - i < mod(t, 5000))") else {
         panic!("not a bitplot");
     };
     assert_eq!(description["glsl"], "(((i ^ j) - i) < modulo_whole(t, 5000))");
-    let Media::Bitplot(description) = run_media("bitplot(bitor(i, bitand(j, 3)))") else {
+    let Media::Picture(description) = run_media("bitplot(bitor(i, bitand(j, 3)))") else {
         panic!("not a bitplot");
     };
     assert_eq!(description["glsl"], "((i | (j & 3)) != 0)");
-    assert_eq!(description["view"], serde_json::json!([0.0, 0.0, 256.0]));
-    let Media::Bitplot(description) = run_media("bitplot(xor(i, j) < 9, -500, 7, 640)") else {
+    assert_eq!(description["view"], serde_json::json!([0, 0, 256]));
+    let Media::Picture(description) = run_media("bitplot(xor(i, j) < 9, -500, 7, 640)") else {
         panic!("not a bitplot");
     };
-    assert_eq!(description["view"], serde_json::json!([-500.0, 7.0, 640.0]));
+    assert_eq!(description["view"], serde_json::json!([-500, 7, 640]));
 }
 
 #[test]
