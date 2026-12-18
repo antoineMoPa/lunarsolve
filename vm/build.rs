@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
+    // Only the web server of the program contains the page.
+    if std::env::var_os("CARGO_FEATURE_NATIVE").is_none() {
+        return;
+    }
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("Cargo sets it"));
     let webui = manifest.join("../webui");
     let output = PathBuf::from(std::env::var("OUT_DIR").expect("Cargo sets it")).join("webui");

@@ -18,6 +18,23 @@ lunarsolve file.math    # run a file
 lunarsolve --web        # open the notebook with plots, at http://localhost:4747
 ```
 
+## Run in the browser
+
+The whole engine also runs as WebAssembly, so the notebook works as a static page, with no server. Deploying it to GitHub Pages needs a one-time setting: Settings > Pages > Source: GitHub Actions. `.github/workflows/pages.yml` then publishes it on every push to `main`.
+
+To build it yourself, you need Rust with the wasm target, `wasm-bindgen-cli` (the version in `wasm/Cargo.lock`) and Node 22.18 or later:
+
+```
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.129 --locked
+cd webui
+npm ci
+npm run build:static     # writes webui/dist-static/
+npx http-server dist-static   # or any static server, under any sub-path
+```
+
+In the browser, the program runs in a Web Worker. Stop ends that worker, so it also forgets the variables. Files (`load`, images, sounds) are not available there. `npm run test:static` builds the page and tests it in Chrome.
+
 ## Language
 
 ```julia

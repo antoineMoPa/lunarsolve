@@ -3,7 +3,6 @@
 //! Images are shrunk until the longest side is at most 256 pixels, because lists of exact
 //! numbers are slow. Sounds are mono and keep their first 65536 samples.
 
-use std::fs::File;
 use std::io::BufReader;
 
 use serde_json::{json, Value as Json};
@@ -139,7 +138,7 @@ fn read_picture(picture: &Value) -> Result<Media, String> {
 /// Gray 0..255 as a matrix, or red, green and blue matrices.
 pub fn load_image(path: &Value, is_color: bool) -> Result<Value, String> {
     let path = expect_text(path)?;
-    let file = File::open(&path).map_err(|error| format!("cannot open {path}: {error}"))?;
+    let file = open_image_file(&path)?;
     let mut decoder = png::Decoder::new(BufReader::new(file));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let describe = |error: png::DecodingError| format!("cannot read {path} as a PNG: {error}");
@@ -301,4 +300,14 @@ fn encode_base64(bytes: &[u8]) -> String {
         }
     }
     text
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn open_image_file(path: &str) -> Result<std::fs::File, String> {
+    std::fs::File::open(path).map_err(|error| format!("cannot open {path}: {error}"))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn open_image_file(_path: &str) -> Result<std::io::Empty, String> {
+    Err("image files are not available in the browser".to_string())
 }

@@ -3,7 +3,8 @@
 
 import { CellView } from "./cell_view.ts";
 import { createButton, createElement } from "../shared/dom_helpers.ts";
-import { EngineSession, SessionEndedError } from "../engine/engine_client.ts";
+import { SessionEndedError, type Engine, type EngineSession } from "../engine/engine_client.ts";
+import { createEngine } from "../engine/engine_choice.ts";
 import { chooseProgramFile, downloadCells, readStoredCells, storeCells } from "./notebook_files.ts";
 import { SourceInput } from "./source_input.ts";
 
@@ -18,7 +19,10 @@ export class NotebookView {
   private readonly input: SourceInput;
   private readonly scroller: HTMLElement;
   private cells: CellView[] = [];
+  private readonly engine: Engine = createEngine();
   private session: EngineSession | null = null;
+  /** Said after the running job, which hides the notice. */
+  private noticeAfterJob: string | null = null;
   /** Work waits for the work before it. */
   private lastJob: Promise<void> = Promise.resolve();
   /** A newer run of the whole notebook makes the older one useless. */
@@ -105,7 +109,8 @@ export class NotebookView {
   }
 
   private async runAddedCell(source: string, run: number, whenDone: (() => void) | undefined, handOver: () => void): Promise<void> {
-    const result = await (await this.prepareSession()).runCell(source, true);
+    const session = await this.prepareSession();
+    const result = await session.runCell(source, true);
     // A newer run of the notebook started: add the cell to that one.
     if (run !== this.runNumber) {
       handOver();
@@ -119,7 +124,7 @@ export class NotebookView {
     const cell = this.createCell(source);
     this.cells.push(cell);
     this.cellList.append(cell.element);
-    if (this.session) cell.showResult(result, this.session);
+    cell.showResult(result, session);
     if (this.input.getSource() === source) this.input.setSource("");
     this.recalledIndex = null;
     this.saveCells();
@@ -145,7 +150,7 @@ export class NotebookView {
   }
 
   private async prepareSession(): Promise<EngineSession> {
-    this.session ??= await EngineSession.openSession();
+    this.session ??= await this.engine.openSession();
     return this.session;
   }
 
@@ -179,6 +184,8 @@ export class NotebookView {
       try {
         await work();
         this.notice.hidden = true;
+        if (this.noticeAfterJob !== null) this.showNotice(this.noticeAfterJob);
+        this.noticeAfterJob = null;
       } catch (error) {
         // A newer run closed the session on purpose.
         if (run !== this.runNumber) return;
@@ -200,7 +207,13 @@ export class NotebookView {
   }
 
   private stopRunning(): void {
-    void this.session?.stopProgram().catch(() => undefined);
+    const session = this.session;
+    if (session?.resetsOnStop) {
+      // The next cell starts in a fresh session.
+      this.noticeAfterJob = "Stopped. The variables were reset: run the notebook again.";
+      this.session = null;
+    }
+    void session?.stopProgram().catch(() => undefined);
   }
 
   private recallSource(direction: -1 | 1, current: string): string | null {

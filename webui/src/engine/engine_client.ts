@@ -1,4 +1,4 @@
-// The API of vm/src/web.
+// The types of the engine API (vm/src/api.rs). HttpEngine and WasmEngine implement it.
 
 export type Range = [start: number, end: number];
 export type PlotShape = "curves" | "contours" | "heights" | "surfaces" | "complex" | "fractal";
@@ -47,44 +47,32 @@ export interface PlotSource {
   sampleMesh(item: number, ranges: Range[]): Promise<Mesh>;
 }
 
-export class EngineSession {
-  private constructor(private readonly id: number) {}
+/** What /api/sample takes, besides the session. A new field (like the time) goes here. */
+export interface SampleRequest { plot: number; item: number; ranges: Range[] }
 
-  static async openSession(): Promise<EngineSession> {
-    const response = await postRequest("open", {});
-    return new EngineSession(((await response.json()) as { session: number }).session);
-  }
-
+/** One program with its variables and plots. */
+export interface EngineSession {
   /** Returns null when `waitsForEnd` is set and the source stops in the middle of a block. */
-  async runCell(source: string, waitsForEnd: boolean): Promise<CellResult | null> {
-    const response = await postRequest("run", { session: this.id, source, waitsForEnd });
-    const answer = (await response.json()) as CellResult | { needsMoreLines: true };
-    return "needsMoreLines" in answer ? null : answer;
-  }
+  runCell(source: string, waitsForEnd: boolean): Promise<CellResult | null>;
+  splitIntoCells(source: string): Promise<string[]>;
+  /** Ends the running program. A session that cannot do it without losing its variables says so in `resetsOnStop`. */
+  stopProgram(): Promise<void>;
+  readonly resetsOnStop: boolean;
+  closeSession(): Promise<void>;
+  createPlotSource(plot: number): PlotSource;
+}
 
-  async splitIntoCells(source: string): Promise<string[]> {
-    const response = await postRequest("split", { session: this.id, source });
-    return ((await response.json()) as { cells: string[] }).cells;
-  }
+/** Where programs run: in `lunarsolve --web` (HTTP) or in the page (WebAssembly). */
+export interface Engine {
+  openSession(): Promise<EngineSession>;
+}
 
-  async stopProgram(): Promise<void> {
-    await postRequest("stop", { session: this.id });
-  }
-
-  async closeSession(): Promise<void> {
-    await postRequest("close", { session: this.id });
-  }
-
-  createPlotSource(plot: number): PlotSource {
-    const sampleBytes = async (item: number, ranges: Range[]): Promise<ArrayBuffer> => {
-      const response = await postRequest("sample", { session: this.id, plot, item, ranges });
-      return response.arrayBuffer();
-    };
-    return {
-      sampleLine: async (item, ranges) => new Float64Array(await sampleBytes(item, ranges)),
-      sampleMesh: async (item, ranges) => readMesh(await sampleBytes(item, ranges)),
-    };
-  }
+/** Builds a plot source from one function that returns the bytes of a sample. */
+export function createPlotSourceFrom(sampleBytes: (request: SampleRequest) => Promise<ArrayBuffer>, plot: number): PlotSource {
+  return {
+    sampleLine: async (item, ranges) => new Float64Array(await sampleBytes({ plot, item, ranges })),
+    sampleMesh: async (item, ranges) => readMesh(await sampleBytes({ plot, item, ranges })),
+  };
 }
 
 function readMesh(bytes: ArrayBuffer): Mesh {
@@ -95,20 +83,4 @@ function readMesh(bytes: ArrayBuffer): Mesh {
     normals: new Float32Array(bytes, 8 + vectorBytes, vertexCount * 3),
     triangles: new Uint32Array(bytes, 8 + 2 * vectorBytes, triangleCount * 3),
   };
-}
-
-async function postRequest(action: string, body: object): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/${action}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new Error("lunarsolve stopped. Start it again with: lunarsolve --web");
-  }
-  if (response.ok) return response;
-  const { message } = (await response.json()) as { message: string };
-  throw response.status === 410 ? new SessionEndedError(message) : new Error(message);
 }
