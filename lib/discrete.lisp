@@ -21,53 +21,147 @@
     (if (is-empty values) (fail name "expects at least 1 integer"))
     values))
 
+(document 'gcd "Integers" "gcd(a, b, ...)" "The greatest common divisor. pgcd is the same."
+  '(("a, b, ..." "two or more integers"))
+  "gcd(12, 18, 30)")
+
 (define math:gcd
   (function (arguments)
     (define values (check-integers "gcd" (get-variadic-integers "gcd" arguments)))
     (fold-items (function (total value) (discrete-math 'gcd total value)) 0 values)))
+(document 'pgcd "Integers" "pgcd(a, b, ...)" "The greatest common divisor, like gcd."
+  '(("a, b, ..." "two or more integers"))
+  "pgcd(12, 18)")
+
 (define math:pgcd math:gcd)
+(document 'lcm "Integers" "lcm(a, b, ...)" "The least common multiple. ppcm is the same."
+  '(("a, b, ..." "two or more integers"))
+  "lcm(4, 6, 10)")
+
 (define math:lcm
   (function (arguments)
     (define values (check-integers "lcm" (get-variadic-integers "lcm" arguments)))
     (fold-items (function (total value) (discrete-math 'lcm total value)) 1 values)))
+(document 'ppcm "Integers" "ppcm(a, b, ...)" "The least common multiple, like lcm."
+  '(("a, b, ..." "two or more integers"))
+  "ppcm(4, 6)")
+
 (define math:ppcm math:lcm)
+
+(document 'mod "Integers" "mod(a, n)" "The remainder of a divided by n, from 0 to n - 1."
+  '(("a" "an integer")
+   ("n" "the divisor, an integer"))
+  "mod(-7, 3)")
 
 (define math:mod
   (function (a n) (do (check-integers "mod" (list a n)) (discrete-math 'mod a n))))
+(document 'quotient "Integers" "quotient(a, n)" "The whole part of a/n, rounded down. Same as a // n."
+  '(("a" "an integer")
+   ("n" "the divisor, an integer"))
+  "quotient(-7, 2)")
+
 (define math:quotient
   (function (a n) (do (check-integers "quotient" (list a n)) (discrete-math 'quotient a n))))
+(document 'xor "Integers" "xor(a, b)" "Bitwise exclusive or, on integers of any size."
+  '(("a" "an integer")
+   ("b" "an integer"))
+  "xor(12, 10)")
+
 ;; Bits of whole numbers of any size. Negative numbers act as in two's complement: xor(-1, 5) is -6.
 (define math:xor
   (function (a b) (do (check-integers "xor" (list a b)) (discrete-math 'xor a b))))
+(document 'bitand "Integers" "bitand(a, b)" "Bitwise and."
+  '(("a" "an integer")
+   ("b" "an integer"))
+  "bitand(12, 10)")
+
 (define math:bitand
   (function (a b) (do (check-integers "bitand" (list a b)) (discrete-math 'bitand a b))))
+(document 'bitor "Integers" "bitor(a, b)" "Bitwise or."
+  '(("a" "an integer")
+   ("b" "an integer"))
+  "bitor(12, 10)")
+
 (define math:bitor
   (function (a b) (do (check-integers "bitor" (list a b)) (discrete-math 'bitor a b))))
+(document 'is_prime "Integers" "is_prime(n)" "True when n is a prime number."
+  '(("n" "an integer of any size"))
+  "is_prime(2^61 - 1)")
+
 (define math:is_prime
   (function (n) (do (check-integers "is_prime" (list n)) (discrete-math 'is_prime n))))
+(document 'next_prime "Integers" "next_prime(n)" "The smallest prime above n."
+  '(("n" "an integer"))
+  "next_prime(100)")
+
 (define math:next_prime
   (function (n) (do (check-integers "next_prime" (list n)) (discrete-math 'next_prime n))))
+(document 'primes "Integers" "primes(n)" "The primes up to n, as a list."
+  '(("n" "the largest number to check"))
+  "primes(30)")
+
 (define math:primes
   (function (n) (do (check-integers "primes" (list n)) (discrete-math 'primes n))))
+(document 'factor "Integers" "factor(n)" "The prime factors of n, as [prime, power] pairs."
+  '(("n" "an integer"))
+  "factor(360)")
+
 ; factor(12) -> [[2, 2], [3, 1]]
 (define math:factor
   (function (n) (do (check-integers "factor" (list n)) (discrete-math 'factor n))))
+(document 'divisors "Integers" "divisors(n)" "The positive divisors of n, as a list."
+  '(("n" "an integer"))
+  "divisors(28)")
+
 (define math:divisors
   (function (n) (do (check-integers "divisors" (list n)) (discrete-math 'divisors n))))
+(document 'factorial "Integers" "factorial(n)" "n! = 1*2*...*n."
+  '(("n" "a whole number from 0"))
+  "factorial(20)")
+
 (define math:factorial
   (function (n) (do (check-integers "factorial" (list n)) (discrete-math 'factorial n))))
+(document 'binomial "Integers" "binomial(n, k)" "The number of ways to pick k items among n."
+  '(("n" "how many items")
+   ("k" "how many to pick"))
+  "binomial(10, 3)")
+
 (define math:binomial
   (function (n k) (do (check-integers "binomial" (list n k)) (discrete-math 'binomial n k))))
+(document 'fibonacci "Integers" "fibonacci(n)" "The n-th Fibonacci number: 0, 1, 1, 2, 3, 5..."
+  '(("n" "the position, from 0"))
+  "fibonacci(50)")
+
 (define math:fibonacci
   (function (n) (do (check-integers "fibonacci" (list n)) (discrete-math 'fibonacci n))))
+(document 'totient "Integers" "totient(n)" "Euler's totient: how many numbers from 1 to n share no factor with n."
+  '(("n" "a positive integer"))
+  "totient(36)")
+
 (define math:totient
   (function (n) (do (check-integers "totient" (list n)) (discrete-math 'totient n))))
+(document 'power_mod "Integers" "power_mod(a, b, n)" "a^b mod n, fast even for huge b."
+  '(("a" "the base")
+   ("b" "the exponent, from 0")
+   ("n" "the modulus"))
+  "power_mod(4, 13, 497)")
+
 (define math:power_mod
   (function (a b n)
     (do (check-integers "power_mod" (list a b n)) (discrete-math 'power_mod a b n))))
+(document 'inverse_mod "Integers" "inverse_mod(a, n)" "The x with a*x mod n = 1."
+  '(("a" "an integer prime with n")
+   ("n" "the modulus"))
+  "inverse_mod(3, 11)")
+
 (define math:inverse_mod
   (function (a n)
     (do (check-integers "inverse_mod" (list a n)) (discrete-math 'inverse_mod a n))))
+(document 'bezout "Integers" "bezout(a, b)" "[g, u, v] with u*a + v*b = g, the gcd."
+  '(("a" "an integer")
+   ("b" "an integer"))
+  "bezout(240, 46)")
+
 ; bezout(a, b) -> [g, u, v] with u*a + v*b = g
 (define math:bezout
   (function (a b) (do (check-integers "bezout" (list a b)) (discrete-math 'bezout a b))))

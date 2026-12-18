@@ -5,6 +5,12 @@
 #   unknown tan(x)
 #   rule derive(tan(u), x) => (1 + tan(u)^2)*derive(u, x)
 
+## derive(formula, unknown)
+## The derivative of formula.
+## formula: what to derive
+## unknown: the variable. Optional when formula has only one unknown
+## example: unknown x; derive(x^3)
+## group: Calculus
 rule derive(c, x) if not is_unknown(x) => error("derive needs an unknown as its second argument")
 rule derive(c, x) if is_free(c, x) => 0
 rule derive(x, x) => 1

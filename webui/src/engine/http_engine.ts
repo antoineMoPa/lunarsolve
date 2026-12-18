@@ -2,7 +2,7 @@
 
 import {
   createPlotSourceFrom, SessionEndedError,
-  type CellResult, type Engine, type EngineSession, type PlotSource, type SampleRequest,
+  type CellResult, type Engine, type SymbolDoc, type EngineSession, type PlotSource, type SampleRequest,
 } from "./engine_client.ts";
 
 export class HttpEngine implements Engine {
@@ -26,6 +26,11 @@ class HttpSession implements EngineSession {
   async splitIntoCells(source: string): Promise<string[]> {
     const response = await postRequest("split", { session: this.id, source });
     return ((await response.json()) as { cells: string[] }).cells;
+  }
+
+  async listDocs(): Promise<SymbolDoc[]> {
+    const response = await postRequest("docs", { session: this.id });
+    return ((await response.json()) as { docs: SymbolDoc[] }).docs;
   }
 
   async stopProgram(): Promise<void> {

@@ -10,6 +10,7 @@ use crate::plot::{Plot, PlotKind, Shape};
 use crate::plotting::glsl::GLSL_HELPERS;
 use crate::plotting::Range;
 use crate::session::{CellResult, Output, Session};
+use crate::value::Value;
 
 /// A session and the plots that it made, because the page asks for their shapes later.
 pub struct ApiSession {
@@ -42,6 +43,14 @@ impl ApiSession {
         self.session.split_into_cells(program)
     }
 
+    /// The documentation of the functions and symbols, for the Docs pane.
+    pub fn list_docs_as_json(&mut self) -> Json {
+        match self.session.list_symbol_docs() {
+            Ok(docs) => json!({ "docs": describe_symbol_docs(&docs) }),
+            Err(message) => json!({ "docs": [], "error": message }),
+        }
+    }
+
     /// None if the plot or the item does not exist.
     pub fn sample_plot_as_bytes(
         &mut self,
@@ -53,6 +62,36 @@ impl ApiSession {
         let shape = self.plots.get_mut(plot)?.sample_item(item, ranges, time)?;
         Some(encode_shape(&shape))
     }
+}
+
+/// Reads the list of lib/docs.lisp. An entry of another shape is left out.
+fn describe_symbol_docs(docs: &Value) -> Vec<Json> {
+    let read_items = |value: &Value| match value {
+        Value::List(items) => items.copy_to_vec(),
+        _ => Vec::new(),
+    };
+    read_items(docs)
+        .iter()
+        .filter_map(|doc| {
+            let [name, group, signature, summary, parameters, example] = &read_items(doc)[..] else {
+                return None;
+            };
+            let parameters: Vec<Json> = read_items(parameters)
+                .iter()
+                .filter_map(|parameter| match &read_items(parameter)[..] {
+                    [name, text] => Some(json!({
+                        "name": name.format_for_reading(), "text": text.format_for_reading(),
+                    })),
+                    _ => None,
+                })
+                .collect();
+            Some(json!({
+                "name": name.format_for_reading(), "group": group.format_for_reading(),
+                "signature": signature.format_for_reading(), "summary": summary.format_for_reading(),
+                "parameters": parameters, "example": example.format_for_reading(),
+            }))
+        })
+        .collect()
 }
 
 /// Moves the plots into the list, because the page asks for their shapes later.

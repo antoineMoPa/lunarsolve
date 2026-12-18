@@ -2,11 +2,15 @@
 // so the page always shows what its code gives.
 
 import { CellView } from "./cell_view.ts";
+import type { SymbolDoc } from "../engine/engine_client.ts";
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import { SessionEndedError, type Engine, type EngineSession } from "../engine/engine_client.ts";
 import { createEngine } from "../engine/engine_choice.ts";
 import { chooseProgramFile, downloadCells, readStoredCells, storeCells } from "./notebook_files.ts";
 import { SourceInput } from "./source_input.ts";
+
+/** help derive or help(derive): the Docs pane shows the name too. */
+const HELP_COMMAND = /^help[\s(]+([\p{L}_][\p{L}\p{N}_]*)\s*\)?$/u;
 
 export class NotebookView {
   /** The scrolling notebook pane. */
@@ -31,10 +35,12 @@ export class NotebookView {
   private recalledIndex: number | null = null;
   private draft = "";
 
-  constructor() {
+  /** `openSymbolDoc` gets the names that a click in a cell lands on. */
+  constructor(private readonly openSymbolDoc: (name: string) => void) {
     this.input = new SourceInput("", "New code", {
       runSource: (source) => this.addCell(source),
       recallSource: (direction, current) => this.recallSource(direction, current),
+      openSymbolDoc,
     });
     this.topBar = createElement("header", { class: "top-bar" },
       createElement("span", { class: "app-name" }, "lunarsolve"),
@@ -48,6 +54,17 @@ export class NotebookView {
       this.hint);
     this.element = this.scroller;
     this.stopButton.hidden = true;
+  }
+
+  /** Asks the engine for the documentation, before the cells run if it comes first. */
+  loadDocs(receiveDocs: (docs: SymbolDoc[]) => void, reportFailure: (message: string) => void): void {
+    this.startJob(async () => {
+      try {
+        receiveDocs(await (await this.prepareSession()).listDocs());
+      } catch (error) {
+        reportFailure(error instanceof Error ? error.message : String(error));
+      }
+    });
   }
 
   startNotebook(): void {
@@ -71,6 +88,7 @@ export class NotebookView {
       changeCell: (cell, changed) => void this.changeCell(cell, changed),
       removeCell: (cell) => this.removeCell(cell),
       addCell: (source) => this.addCell(source),
+      openSymbolDoc: this.openSymbolDoc,
     });
   }
 
@@ -125,6 +143,8 @@ export class NotebookView {
     this.cells.push(cell);
     this.cellList.append(cell.element);
     cell.showResult(result, session);
+    const helpedName = HELP_COMMAND.exec(source.trim())?.[1];
+    if (helpedName) this.openSymbolDoc(helpedName);
     if (this.input.getSource() === source) this.input.setSource("");
     this.recalledIndex = null;
     this.saveCells();

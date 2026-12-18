@@ -15,6 +15,7 @@
 ;   (match value (pattern condition body)...)
 ;   (rule (call f patterns...) condition result)
 ;   (block statements...)
+;   (documented (lines...) statement)    ## lines above a statement
 
 (load "tokenizer.lisp")
 
@@ -96,6 +97,7 @@
 
 (define parse-statement
   (function ()
+    (if (= (first (peek-token)) 'doc) (parse-documented)
     (if (accept-token 'keyword 'unknown) (prepend 'unknown (parse-separated parse-declaration))
     (if (accept-token 'keyword 'function) (parse-function)
     (if (accept-token 'keyword 'return) (parse-return)
@@ -106,7 +108,29 @@
     (if (accept-token 'keyword 'for) (parse-for)
     (if (accept-token 'keyword 'match) (parse-match)
     (if (accept-token 'keyword 'rule) (parse-rule)
-        (parse-assignment)))))))))))
+    (if (is-help-command) (parse-help)
+        (parse-assignment)))))))))))))
+
+; ## lines, then the statement that they document. Alone at the end of a block, they do nothing.
+(define parse-documented
+  (function ()
+    (define lines '())
+    (while (= (first (peek-token)) 'doc)
+      (set lines (prepend (get-second (take-token)) lines))
+      (skip-newlines))
+    (if (is-block-end '(end else elseif)) '(block)
+        (list 'documented (reverse-items lines) (parse-statement)))))
+
+; help derive, or help for: help, then one name or keyword. help alone stays a value.
+(define is-help-command
+  (function ()
+    (and (is-next 'name 'help)
+         (contains-item '(name keyword) (first (get-second remaining-tokens))))))
+
+(define parse-help
+  (function ()
+    (take-token)
+    (list 'help (get-second (take-token)))))
 
 (define parse-separated
   (function (parse-item)

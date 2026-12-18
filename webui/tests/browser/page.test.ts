@@ -455,6 +455,46 @@ test("shows a sample at once, and runs it once however many clicks", async () =>
   await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
 });
 
+test("filters the samples by title, group or source", async () => {
+  const pane = page.locator(".samples-pane");
+  const filter = page.getByRole("searchbox", { name: "Filter samples" });
+  const shown = pane.locator("button.sample:visible");
+  const total = await shown.count();
+  await filter.fill("deriv");
+  await takeScreenshot("samples-filtered");
+  const titles = await shown.locator(".sample-title").allTextContents();
+  assert.ok(titles.length > 0 && titles.length < total, titles.join(", "));
+  assert.ok(titles.includes("Derivative"), titles.join(", "));
+  assert.equal(await pane.locator(".sample-group:visible").count(), new Set(await shown.evaluateAll((buttons) =>
+    buttons.map((button) => button.closest("details")?.querySelector("summary")?.textContent))).size);
+  await filter.fill("calculus integral");
+  assert.deepEqual(await shown.locator(".sample-title").allTextContents(), ["Integral"]);
+  await filter.fill("zzz-nothing");
+  assert.equal(await shown.count(), 0);
+  assert.ok(await pane.locator(".samples-empty").isVisible());
+  await filter.press("Escape");
+  assert.equal(await shown.count(), total);
+  assert.ok(!(await pane.locator(".samples-empty").isVisible()));
+});
+
+test("closes the Samples and Docs frames, and their buttons open them again", async () => {
+  const tab = (title: string) => page.locator(".fr-tab", { hasText: title });
+  const topButton = (title: string) => page.locator(".top-bar .button", { hasText: new RegExp(`^${title}$`) });
+  assert.equal(await tab("Notebook").locator(".fr-close").count(), 0);
+  await tab("Samples").locator(".fr-close").click();
+  await tab("Docs").locator(".fr-close").click();
+  assert.equal(await page.locator(".fr-frame").count(), 1);
+  await takeScreenshot("frames-closed");
+  await topButton("Docs").click();
+  assert.equal(await page.locator(".fr-frame").count(), 2);
+  assert.ok(await page.locator(".docs-pane").isVisible());
+  await topButton("Samples").click();
+  assert.equal(await page.locator(".fr-frame").count(), 2);
+  assert.ok(await page.locator(".samples-pane").isVisible());
+  assert.equal(await page.locator(".fr-frame", { has: tab("Docs") }).locator(".fr-tab", { hasText: "Samples" }).count(), 1);
+  await takeScreenshot("frames-reopened");
+});
+
 test("refuses other web sites", async () => {
   const post = (headers: Record<string, string>) => fetch(`${url}/api/open`, { method: "POST", headers, body: "{}" });
   assert.equal((await post({ "content-type": "text/plain" })).status, 400);

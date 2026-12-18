@@ -29,6 +29,11 @@ impl Engine {
         json!({ "cells": self.session.split_into_cells(source) }).to_string()
     }
 
+    /// Returns the JSON of /api/docs.
+    pub fn list_docs(&mut self) -> String {
+        self.session.list_docs_as_json().to_string()
+    }
+
     /// Takes the JSON of the ranges, [[start, end], ...], and the time `t`. Returns the bytes of /api/sample.
     pub fn sample_plot(
         &mut self,

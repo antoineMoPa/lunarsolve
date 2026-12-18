@@ -2,6 +2,8 @@
 
 A small language for exact math and algebra.
 
+Lunarsolve runs on a lisp VM in Rust, with a plotting notebook.
+
 ## Install
 
 You need [Rust](https://rustup.rs) and [Node](https://nodejs.org) 22.18 or later. From this folder:
@@ -156,7 +158,21 @@ approx(sqrt(2)*x)          # 1.414213562*x. Lists and matrices: item by item
 
 The web page shows a "≈" button on each result that is not already a decimal. It runs `approx(...)` in a new cell.
 
-In the prompt, `help` shows more, `clear` forgets every variable, function, unknown and rule, and `save("play.math")` writes your session to a file.
+`help derive` shows the parameters of a function, with an example. In the web page, a click on a function in a cell opens the same help in the Docs pane, on the right. In the prompt, `help` shows more, `clear` forgets every variable, function, unknown and rule, and `save("play.math")` writes your session to a file.
+
+## Add a function to the library
+
+Document it where you define it, or the library refuses to load. In lisp, put `(document 'name "Group" "name(a, b)" "What it does." '(("a" "...") ("b" "...")) "an example")` right above `(define math:name ...)`. In a `.math` file, write `##` lines above the function:
+
+```julia
+## Multiplies out products and integer powers.
+## formula: the formula to expand
+## example: unknown x; expand((x + 1)^3)
+## group: Calculus
+function expand(formula)
+```
+
+Each parameter needs a line. A helper writes `## internal` and a summary: the Docs pane leaves it out. Your own programs can use `##` too, and `help` then shows your functions.
 
 ## Change the web page
 

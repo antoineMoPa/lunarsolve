@@ -28,6 +28,10 @@
     (if (not (is-formula formula)) (fail name "expects a formula, got" (format-math formula)))
     formula))
 
+(document 'plot_complex "Plots" "plot_complex(formula)" "Colors each point z of the plane by the value of formula: the hue is the angle."
+  '(("formula" "a formula of the unknown z"))
+  "unknown z; plot_complex((z^2 - 1)/(z^2 + z + 1))")
+
 (define math:plot_complex
   (function (arguments)
     (define formula (expect-one-formula "plot_complex" arguments))
@@ -47,6 +51,11 @@
     (list 'plot 'complex names (list range range)
       (list (list (format-math formula) (format-latex formula) formula))
       (choose-time-range (has-time formula) time-range))))
+
+(document 'fractal "Plots" "fractal(formula, iterations)" "Iterates z = formula from 0. With c, the Mandelbrot set. Without, a Julia set."
+  '(("formula" "a formula of z, and c for each point")
+   ("iterations" "how many steps per point. Optional: 100"))
+  "unknown z, c; fractal(z^2 + c)")
 
 (define math:fractal
   (function (arguments)

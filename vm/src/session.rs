@@ -55,7 +55,45 @@ impl Session {
         machine
             .run_file(&build_main_path())
             .map_err(|error| error.to_string())?;
-        Ok(Session { machine })
+        let mut session = Session { machine };
+        let undocumented = session.list_undocumented_names()?;
+        if !undocumented.is_empty() {
+            return Err(format!(
+                "document these names of the library, with (document ...) in lisp or ## in math: {}",
+                undocumented.join(", ")
+            ));
+        }
+        Ok(session)
+    }
+
+    /// The functions, values and keywords of the math language that lib/docs.lisp does not
+    /// describe. The library refuses to load while there are any.
+    pub fn list_undocumented_names(&mut self) -> Result<Vec<String>, String> {
+        let read_names = |value: Value| match value {
+            Value::List(items) => items
+                .iterate_items()
+                .map(|item| item.format_for_reading())
+                .collect(),
+            _ => Vec::new(),
+        };
+        let documented = read_names(
+            self.machine
+                .run_expressions(&[Value::List(
+                    vec![Value::Symbol("list-documented-names".into())].into(),
+                )])
+                .map_err(|error| error.to_string())?,
+        );
+        let keywords = read_names(
+            self.machine
+                .run_expressions(&[Value::Symbol("documented-keywords".into())])
+                .map_err(|error| error.to_string())?,
+        );
+        let mut names = self.machine.list_defined_globals("math:");
+        names.extend(keywords);
+        names.retain(|name| !documented.contains(name));
+        names.sort();
+        names.dedup();
+        Ok(names)
     }
 
     /// Setting the flag stops the running program with an error.
@@ -79,6 +117,15 @@ impl Session {
                     undefined_name,
                 }
             })
+    }
+
+    /// The entries of lib/docs.lisp: (name group signature summary parameters example).
+    pub fn list_symbol_docs(&mut self) -> Result<Value, String> {
+        self.machine
+            .run_expressions(&[Value::List(
+                vec![Value::Symbol("list-symbol-docs".into())].into(),
+            )])
+            .map_err(|error| error.to_string())
     }
 
     pub fn needs_more_lines(&mut self, source: &str) -> bool {

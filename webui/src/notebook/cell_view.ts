@@ -13,6 +13,7 @@ export interface CellActions {
   removeCell(cell: CellView): void;
   /** Adds a new cell at the end and runs it. */
   addCell(source: string): void;
+  openSymbolDoc(name: string): void;
 }
 
 export class CellView {
@@ -25,6 +26,7 @@ export class CellView {
     this.input = new SourceInput(source, "Code of this cell", {
       runSource: (changed) => actions.changeCell(this, changed),
       leaveInput: () => this.input.setSource(this.source),
+      openSymbolDoc: (name) => actions.openSymbolDoc(name),
     });
     this.input.element.append(createButton("×", "cell-remove", () => actions.removeCell(this), "Remove this cell"));
     this.element = createElement("div", { class: "cell" }, this.input.element, this.outputs);

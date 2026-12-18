@@ -36,18 +36,68 @@
             (rest x)))
         (build-activation-call name (map-items expect-formula arguments)))))
 
+(document 'relu "Activations" "relu(x)" "max(0, x). Also item by item on lists."
+  '(("x" "a number, a formula or a list"))
+  "relu(-3)")
+
 (define math:relu (function (x) (apply-activation 'relu (list x))))
+(document 'leaky_relu "Activations" "leaky_relu(x, a)" "x above 0, a*x below."
+  '(("x" "a number, a formula or a list")
+   ("a" "the slope below 0. Optional: 1/100"))
+  "leaky_relu(-5)")
+
 (define math:leaky_relu (function (x a) (apply-activation 'leaky_relu (list x a))))
+(document 'sigmoid "Activations" "sigmoid(x)" "1/(1 + exp(-x))."
+  '(("x" "a number, a formula or a list"))
+  "sigmoid(0)")
+
 (define math:sigmoid (function (x) (apply-activation 'sigmoid (list x))))
+(document 'tanh "Functions" "tanh(x)" "The hyperbolic tangent. Also item by item on lists."
+  '(("x" "a number, a formula or a list"))
+  "tanh(0)")
+
 (define math:tanh (function (x) (apply-activation 'tanh (list x))))
+(document 'softplus "Activations" "softplus(x)" "ln(1 + exp(x))."
+  '(("x" "a number, a formula or a list"))
+  "softplus(0)")
+
 (define math:softplus (function (x) (apply-activation 'softplus (list x))))
+(document 'gelu "Activations" "gelu(x)" "x times the normal distribution up to x."
+  '(("x" "a number, a formula or a list"))
+  "approx(gelu(1))")
+
 (define math:gelu (function (x) (apply-activation 'gelu (list x))))
+(document 'silu "Activations" "silu(x)" "x*sigmoid(x). swish is the same."
+  '(("x" "a number, a formula or a list"))
+  "silu(0)")
+
 (define math:silu (function (x) (apply-activation 'silu (list x))))
+(document 'swish "Activations" "swish(x)" "x*sigmoid(x), like silu."
+  '(("x" "a number, a formula or a list"))
+  "swish(0)")
+
 (define math:swish math:silu)
+(document 'elu "Activations" "elu(x, a)" "x above 0, a*(exp(x) - 1) below."
+  '(("x" "a number, a formula or a list")
+   ("a" "the scale below 0. Optional: 1"))
+  "elu(0)")
+
 (define math:elu (function (x a) (apply-activation 'elu (list x a))))
+(document 'erf "Activations" "erf(x)" "The error function."
+  '(("x" "a number, a formula or a list"))
+  "approx(erf(1))")
+
 (define math:erf (function (x) (apply-activation 'erf (list x))))
+(document 'step "Activations" "step(x)" "0 below zero, 1 from zero up. The derivative of relu."
+  '(("x" "a number, a formula or a list"))
+  "step(2)")
+
 ; 0 below zero, 1 from zero up. It is the derivative of relu.
 (define math:step (function (x) (apply-activation 'step (list x))))
+
+(document 'softmax "Activations" "softmax(list)" "exp of each item, divided by their sum."
+  '(("list" "a list of numbers or formulas"))
+  "softmax([0, 0])")
 
 ; [1, 2] -> [exp(1)/(exp(1) + exp(2)), exp(2)/(exp(1) + exp(2))]. A matrix goes row by row.
 (define math:softmax

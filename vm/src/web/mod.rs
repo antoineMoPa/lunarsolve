@@ -175,6 +175,9 @@ fn answer_action(action: &str, body: &Json, sessions: &SessionPool) -> Reply {
                 Reply::build_json(200, json!({ "cells": cells }))
             })
         }
+        "docs" => session
+            .list_docs()
+            .map_or_else(ended, |docs| Reply::build_json(200, docs)),
         "stop" => {
             session.stop_program();
             Reply::build_json(200, json!({}))

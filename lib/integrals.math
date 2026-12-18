@@ -3,6 +3,11 @@
 # find_integral returns nothing when it finds no answer, so callers can try something else.
 # The attempts argument limits how deep substitutions and parts can nest.
 
+## An antiderivative of formula, without the + C.
+## formula: what to integrate
+## x: the variable. Optional when formula has only one unknown
+## example: unknown x; integrate(x*exp(x))
+## group: Calculus
 function integrate(formula, x)
   if not is_unknown(x)
     error("integrate needs an unknown as its second argument")
@@ -18,6 +23,8 @@ function integrate(formula, x)
   return simplify(result)
 end
 
+## internal
+## Tries each way to integrate formula over x, nothing when none works. attempts limits the depth.
 function find_integral(formula, x, attempts)
   if is_free(formula, x)
     return formula*x
@@ -51,6 +58,8 @@ function find_integral(formula, x, attempts)
   return result
 end
 
+## internal
+## a + b, or nothing when one of them is nothing.
 function add_results(a, b)
   if a == nothing or b == nothing
     return nothing
@@ -58,6 +67,8 @@ function add_results(a, b)
   return a + b
 end
 
+## internal
+## a*factor, or nothing when a is nothing.
 function scale_result(a, factor)
   if a == nothing
     return nothing
@@ -65,7 +76,8 @@ function scale_result(a, factor)
   return a*factor
 end
 
-# True for a*x + b, when a is not 0
+## internal
+## True for a*x + b, when a is not 0
 function is_linear(formula, x)
   if is_free(formula, x)
     return false
@@ -73,7 +85,8 @@ function is_linear(formula, x)
   return is_free(derive(formula, x), x)
 end
 
-# x^n and n^x assume the usual case: n is not -1, and n is not 1.
+## internal
+## x^n and n^x assume the usual case: n is not -1, and n is not 1.
 function find_basic_integral(formula, x)
   match formula
     u if is_same(u, x) => x^2/2
@@ -97,6 +110,8 @@ end
 
 # ---- Fractions of polynomials, up to a quadratic at the bottom ----
 
+## internal
+## Integrates a fraction of polynomials, up to a quadratic at the bottom.
 function integrate_fraction(formula, x)
   parts = split_fraction(formula)
   if count_expanded_terms(parts[1]) > 200 or count_expanded_terms(parts[2]) > 200
@@ -121,6 +136,8 @@ function integrate_fraction(formula, x)
   return add_results(integrate_polynomial(whole, x), result)
 end
 
+## internal
+## Integrates a polynomial in x, term by term.
 function integrate_polynomial(formula, x)
   result = 0
   list = coefficients(formula, x)
@@ -131,7 +148,8 @@ function integrate_polynomial(formula, x)
   return result
 end
 
-# (p*x + q)/(a*x^2 + b*x + c)
+## internal
+## (p*x + q)/(a*x^2 + b*x + c)
 function integrate_over_quadratic(top, bottom, x)
   a = bottom[1]
   b = bottom[2]
@@ -159,6 +177,8 @@ end
 
 # ---- Substitution: if the formula is g(u)*u', integrate g(u) over u ----
 
+## internal
+## Integrates g(u)*u' as g over u.
 function integrate_by_substitution(formula, x, attempts)
   t = make_hidden_unknown(attempts)
   for inner in list_parts(formula)
@@ -180,6 +200,8 @@ end
 
 # ---- Parts: the integral of u*v' is u*v minus the integral of u'*v ----
 
+## internal
+## Integrates u*v' as u*v minus the integral of u'*v.
 function integrate_by_parts(formula, x, attempts)
   for u in list_factors(formula)
     if becomes_simpler(u, x)
@@ -195,7 +217,8 @@ function integrate_by_parts(formula, x, attempts)
   return nothing
 end
 
-# True for the factors worth deriving.
+## internal
+## True for the factors worth deriving.
 function becomes_simpler(u, x)
   match u
     ln(v) => true

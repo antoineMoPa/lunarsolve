@@ -63,7 +63,25 @@
     (if (= tree 'clear) (list (name-variable 'clear))
     (if (is-symbol tree) (name-variable tree)
     (if (not (is-list tree)) tree
-        (translate-tree (first tree) (rest tree)))))))
+    (if (= (first tree) 'help) (list 'describe-symbol (list 'quote (get-second tree)))
+    (if (= (first tree) 'documented) (translate-documented (get-second tree) (get-third tree))
+        (translate-tree (first tree) (rest tree)))))))))
+
+; Registers the ## lines (docs.lisp), then defines. Other statements ignore their ## lines.
+(define translate-documented
+  (function (lines statement)
+    (define code (translate statement))
+    (define kind (if (is-list statement) (first statement) nothing))
+    (define target
+      (if (= kind 'function) (list (get-second statement) (get-third statement))
+      (if (= kind 'rule) (list (get-second (get-second statement)) false)
+      (if (= kind 'assign) (list (get-second statement) false)
+          nothing))))
+    (if (= target nothing) code
+        (list 'do
+          (list 'document-from-comments (list 'quote (first target))
+                (list 'quote (get-second target)) (list 'quote lines))
+          code))))
 
 (define translate-tree
   (function (kind parts)
@@ -111,12 +129,15 @@
             (list (translate callee) (list 'quote (first arguments))
                   (prepend 'list (map-items translate (rest arguments))))
             (fail "write bitplot(formula) or bitplot(formula, i, j, size), like bitplot(xor(i, j) < 20)"))
+    ; help(derive) names the function, so derive stays a name instead of its value.
+    (if (and (= callee 'help) (= (count-items arguments) 1) (is-symbol (first arguments)))
+        (list 'describe-symbol (list 'quote (first arguments)))
     (if (= callee 'clear)
         (if (is-empty arguments) (list (name-variable 'clear)) (fail "write clear alone, without arguments"))
     (if (contains-item variadic-names callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee)
-          (map-items translate (add-default-arguments callee arguments)))))))))
+          (map-items translate (add-default-arguments callee arguments))))))))))
 
 ; leaky_relu(x) means leaky_relu(x, 1/100). approx(x) means approx(x, 10).
 (define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10)))

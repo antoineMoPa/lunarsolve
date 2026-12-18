@@ -1,5 +1,6 @@
 // The text box of a cell. Enter runs it, Shift+Enter adds a line.
 
+import { findNameAtPosition } from "../docs/word_at_position.ts";
 import { createElement } from "../shared/dom_helpers.ts";
 
 export interface SourceInputActions {
@@ -8,6 +9,8 @@ export interface SourceInputActions {
   leaveInput?(): void;
   /** Up on the first line and down on the last one. Returns the text to show, if any. */
   recallSource?(direction: -1 | 1, current: string): string | null;
+  /** A click put the caret on this name. */
+  openSymbolDoc?(name: string): void;
 }
 
 export class SourceInput {
@@ -21,6 +24,7 @@ export class SourceInput {
     this.element = createElement("div", { class: "source-box" }, this.box);
     this.box.addEventListener("input", () => this.fitHeight());
     this.box.addEventListener("keydown", (event) => this.handleKey(event));
+    this.box.addEventListener("click", () => this.openDocOfClickedName());
     this.setSource(source);
   }
 
@@ -44,6 +48,13 @@ export class SourceInput {
 
   insertNewLine(): void {
     this.insertText("\n");
+  }
+
+  private openDocOfClickedName(): void {
+    const { value, selectionStart, selectionEnd } = this.box;
+    if (selectionStart !== selectionEnd || !this.actions.openSymbolDoc) return;
+    const name = findNameAtPosition(value, selectionStart);
+    if (name !== null) this.actions.openSymbolDoc(name);
   }
 
   private fitHeight(): void {

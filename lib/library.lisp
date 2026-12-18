@@ -222,21 +222,62 @@
 (define call-known-function
   (function (name argument) (build-function-call name (list (expect-formula argument)))))
 
+(document 'e "Constants" "e" "2.71828..., the base of ln."
+  '()
+  "ln(e)")
+
 ; Programs can define these names again, like any variable.
 (define math:e '(exp 1))
+(document 'pi "Constants" "pi" "3.14159..., exact in formulas. π is the same."
+  '()
+  "approx(pi, 20)")
+
 (define math:pi 'π)
+(document 'π "Constants" "π" "The same as pi."
+  '()
+  "cos(π)")
+
 (define math:π 'π)
 
+(document 'sin "Functions" "sin(x)" "The sine, in radians."
+  '(("x" "an angle in radians"))
+  "sin(pi/6)")
+
 (define math:sin (function (x) (call-known-function 'sin x)))
+(document 'cos "Functions" "cos(x)" "The cosine, in radians."
+  '(("x" "an angle in radians"))
+  "cos(pi/3)")
+
 (define math:cos (function (x) (call-known-function 'cos x)))
+(document 'exp "Functions" "exp(x)" "e to the power x."
+  '(("x" "a number or a formula"))
+  "exp(i*pi)")
+
 (define math:exp (function (x) (call-known-function 'exp x)))
+(document 'ln "Functions" "ln(x)" "The natural logarithm."
+  '(("x" "a number or a formula"))
+  "ln(e^2)")
+
 (define math:ln (function (x) (call-known-function 'ln x)))
+(document 'sqrt "Functions" "sqrt(x)" "The square root, exact when it can be: sqrt(8) is 2*sqrt(2)."
+  '(("x" "a number or a formula. Negative numbers give imaginary roots"))
+  "sqrt(8)")
+
 (define math:sqrt (function (x) (call-known-function 'sqrt x)))
+
+(document 'floor "Functions" "floor(x)" "The largest integer at most x."
+  '(("x" "a number"))
+  "floor(7/2)")
 
 (define math:floor
   (function (x)
     (if (not (is-number x)) (fail "floor expects a number, got" (format-math x)))
     (floor x)))
+
+(document 'approx "Functions" "approx(value, digits)" "Shows value as a decimal. Also item by item on lists."
+  '(("value" "a number, a formula or a list")
+   ("digits" "significant digits, 1 to 100. Optional: 10"))
+  "approx(pi, 30)")
 
 ; approx(value, digits): the numeric parts become decimals. Default is 10 digits.
 (define math:approx
@@ -245,15 +286,46 @@
         (fail "approx expects a number of digits from 1 to 100, got" (format-math digits)))
     (approximate-formula value digits)))
 
+(document 'is_number "Functions" "is_number(value)" "True for a number, false for a formula."
+  '(("value" "anything"))
+  "is_number(2/3)")
+
 (define math:is_number (function (value) (is-number value)))
+(document 'is_unknown "Functions" "is_unknown(value)" "True for an unknown, declared with `unknown`."
+  '(("value" "anything"))
+  "unknown x; is_unknown(x)")
+
 (define math:is_unknown (function (value) (is-unknown value)))
-; True when both are written the same way. a == b also compares what they are worth.
+
+(document 'is_same "Rules" "is_same(left, right)" "True when both are written the same way. left == right also compares what they are worth."
+  '(("left, right" "any values"))
+  "unknown x; is_same(x + 1, 1 + x)")
+
 (define math:is_same (function (left right) (= left right)))
+
+(document 'is_free "Calculus" "is_free(formula, unknown)" "True when formula does not contain unknown."
+  '(("formula" "any formula")
+   ("unknown" "the unknown to look for"))
+  "unknown x, y; is_free(y^2, x)")
+
 (define math:is_free (function (formula x) (not (contains-variable formula x))))
 
+(document 'length "Lists" "length(list)" "How many items the list has."
+  '(("list" "a list"))
+  "length([1, 2, 3])")
+
 (define math:length (function (items) (count-items (get-list-items items))))
+(document 'append "Lists" "append(list, item)" "A new list with item at the end."
+  '(("list" "a list")
+   ("item" "the value to add"))
+  "append([1, 2], 3)")
+
 (define math:append
   (function (items item) (join-lists (expect-math-list items) (list item))))
+
+(document 'join "Lists" "join(list)" "Joins the items into one text."
+  '(("list" "a list of texts, numbers or formulas"))
+  "join([\"x = \", 3])")
 
 ; Joins the items of a list into one text.
 (define math:join
@@ -263,23 +335,44 @@
       ""
       (get-list-items items))))
 
+(document 'abs "Functions" "abs(x)" "The absolute value. The modulus of a complex number."
+  '(("x" "a number or a formula"))
+  "abs(3 + 4i)")
+
 (define math:abs (function (x) (call-known-function 'abs x)))
+(document 'atan "Functions" "atan(x)" "The arctangent, in radians."
+  '(("x" "a number or a formula"))
+  "atan(1)")
+
 (define math:atan (function (x) (call-known-function 'atan x)))
+(document 'is_integer "Functions" "is_integer(value)" "True for a whole number."
+  '(("value" "anything"))
+  "is_integer(6/3)")
+
 (define math:is_integer (function (value) (is-integer value)))
 
 ; ---- Taking formulas apart ----
 
 (define build-list (function (items) (prepend '[] items)))
 
+(document 'variables "Calculus" "variables(formula)" "The unknowns of formula, as a list."
+  '(("formula" "any formula"))
+  "unknown x, y; variables(x*y + x)")
+
 (define math:variables
   (function (value) (build-list (list-variables value))))
 
+(document 'list_factors "Rules" "list_factors(formula)" "The factors of a product, as a list. Another formula is its only factor."
+  '(("formula" "any formula"))
+  "unknown x, y; list_factors(2*x*y)")
 ; 2*x*y -> [2, x, y]
 (define math:list_factors
   (function (formula)
     (build-list (if (is-call-to '* formula) (rest formula) (list formula)))))
 
-; Every formula inside this one, itself included.
+(document 'list_parts "Rules" "list_parts(formula)" "Every formula inside this one, itself included."
+  '(("formula" "any formula"))
+  "unknown x; list_parts(sin(x) + 1)")
 (define math:list_parts
   (function (formula)
     (define collect-parts
@@ -290,6 +383,9 @@
               (if (is-list part) (rest part) '())))))
     (build-list (reverse-items (collect-parts '() formula)))))
 
+(document 'count_parts "Rules" "count_parts(formula)" "How long a formula is: how many parts it has."
+  '(("formula" "any formula"))
+  "unknown x; count_parts(sin(x) + 1)")
 ; Measures how long a formula is.
 (define math:count_parts
   (function (formula)
@@ -300,6 +396,10 @@
           (rest formula))
         1)))
 
+(document 'contains_call "Rules" "contains_call(formula, name)" "True when formula calls the function name somewhere."
+  '(("formula" "any formula")
+    ("name" "a function name, as a text like \"sin\""))
+  "unknown x; contains_call(1 + sin(x), \"sin\")")
 (define math:contains_call
   (function (formula name)
     (if (is-list formula)
@@ -319,6 +419,12 @@
         (build-activation-call operation operands)
         (prepend operation operands))))))))
 
+(document 'replace "Calculus" "replace(formula, part, replacement)" "Puts replacement wherever part appears in formula."
+  '(("formula" "where to look")
+   ("part" "what to replace, like an unknown")
+   ("replacement" "what to put instead"))
+  "unknown x, y; replace(x^2 + x, x, y + 1)")
+
 (define math:replace
   (function (formula part replacement)
     (if (= formula part) replacement
@@ -329,11 +435,18 @@
             (rest formula)))
         formula))))
 
-; An unknown that no program can write.
+(document 'make_hidden_unknown "Internal" "make_hidden_unknown(number)" "An unknown that no program can write, for the rules of the library."
+  '(("number" "makes each hidden unknown different"))
+  "")
 (define math:make_hidden_unknown
   (function (number) (make-symbol (join-texts "hidden-" (format-value number)))))
 
 (define maximum-degree 50)
+
+(document 'coefficients "Calculus" "coefficients(formula, unknown)" "The coefficients of a polynomial, from the highest power down."
+  '(("formula" "a polynomial in unknown")
+   ("unknown" "the variable of the polynomial"))
+  "unknown x; coefficients(3x^2 + 2x + 1, x)")
 
 ; 2*x^2 + 1 -> [2, 0, 1], and 0 -> []. Returns nothing if the formula is not a polynomial
 ; of x with plain numbers.
@@ -365,11 +478,18 @@
 
 ; ---- Simplifying and showing values ----
 
+(document 'simplify_operands "Internal" "simplify_operands(formula)" "Simplifies each operand of formula, for simplify."
+  '(("formula" "any formula"))
+  "")
 (define math:simplify_operands
   (function (formula)
     (if (is-list formula)
         (rebuild-formula (first formula) (map-items math:simplify_formula (rest formula)))
         formula)))
+
+(document 'simplify "Calculus" "simplify(formula)" "Simplifies harder: cancels fractions, combines terms. Also item by item on lists."
+  '(("formula" "a formula, a comparison or a list"))
+  "unknown x; simplify((x^2 - 1)/(x - 1))")
 
 ; Works on any value: the items of a list, or both sides of an equation.
 (define math:simplify
@@ -400,12 +520,28 @@
     (if (is-text value) (list 'text value)
         (list 'formula (format-math value) (format-latex value))))))
 
+(document 'save "Language" "save(path)" "Writes this session to a file, in the terminal prompt."
+  '(("path" "the file, like \"play.math\""))
+  "")
+
 ; The terminal prompt handles save itself, so a call only arrives here from elsewhere.
 (define math:save
   (function (path) (fail "save works in the terminal prompt. Here, use the Save button")))
 
+(document 'print "Language" "print(value)" "Shows value, also from inside a function."
+  '(("value" "anything"))
+  "print(1/3)")
+
 (define math:print (function (value) (show-output value)))
+(document 'error "Language" "error(message)" "Stops the program with a message."
+  '(("message" "a text"))
+  "")
+
 (define math:error (function (message) (fail (format-math message))))
+
+(document 'help "Language" "help name" "Shows how to use a function. help alone lists them."
+  '(("name" "a function or a symbol, like derive"))
+  "help derive")
 
 (define math:help "Try these, one line at a time:
   1/3 + 1/6                   exact numbers
@@ -430,6 +566,7 @@
   fft([1, 2, 3, 4])           FFT, filters: also load_image, show_image, play_sound
   save(\"play.math\")           write this session to a file. Run it: lunarsolve play.math
   clear                       forget variables, functions, unknowns and rules
+  help derive                 parameters of a function, with an example
 
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial

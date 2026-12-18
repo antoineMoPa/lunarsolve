@@ -19,6 +19,12 @@
 (load "latex.lisp")
 (load "library.lisp")
 
+(document 'plot "Plots" "plot(formulas..., x, start, end)" "Draws curves, surfaces, contours of equations. A formula with t moves."
+  '(("formulas..." "one or more formulas, or a list of them. An equation draws its contour")
+   ("x" "the axis to vary. Optional")
+   ("start, end" "the range of the axis. Optional: -10 to 10"))
+  "unknown x; plot(sin(x), x/3)")
+
 (define math:plot
   (function (arguments)
     (if (is-empty arguments) (fail "write what to plot, like plot(sin(x))"))

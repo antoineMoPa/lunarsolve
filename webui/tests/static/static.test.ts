@@ -82,6 +82,13 @@ test("calculates exactly in the page", async () => {
   await takeScreenshot("calculation");
 });
 
+test("shows the docs of help name, from the wasm engine", async () => {
+  const cell = await runSource("help derive");
+  assert.match(await cell.locator(".output-text").textContent() ?? "", /^derive\(formula, unknown\)/);
+  await page.waitForFunction(() => document.querySelector(".docs-signature")?.textContent === "derive(formula, unknown)");
+  assert.ok(await page.locator(".docs-chip").count() > 100);
+});
+
 test("draws a curve", async () => {
   await runSource("unknown x");
   const cell = await runSource("plot(sin(x))");

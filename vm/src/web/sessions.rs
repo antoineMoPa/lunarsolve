@@ -32,6 +32,9 @@ enum Task {
         time: f64,
         reply: Sender<Option<Vec<u8>>>,
     },
+    Docs {
+        reply: Sender<Json>,
+    },
 }
 
 /// Sends tasks to the thread of a session. Every method returns None if the thread ended.
@@ -70,6 +73,10 @@ impl SessionHandle {
             time,
             reply,
         })
+    }
+
+    pub fn list_docs(&self) -> Option<Json> {
+        self.ask_session(|reply| Task::Docs { reply })
     }
 
     pub fn stop_program(&self) {
@@ -192,6 +199,9 @@ fn serve_session(mut session: ApiSession, stop_flag: &AtomicBool, tasks: &Receiv
                 reply,
             } => {
                 let _ = reply.send(session.sample_plot_as_bytes(plot, item, &ranges, time));
+            }
+            Task::Docs { reply } => {
+                let _ = reply.send(session.list_docs_as_json());
             }
         }
     }

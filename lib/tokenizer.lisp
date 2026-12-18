@@ -5,13 +5,66 @@
 ;   keyword  a symbol
 ;   sign     a text: "+" "==" "(" ...
 ;   times    the missing * in 2x
+;   doc      the text of a ## line, which documents the function below it
 ;   newline  ends a statement; also written ; and left out inside ( ) and [ ]
 ;   end      always the last token
 
 (load "lists.lisp")
+(load "docs.lisp")
 
 (define keywords
   '(unknown function return if elseif else while for in match rule end and or not))
+
+; The keywords that start something. The others (end, in, else, elseif) belong to them.
+(define documented-keywords '(unknown function return if while for match rule and or not))
+
+(document 'unknown "Language" "unknown x, y" "Declares names to calculate with, like x in x + x."
+  '(("x, y" "the names"))
+  "unknown x; x + x")
+
+(document 'function "Language" "function name(parameters) ... end" "Defines a function of several lines. f(n) = formula defines a short one."
+  '(("parameters" "the names of the arguments"))
+  "f(n) = n^2 + 1; f(5)")
+
+(document 'return "Language" "return value" "Ends a function and gives its value."
+  '(("value" "what the function gives"))
+  "")
+
+(document 'if "Language" "if condition ... elseif ... else ... end" "Runs the lines of the first condition that holds."
+  '(("condition" "a comparison, true or false"))
+  "")
+
+(document 'while "Language" "while condition ... end" "Repeats the lines while condition holds."
+  '(("condition" "a comparison, true or false"))
+  "")
+
+(document 'for "Language" "for k in first..last ... end" "Repeats the lines for each number, or each item of a list."
+  '(("k" "the name that takes each value")
+   ("first..last" "a range of integers, or a list"))
+  "")
+
+(document 'match "Language" "match value ... end" "Picks the first pattern that fits value."
+  '(("value" "the formula to take apart"))
+  "")
+
+(document 'rule "Language" "rule f(pattern) if condition => result" "Teaches a function a new case, like the rules of derive."
+  '(("pattern" "names that fit any formula")
+   ("condition" "when the rule applies. Optional")
+   ("result" "what the call becomes"))
+  "")
+
+(document 'and "Language" "a and b" "True when both conditions hold. b is not checked when a is false."
+  '(("a, b" "comparisons, true or false"))
+  "1 < 2 and 2 < 3")
+
+(document 'or "Language" "a or b" "True when one of the conditions holds. b is not checked when a is true."
+  '(("a, b" "comparisons, true or false"))
+  "1 > 2 or 2 < 3")
+
+(document 'not "Language" "not a" "True when the condition does not hold."
+  '(("a" "a comparison, true or false"))
+  "not 1 > 2")
+
 
 ; ** is another way to write ^
 ; // is the whole-number division
@@ -83,7 +136,13 @@
                 (set tokens (prepend (list 'newline "the end of the line" line) tokens)))
             (if (= character "\n") (set line (+ line 1))))
       (if (= character "#")
-          (set end (skip-characters text position (function (next) (not (= next "\n")))))
+          (do
+            (set end (skip-characters text position (function (next) (not (= next "\n")))))
+            ; ## starting a line documents what follows. Elsewhere it is a comment.
+            (if (and (= (peek-text text position (+ position 2)) "##") (<= open-brackets 0)
+                     (or (is-empty tokens) (= (first (first tokens)) 'newline)))
+                (set tokens
+                  (prepend (list 'doc (trim-text (slice-text text (+ position 2) end)) line) tokens))))
       (if (= character "\"")
           (do
             (define close
@@ -127,11 +186,13 @@
     (define open-items 0)
     ; An if that does not start a statement is a condition on a match case or a rule.
     (define starts-statement true)
+    ; help for names the keyword, so it opens no block.
+    (define follows-help false)
     (define tokens (read-tokens text))
     (while (not (is-empty tokens))
       (define kind (first (first tokens)))
       (define value (get-second (first tokens)))
-      (if (= kind 'keyword)
+      (if (and (= kind 'keyword) (not follows-help))
           (do
             (if (or (contains-item '(function while for match) value)
                     (and (= value 'if) starts-statement))
@@ -141,6 +202,7 @@
           (do
             (if (or (= value "(") (= value "[")) (set open-items (+ open-items 1)))
             (if (or (= value ")") (= value "]")) (set open-items (- open-items 1)))))
+      (set follows-help (and starts-statement (= kind 'name) (= value 'help)))
       (set starts-statement
         (or (= kind 'newline)
             (and (= kind 'sign) (= value "=>"))

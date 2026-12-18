@@ -172,6 +172,16 @@ impl Machine {
         }
     }
 
+    /// The globals that have a value and whose name starts with the prefix, without it.
+    pub fn list_defined_globals(&self, prefix: &str) -> Vec<String> {
+        self.global_names
+            .iter()
+            .zip(&self.globals)
+            .filter(|(_, cell)| cell.borrow().is_some())
+            .filter_map(|(name, _)| name.strip_prefix(prefix).map(str::to_string))
+            .collect()
+    }
+
     fn remember_globals(&mut self) {
         self.remembered_globals = self
             .globals

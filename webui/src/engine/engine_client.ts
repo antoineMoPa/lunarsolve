@@ -54,6 +54,17 @@ export interface CellError { message: string; undefinedName: string | null }
 
 export interface CellResult { outputs: Output[]; error: CellError | null }
 
+/** A function or symbol of lib/docs.lisp, for the Docs pane and `help name`. */
+export interface SymbolDoc {
+  name: string;
+  group: string;
+  signature: string;
+  summary: string;
+  parameters: { name: string; text: string }[];
+  /** Runs on its own. Empty when there is none. */
+  example: string;
+}
+
 export interface Mesh { positions: Float32Array; normals: Float32Array; triangles: Uint32Array }
 
 /** The engine forgot the session, for example after a restart. */
@@ -73,6 +84,7 @@ export interface EngineSession {
   /** Returns null when `waitsForEnd` is set and the source stops in the middle of a block. */
   runCell(source: string, waitsForEnd: boolean): Promise<CellResult | null>;
   splitIntoCells(source: string): Promise<string[]>;
+  listDocs(): Promise<SymbolDoc[]>;
   /** Ends the running program. A session that cannot do it without losing its variables says so in `resetsOnStop`. */
   stopProgram(): Promise<void>;
   readonly resetsOnStop: boolean;

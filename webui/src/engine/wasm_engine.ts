@@ -3,7 +3,7 @@
 
 import {
   createPlotSourceFrom, SessionEndedError,
-  type CellResult, type Engine, type EngineSession, type PlotSource, type SampleRequest,
+  type CellResult, type Engine, type SymbolDoc, type EngineSession, type PlotSource, type SampleRequest,
 } from "./engine_client.ts";
 import type { WorkerReply, WorkerRequest } from "./worker_messages.ts";
 
@@ -55,6 +55,11 @@ class WorkerSession implements EngineSession {
   async splitIntoCells(source: string): Promise<string[]> {
     const reply = await this.askWorker({ action: "split", source }, false);
     return (JSON.parse((reply as { json: string }).json) as { cells: string[] }).cells;
+  }
+
+  async listDocs(): Promise<SymbolDoc[]> {
+    const reply = await this.askWorker({ action: "docs" }, false);
+    return (JSON.parse((reply as { json: string }).json) as { docs: SymbolDoc[] }).docs;
   }
 
   async stopProgram(): Promise<void> {

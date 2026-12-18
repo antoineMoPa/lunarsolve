@@ -5,8 +5,15 @@
 
 (load "simplify.lisp")
 
+(document 'i "Constants" "i" "The imaginary unit: i^2 = -1. 2i is 2*i."
+  '()
+  "(1 + 2i)*(3 - i)")
+
 ; Programs can define i again, like e and pi.
 (define math:i 'ⅈ)
+(document 'ⅈ "Internal" "ⅈ" "The imaginary unit, as formulas hold it. Programs write i."
+  '()
+  "")
 (define math:ⅈ 'ⅈ)
 
 (define is-imaginary-unit (function (expression) (= expression 'ⅈ)))
@@ -113,13 +120,29 @@
 
 ; ---- Functions of programs ----
 
+(document 're "Complex" "re(z)" "The real part."
+  '(("z" "a number or a formula"))
+  "re(3 + 4i)")
+
 (define math:re (function (value) (first (expect-complex-parts "re" value))))
+(document 'im "Complex" "im(z)" "The imaginary part."
+  '(("z" "a number or a formula"))
+  "im(3 + 4i)")
+
 (define math:im (function (value) (get-second (expect-complex-parts "im" value))))
+
+(document 'conj "Complex" "conj(z)" "The conjugate: a + b*i becomes a - b*i."
+  '(("z" "a number or a formula"))
+  "conj(3 + 4i)")
 
 (define math:conj
   (function (value)
     (define parts (expect-complex-parts "conj" value))
     (build-complex-number (first parts) (multiply -1 (get-second parts)))))
+
+(document 'arg "Complex" "arg(z)" "The angle of z, in radians."
+  '(("z" "a number or a formula"))
+  "arg(1 + i)")
 
 ; The angle of a + b*i from -pi (excluded) to pi, for numbers a and b.
 (define math:arg
@@ -137,6 +160,9 @@
 
 ; ---- Simplifying ----
 
+(document 'rationalize_imaginary "Complex" "rationalize_imaginary(formula)" "Takes i out of the bottom of fractions: 1/(1 + i) becomes (1 - i)/2."
+  '(("formula" "a formula with i"))
+  "rationalize_imaginary(1/(1 + i))")
 ; 1/(1 + i) -> (1 - i)/2, by multiplying the top and bottom with the conjugate.
 (define math:rationalize_imaginary
   (function (formula)

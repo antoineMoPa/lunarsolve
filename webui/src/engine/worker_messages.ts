@@ -5,6 +5,7 @@ import type { SampleRequest } from "./engine_client.ts";
 export type WorkerRequest =
   | { id: number; action: "run"; source: string; waitsForEnd: boolean }
   | { id: number; action: "split"; source: string }
+  | { id: number; action: "docs" }
   | ({ id: number; action: "sample" } & SampleRequest);
 
 export type WorkerReply =

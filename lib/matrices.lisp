@@ -200,6 +200,11 @@
 
 ; ---- Vectors ----
 
+(document 'dot "Matrices" "dot(u, v)" "The dot product of two vectors."
+  '(("u" "a vector")
+   ("v" "a vector of the same length"))
+  "dot([1, 2, 3], [4, 5, 6])")
+
 (define math:dot
   (function (u v)
     (expect-vector "dot" u)
@@ -207,6 +212,11 @@
     (if (not (= (count-items u) (count-items v)))
         (fail "dot needs vectors of the same size, got" (describe-shape u) "and" (describe-shape v)))
     (multiply-and-sum (rest u) (rest v))))
+
+(document 'cross "Matrices" "cross(u, v)" "The cross product of two vectors of 3 items."
+  '(("u" "a vector of 3 items")
+   ("v" "a vector of 3 items"))
+  "cross([1, 0, 0], [0, 1, 0])")
 
 (define math:cross
   (function (u v)
@@ -220,6 +230,10 @@
             (subtract (multiply u3 v1) (multiply u1 v3))
             (subtract (multiply u1 v2) (multiply u2 v1))))))
 
+(document 'norm "Matrices" "norm(v)" "The length of a vector."
+  '(("v" "a vector"))
+  "norm([3, 4])")
+
 ; sqrt of the sum of the squares. norm([3, 4]) is 5.
 (define math:norm
   (function (v)
@@ -228,11 +242,20 @@
 
 ; ---- Building and measuring ----
 
+(document 'identity "Matrices" "identity(size)" "The identity matrix."
+  '(("size" "rows and columns, a positive integer"))
+  "identity(3)")
+
 (define math:identity
   (function (size)
     (if (not (and (is-integer size) (> size 0)))
         (fail "identity expects a positive integer, got" (format-math size)))
     (build-matrix (make-identity-rows size))))
+
+(document 'zeros "Matrices" "zeros(rows, columns)" "A matrix of zeros."
+  '(("rows" "a positive integer")
+   ("columns" "a positive integer"))
+  "zeros(2, 3)")
 
 (define math:zeros
   (function (row-count column-count)
@@ -241,22 +264,39 @@
         (fail "zeros expects two positive integers"))
     (build-matrix (make-row-of row-count (make-row-of column-count 0)))))
 
+(document 'size "Matrices" "size(value)" "[rows, columns] of a matrix, [items] of a vector."
+  '(("value" "a matrix or a vector"))
+  "size([[1, 2, 3], [4, 5, 6]])")
+
 (define math:size
   (function (value)
     (if (is-matrix value) (build-list (list (count-matrix-rows value) (count-matrix-columns value)))
     (if (is-vector value) (build-list (list (count-vector-items value)))
         (fail "size expects a vector or a matrix, got" (describe-shape value))))))
 
+(document 'transpose "Matrices" "transpose(matrix)" "Swaps rows and columns."
+  '(("matrix" "a matrix"))
+  "transpose([[1, 2, 3], [4, 5, 6]])")
+
 (define math:transpose
   (function (matrix)
     (expect-matrix "transpose" matrix)
     (build-matrix (transpose-rows (get-matrix-rows matrix)))))
+
+(document 'trace "Matrices" "trace(matrix)" "The sum of the diagonal."
+  '(("matrix" "a square matrix"))
+  "trace([[1, 2], [3, 4]])")
 
 (define math:trace
   (function (matrix)
     (expect-square-matrix "trace" matrix)
     (sum-items
       (combine-items get-item-at (get-matrix-rows matrix) (count-to (count-matrix-rows matrix))))))
+
+(document 'matmul "Matrices" "matmul(left, right)" "The matrix product, like left * right."
+  '(("left" "a matrix")
+   ("right" "a matrix or a vector"))
+  "matmul([[1, 2], [3, 4]], [1, 1])")
 
 (define math:matmul
   (function (left right)
@@ -325,6 +365,10 @@
     (if (<= (count-items rows) maximum-symbolic-size) (compute-cofactor-determinant rows)
         (fail "det with unknowns works up to 4x4 matrices")))))
 
+(document 'det "Matrices" "det(matrix)" "The determinant."
+  '(("matrix" "a square matrix, numbers or formulas"))
+  "det([[1, 2], [3, 4]])")
+
 (define math:det
   (function (matrix)
     (expect-square-matrix "det" matrix)
@@ -362,6 +406,10 @@
         (fail name "works with numbers only, not unknowns"))
     matrix))
 
+(document 'rank "Matrices" "rank(matrix)" "How many rows are independent."
+  '(("matrix" "a matrix of numbers"))
+  "rank([[1, 2], [2, 4]])")
+
 (define math:rank
   (function (matrix)
     (expect-matrix "rank" matrix)
@@ -390,6 +438,10 @@
     (map-items (function (row) (map-items (function (item) (multiply item scale)) row))
                (transpose-rows cofactors))))
 
+(document 'inverse "Matrices" "inverse(matrix)" "The inverse matrix."
+  '(("matrix" "a square matrix with a determinant other than 0"))
+  "inverse([[1, 2], [3, 4]])")
+
 (define math:inverse
   (function (matrix)
     (expect-square-matrix "inverse" matrix)
@@ -411,6 +463,11 @@
       (set items (rest items))
       (set count (- count 1)))
     items))
+
+(document 'solve "Matrices" "solve(matrix, target)" "The x with matrix*x = target."
+  '(("matrix" "a square matrix")
+   ("target" "a vector or a matrix"))
+  "solve([[1, 2], [3, 4]], [5, 6])")
 
 ; solve(A, b) finds x with A*x = b. b is a vector, or a matrix with one column per solution.
 (define math:solve

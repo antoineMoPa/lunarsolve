@@ -2,6 +2,10 @@
 
 # ---- Expanding: (x + 1)*(x - 1) -> x^2 - 1 ----
 
+## Multiplies out products and integer powers.
+## formula: the formula to expand
+## example: unknown x; expand((x + 1)^3)
+## group: Calculus
 function expand(formula)
   match formula
     u + v => expand(u) + expand(v)
@@ -11,6 +15,8 @@ function expand(formula)
   end
 end
 
+## internal
+## Multiplies out left*right, both already expanded.
 function expand_product(left, right)
   match left
     u + v => return expand_product(u, right) + expand_product(v, right)
@@ -23,6 +29,8 @@ function expand_product(left, right)
   return left*right
 end
 
+## internal
+## Multiplies out base^exponent, base already expanded.
 function expand_power(base, exponent)
   if count_expanded_terms(base) == 1
     return base^exponent
@@ -34,7 +42,8 @@ function expand_power(base, exponent)
   return result
 end
 
-# How many terms expand would write before it merges them.
+## internal
+## How many terms expand would write before it merges them.
 function count_expanded_terms(formula)
   match formula
     u + v => count_expanded_terms(u) + count_expanded_terms(v)
@@ -44,6 +53,8 @@ function count_expanded_terms(formula)
   end
 end
 
+## internal
+## How many terms a power of base_terms terms has, expanded.
 function count_power_terms(base_terms, exponent)
   if base_terms == 1
     return 1
@@ -56,7 +67,8 @@ end
 
 # ---- Trigonometry: sin(u)^2 + cos(u)^2 -> 1 ----
 
-# Writes squared cosines with sines, or the opposite. Both write sin(2*u) and cos(2*u) with u.
+## internal
+## Writes squared cosines with sines, or the opposite. Both write sin(2*u) and cos(2*u) with u.
 function rewrite_trigonometry(formula, removes_cosines)
   match formula
     cos(u)^n if removes_cosines and is_integer(n) and n > 1 => rewrite_trigonometry(cos(u)^(n - 2), true)*(1 - sin(u)^2)
@@ -72,7 +84,8 @@ end
 
 # ---- Fractions: 1/x + 1/y -> (x + y)/(x*y), and (x^2 - 1)/(x - 1) -> x + 1 ----
 
-# Returns [numerator, denominator]
+## internal
+## Returns [numerator, denominator]
 function split_fraction(formula)
   match formula
     u + v => add_fractions(split_fraction(u), split_fraction(v))
@@ -83,11 +96,21 @@ function split_fraction(formula)
   end
 end
 
+## internal
+## Adds two fractions written [numerator, denominator].
 add_fractions(a, b) = [a[1]*b[2] + b[1]*a[2], a[2]*b[2]]
+## internal
+## Multiplies two fractions written [numerator, denominator].
 multiply_fractions(a, b) = [a[1]*b[1], a[2]*b[2]]
+## internal
+## Raises a fraction written [numerator, denominator] to the power n.
 raise_fraction(a, n) = [a[1]^n, a[2]^n]
+## internal
+## Swaps the numerator and the denominator of [numerator, denominator].
 swap_fraction(a) = [a[2], a[1]]
 
+## internal
+## Writes formula as one fraction, divided by what its top and bottom share.
 function combine_fractions(formula)
   parts = split_fraction(formula)
   if count_expanded_terms(parts[1]) > 200 or count_expanded_terms(parts[2]) > 200
@@ -102,6 +125,8 @@ function combine_fractions(formula)
   return top/bottom
 end
 
+## internal
+## Divides top and bottom by the polynomial they share in x.
 function divide_common_factor(top, bottom, x)
   top_list = coefficients(top, x)
   bottom_list = coefficients(bottom, x)
@@ -118,7 +143,8 @@ end
 
 # ---- Polynomials as lists of coefficients, highest power first: 2*x^2 + 1 is [2, 0, 1] ----
 
-# Returns [quotient, remainder]. The divisor must not be [].
+## internal
+## Returns [quotient, remainder]. The divisor must not be [].
 function divide_polynomials(top, bottom)
   quotient = []
   while length(top) >= length(bottom)
@@ -137,6 +163,8 @@ function divide_polynomials(top, bottom)
   return [quotient, remove_leading_zeros(top)]
 end
 
+## internal
+## The list without the zeros at its start.
 function remove_leading_zeros(list)
   result = []
   for value in list
@@ -147,7 +175,8 @@ function remove_leading_zeros(list)
   return result
 end
 
-# Euclid's algorithm
+## internal
+## Euclid's algorithm
 function find_common_factor(a, b)
   while length(b) > 0
     remainder = divide_polynomials(a, b)[2]
@@ -157,6 +186,8 @@ function find_common_factor(a, b)
   return a
 end
 
+## internal
+## The polynomial in x of a list of coefficients, highest power first.
 function build_polynomial(list, x)
   result = 0
   for value in list
@@ -167,6 +198,8 @@ end
 
 # ---- simplify ----
 
+## internal
+## The shorter of a and b, a when they tie.
 function choose_shorter(a, b)
   if count_parts(b) < count_parts(a)
     return b
@@ -174,7 +207,8 @@ function choose_shorter(a, b)
   return a
 end
 
-# Tries a few ways to write the formula and keeps the shortest.
+## internal
+## Tries a few ways to write the formula and keeps the shortest.
 function simplify_formula(formula)
   formula = simplify_operands(formula)
   formula = rationalize_imaginary(formula)
