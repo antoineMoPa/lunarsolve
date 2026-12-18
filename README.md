@@ -219,7 +219,3 @@ npm run test:browser     # the page in Chrome, against lunarsolve --web
 ## License
 
 MIT
-
-## Tests
-
-Most tests are lisp: `tests/math/*.lisp` (the math language) and `tests/vm/*.lisp` (the VM). Each case is a form like `(math "solve(x^2 == 4)" "[-2, 2]")`; `app/tests/lisp_cases.rs` lists the forms. Rust tests in `app/tests/` keep only what needs the host: plots, media, JSON, files. Run them all with `cargo test --workspace`.
