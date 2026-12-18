@@ -22,9 +22,12 @@ export class ComplexPlot {
   private firstUnitsPerPixel = 1;
   private width = 1;
   private frame = 0;
+  /** The `t` of animated plots. */
+  private time: number;
   private resizeObserver: ResizeObserver | null = null;
 
   constructor(private readonly plot: PlotDescription) {
+    this.time = plot.time?.[0] ?? 0;
     this.surface.style.height = `${HEIGHT}px`;
     this.surface.setAttribute("aria-label", `Plot of ${plot.items[0]?.text ?? "a complex formula"}`);
     this.element = createElement("div", { class: "plot-stage" }, this.surface, this.readout, this.message);
@@ -45,6 +48,12 @@ export class ComplexPlot {
   stopPlot(): void {
     cancelAnimationFrame(this.frame);
     this.resizeObserver?.disconnect();
+  }
+
+  /** Shows the plot at another time: the graphics card only needs the new number. */
+  showTime(time: number): void {
+    this.time = time;
+    this.requestDrawing();
   }
 
   resetView(): void {
@@ -122,6 +131,7 @@ export class ComplexPlot {
     gl.uniform2f(gl.getUniformLocation(program, "uCenter"), view.centerX, view.centerY);
     gl.uniform1f(gl.getUniformLocation(program, "uUnitsPerPixel"), view.unitsPerPixel / devicePixelRatio);
     gl.uniform2f(gl.getUniformLocation(program, "uResolution"), this.surface.width, this.surface.height);
+    gl.uniform1f(gl.getUniformLocation(program, "uTime"), this.time);
     gl.uniform1i(gl.getUniformLocation(program, "uIterations"), this.chooseIterations(view));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

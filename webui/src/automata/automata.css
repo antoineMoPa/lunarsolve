@@ -1,0 +1,4 @@
+.life-canvas, .bitplot-canvas { height: 380px; image-rendering: pixelated; }
+.bitplot-formula { font: 12.5px/18px var(--mono); }
+.bitplot-readout { flex: 1; min-width: 0; text-align: left; }
+.automata-message { padding: 14px 12px; color: var(--red); font: 12.5px/18px var(--mono); }

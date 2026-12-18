@@ -2,6 +2,7 @@
 
 use std::cmp::Ordering;
 
+use crate::automata::AutomataFunction;
 use crate::list::List;
 use crate::rational::Rational;
 use crate::signal::SignalFunction;
@@ -52,6 +53,8 @@ pub enum Native {
     ApproximateFormula,
     /// FFT, filters and media loading, in signal/.
     Signal(SignalFunction),
+    /// Cellular automata and the bit explorer, in automata/.
+    Automata(AutomataFunction),
 }
 
 const NAMES: [(&str, Native); 36] = [
@@ -100,10 +103,14 @@ impl Native {
             .find(|(known, _)| *known == name)
             .map(|(_, native)| *native)
             .or_else(|| SignalFunction::find_by_name(name).map(Native::Signal))
+            .or_else(|| AutomataFunction::find_by_name(name).map(Native::Automata))
     }
 
     pub fn get_name(self) -> &'static str {
         if let Native::Signal(function) = self {
+            return function.get_name();
+        }
+        if let Native::Automata(function) = self {
             return function.get_name();
         }
         NAMES
@@ -115,7 +122,7 @@ impl Native {
     pub fn call_with(self, arguments: &[Value]) -> Result<Value, String> {
         self.compute_result(arguments)
             .map_err(|message| match self {
-                Native::Fail | Native::DiscreteMath | Native::ApproximateFormula => message,
+                Native::Fail | Native::DiscreteMath | Native::ApproximateFormula | Native::Automata(_) => message,
                 // signal-load-image fails as load_image, the name programs use.
                 Native::Signal(function) => {
                     let name = function.get_name().trim_start_matches("signal-").replace('-', "_");
@@ -191,6 +198,7 @@ impl Native {
                 crate::approx::approximate_formula(formula, digits as u32)
             }
             Native::Signal(function) => function.call_with(arguments),
+            Native::Automata(function) => function.call_with(arguments),
             Native::CompileCode | Native::RememberGlobals | Native::RestoreGlobals => {
                 Err("only the machine can run this".to_string())
             }

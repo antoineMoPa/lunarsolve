@@ -68,6 +68,8 @@ factor(360)                # [[2, 3], [3, 2], [5, 1]]
 is_prime(2^61 - 1)         # true
 power_mod(4, 13, 497)      # 445
 bezout(240, 46)            # [2, -9, 47], u*a + v*b = g
+7 // 2, -7 // 2             # 3, -4: whole-number division, rounds down. / stays exact
+xor(12, 10)                # 6, also bitand and bitor, on integers of any size
 factorial(50)              # also binomial, fibonacci, totient, divisors, primes
 
 # Vectors and matrices
@@ -89,6 +91,20 @@ unknown z, c
 plot_complex((z^2 - 1)/(z^2 + z + 1))   # domain coloring, drawn by the GPU
 fractal(z^2 + c)                        # the Mandelbrot set
 fractal(z^2 + (-4/5 + 39/250*i), 300)   # a Julia set, 300 iterations
+
+# Animated plots: a formula with t moves. t runs from 0 to 2*pi seconds, then loops
+unknown t
+plot(sin(2x + t))                      # a wave, with play, pause and a time slider
+plot(sin(x + t), x, -5, 5, t, 0, 3)    # t has a range like any axis
+plot(x^2 + y^2 == 2 + sin(t))          # also contours, surfaces and heights
+fractal(z^2 + 0.7885*exp(i*t))         # a Julia set that moves. plot_complex too
+
+# Automata and bits, in lunarsolve --web
+automaton(30)                           # a Wolfram rule from one cell, as an image. Also automaton(110, 201, 100)
+life("glider")                          # Game of Life on the GPU, with play and pause. Also "random"
+life([[0, 1, 1], [1, 1, 0], [0, 1, 0]], "B36/S23")   # your own start (0 and 1) and rule
+bitplot(mod(xor(i, j), j // i) < 1)     # xor-explorer: a condition on the pixel (i, j) and the time t
+bitplot(xor(i, j) < mod(t, 256), 0, 0, 512)   # start at (0, 0), 512 pixels high. Drag, Ctrl + wheel
 
 # Activation functions (exact on numbers, item by item on lists)
 relu(-3)                   # 0

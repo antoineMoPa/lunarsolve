@@ -259,6 +259,83 @@ test("draws complex plots on the graphics card", async () => {
   await refused.getByRole("button", { name: "Remove this cell" }).click();
 });
 
+/** A hash of the pixels of a plot, 2D or WebGL. */
+const hashCanvas = (cell: Locator) => cell.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const context = copy.getContext("2d")!;
+  context.drawImage(canvas, 0, 0);
+  const { data } = context.getImageData(0, 0, copy.width, copy.height);
+  let hash = 0;
+  for (let index = 0; index < data.length; index += 4) hash = (Math.imul(hash, 31) + (data[index]! ^ (data[index + 1]! << 8) ^ (data[index + 2]! << 16))) | 0;
+  return hash;
+});
+
+/** Pauses the animation of a plot and moves its slider to a part of the time range. */
+async function showPlotAtTime(cell: Locator, part: number): Promise<void> {
+  if (await cell.getByRole("button", { name: "Pause" }).count()) await cell.getByRole("button", { name: "Pause" }).click();
+  await cell.locator(".player input").evaluate((slider: HTMLInputElement, value) => {
+    slider.value = String(value);
+    slider.dispatchEvent(new Event("input"));
+  }, Math.round(part * 1000));
+  await page.waitForTimeout(700);
+}
+
+test("animates plots with t, and stops them with the cell", async () => {
+  await runSource("unknown x, y, z, c, t");
+  const animated: [name: string, source: string][] = [
+    ["animated_curve", "plot(sin(2x + t), sin(x - t)/2, -5, 5)"],
+    ["animated_contour", "plot(x^2 + y^2 == 2 + sin(t), t, 0, 6.28)"],
+    ["animated_surface", "plot(sin(x + t)*cos(y), -3, 3)"],
+    ["animated_julia", "fractal(z^2 + 0.7885*exp(i*t), 200)"],
+    ["animated_domain", "plot_complex(z^2 + exp(i*t), -3, 3)"],
+  ];
+  for (const [name, source] of animated) {
+    const cell = await runSource(source);
+    await cell.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    assert.equal(await cell.locator(".plot-message:not([hidden])").count(), 0, source);
+    assert.equal(await cell.locator(".player").count(), 1, source);
+    // It plays by itself.
+    const first = await cell.locator(".player-readout").textContent();
+    await page.waitForTimeout(500);
+    assert.notEqual(await cell.locator(".player-readout").textContent(), first, `${source} does not advance`);
+    await showPlotAtTime(cell, 0.05);
+    const start = await hashCanvas(cell);
+    await takeScreenshot(`${name}_start`);
+    await showPlotAtTime(cell, 0.4);
+    assert.notEqual(await hashCanvas(cell), start, `${source} looks the same at two times`);
+    await takeScreenshot(`${name}_later`);
+    // Paused, the readout stays.
+    const paused = await cell.locator(".player-readout").textContent();
+    await page.waitForTimeout(300);
+    assert.equal(await cell.locator(".player-readout").textContent(), paused);
+  }
+
+  // Rerunning the notebook restarts the earlier animations, so start with an empty one.
+  await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
+  await runSource("unknown x, t");
+  // A still plot has no player, and a removed animation sends no more requests.
+  assert.equal(await (await runSource("plot(sin(x))")).locator(".player").count(), 0);
+  const running = await runSource("plot(sin(x + t))");
+  await page.waitForTimeout(300);
+  await running.getByRole("button", { name: "Remove this cell" }).click();
+  await page.waitForTimeout(500);
+  let requests = 0;
+  const countRequest = (request: { url(): string }) => request.url().endsWith("/api/sample") && requests++;
+  page.on("request", countRequest);
+  await page.waitForTimeout(700);
+  page.off("request", countRequest);
+  assert.equal(requests, 0, "the removed plot goes on asking for points");
+
+  const refused = await runSource("plot(sin(x), t, 0, 1)");
+  assert.match((await refused.locator(".error").textContent()) ?? "", /nothing to animate/);
+  await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
+});
+
 test("draws several formulas, and clears the memory", async () => {
   const curves = await runSource("unknown x\nplot(gelu(x), relu(x), sigmoid(x), -4, 4)");
   await page.waitForTimeout(300);

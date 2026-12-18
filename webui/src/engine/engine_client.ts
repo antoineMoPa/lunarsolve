@@ -15,6 +15,8 @@ export interface PlotDescription {
   axes: string[];
   ranges: Range[];
   items: ShaderFormula[];
+  /** The values of `t` of an animated plot. */
+  time?: Range;
   /** The GLSL functions of the complex plots. */
   shaderHelpers?: string;
 }
@@ -25,12 +27,28 @@ export interface ImageDescription { kind: "image"; width: number; height: number
 /** `wav` is a base64 WAV file, mono, 16 bits. */
 export interface SoundDescription { kind: "sound"; rate: number; count: number; wav: string }
 
+/** The Game of Life, run by the graphics card. `cells` is base64, one byte (0 or 1) per cell, row by row; null starts at random. */
+export interface LifeDescription {
+  kind: "life"; width: number; height: number; rule: string;
+  /** How many live neighbours give birth to a cell, or keep it alive. */
+  birth: number[]; survive: number[]; cells: string | null;
+}
+
+/** A condition on the integers i, j and t, as a GLSL bool expression, with the GLSL functions that it calls. */
+export interface BitplotDescription {
+  kind: "bitplot"; text: string; glsl: string; shaderHelpers: string;
+  /** The cell in the bottom left corner (i, j), and how many cells high the picture is. */
+  view: [i: number, j: number, size: number];
+}
+
 export type Output =
   | { kind: "text"; text: string }
   | ({ kind: "formula" } & FormulaText)
   | PlotDescription
   | ImageDescription
-  | SoundDescription;
+  | SoundDescription
+  | LifeDescription
+  | BitplotDescription;
 
 export interface CellError { message: string; undefinedName: string | null }
 
@@ -41,14 +59,14 @@ export interface Mesh { positions: Float32Array; normals: Float32Array; triangle
 /** The engine forgot the session, for example after a restart. */
 export class SessionEndedError extends Error {}
 
-/** Where a plot gets its points, for any visible ranges. */
+/** Where a plot gets its points, for any visible ranges, and the time `t` of animated plots. */
 export interface PlotSource {
-  sampleLine(item: number, ranges: Range[]): Promise<Float64Array>;
-  sampleMesh(item: number, ranges: Range[]): Promise<Mesh>;
+  sampleLine(item: number, ranges: Range[], time?: number): Promise<Float64Array>;
+  sampleMesh(item: number, ranges: Range[], time?: number): Promise<Mesh>;
 }
 
 /** What /api/sample takes, besides the session. A new field (like the time) goes here. */
-export interface SampleRequest { plot: number; item: number; ranges: Range[] }
+export interface SampleRequest { plot: number; item: number; ranges: Range[]; time?: number }
 
 /** One program with its variables and plots. */
 export interface EngineSession {
@@ -70,8 +88,8 @@ export interface Engine {
 /** Builds a plot source from one function that returns the bytes of a sample. */
 export function createPlotSourceFrom(sampleBytes: (request: SampleRequest) => Promise<ArrayBuffer>, plot: number): PlotSource {
   return {
-    sampleLine: async (item, ranges) => new Float64Array(await sampleBytes({ plot, item, ranges })),
-    sampleMesh: async (item, ranges) => readMesh(await sampleBytes({ plot, item, ranges })),
+    sampleLine: async (item, ranges, time) => new Float64Array(await sampleBytes({ plot, item, ranges, time })),
+    sampleMesh: async (item, ranges, time) => readMesh(await sampleBytes({ plot, item, ranges, time })),
   };
 }
 

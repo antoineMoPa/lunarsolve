@@ -36,6 +36,13 @@
   (function (a n) (do (check-integers "mod" (list a n)) (discrete-math 'mod a n))))
 (define math:quotient
   (function (a n) (do (check-integers "quotient" (list a n)) (discrete-math 'quotient a n))))
+;; Bits of whole numbers of any size. Negative numbers act as in two's complement: xor(-1, 5) is -6.
+(define math:xor
+  (function (a b) (do (check-integers "xor" (list a b)) (discrete-math 'xor a b))))
+(define math:bitand
+  (function (a b) (do (check-integers "bitand" (list a b)) (discrete-math 'bitand a b))))
+(define math:bitor
+  (function (a b) (do (check-integers "bitor" (list a b)) (discrete-math 'bitor a b))))
 (define math:is_prime
   (function (n) (do (check-integers "is_prime" (list n)) (discrete-math 'is_prime n))))
 (define math:next_prime

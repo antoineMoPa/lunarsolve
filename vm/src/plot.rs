@@ -50,8 +50,13 @@ pub struct Plot {
     /// The last name of curves and heights stands for the value of the formula.
     pub axis_names: Vec<Rc<str>>,
     pub ranges: Vec<Range>,
+    /// The values of `t` that an animated plot loops over. None for a still plot.
+    pub time: Option<Range>,
     pub items: Vec<PlotItem>,
 }
+
+/// How many values of `t` decide the ranges that an animated plot starts with.
+const TIME_FIT_STEPS: usize = 12;
 
 /// What to draw for one item.
 pub enum Shape {
@@ -69,12 +74,23 @@ const HEIGHT_STEPS: usize = 140;
 
 impl Plot {
     /// Reads what `plot` builds in plots.lisp:
-    /// (plot kind (axis names...) ((start end)...) ((text latex formula)...))
+    /// (plot kind (axis names...) ((start end)...) ((text latex formula)...) time)
+    /// where time is () for a still plot, or (start end) for the values of t. The older form
+    /// without time is a still plot.
     pub fn read_value(value: &Value) -> Result<Plot, String> {
         let invalid = || "the library built an invalid plot".to_string();
         let parts = read_list(value).ok_or_else(invalid)?;
-        let [_, kind, names, ranges, items] = &parts[..] else {
-            return Err(invalid());
+        let (kind, names, ranges, items, time) = match &parts[..] {
+            [_, kind, names, ranges, items] => (kind, names, ranges, items, None),
+            [_, kind, names, ranges, items, time] => (kind, names, ranges, items, Some(time)),
+            _ => return Err(invalid()),
+        };
+        let time = match time {
+            Some(time) => match &read_list(time).ok_or_else(invalid)?[..] {
+                [] => None,
+                _ => Some(read_range(time).ok_or_else(invalid)?),
+            },
+            None => None,
         };
         let kind = match kind.to_string().as_str() {
             "curves" => PlotKind::Curves,
@@ -123,6 +139,7 @@ impl Plot {
             kind,
             axis_names,
             ranges: given_ranges,
+            time,
             items: plot_items,
         };
         if matches!(kind, PlotKind::Complex | PlotKind::Fractal) {
@@ -156,10 +173,17 @@ impl Plot {
 
     /// Ranges large enough for the shape of each item.
     fn fit_every_item<const AXES: usize>(&mut self) -> Vec<Range> {
+        let times = list_fitting_times(self.time);
         let fitted: Vec<[Range; AXES]> = self
             .items
             .iter_mut()
-            .map(|item| fit_equation(&mut item.function))
+            .flat_map(|item| {
+                times.iter().map(|&time| {
+                    item.function.set_time(time);
+                    fit_equation(&mut item.function)
+                })
+                .collect::<Vec<_>>()
+            })
             .collect();
         (0..AXES)
             .map(|axis| Range {
@@ -178,16 +202,20 @@ impl Plot {
     /// Curves and heights also need a range for their values.
     fn add_value_range(&mut self) {
         let mut shown: Vec<Range> = Vec::new();
+        let times = list_fitting_times(self.time);
         for item in &mut self.items {
-            match (self.kind, &self.ranges[..]) {
-                (PlotKind::Curves, &[input]) => {
-                    let points = sample_curve(&mut item.function, input, CURVE_STEPS);
-                    shown.push(choose_value_range(points.iter().map(|point| point[1])));
+            for &time in &times {
+                item.function.set_time(time);
+                match (self.kind, &self.ranges[..]) {
+                    (PlotKind::Curves, &[input]) => {
+                        let points = sample_curve(&mut item.function, input, CURVE_STEPS);
+                        shown.push(choose_value_range(points.iter().map(|point| point[1])));
+                    }
+                    (PlotKind::Heights, &[x, y]) => {
+                        shown.push(build_height_surface(&mut item.function, [x, y], 40).1);
+                    }
+                    _ => return,
                 }
-                (PlotKind::Heights, &[x, y]) => {
-                    shown.push(build_height_surface(&mut item.function, [x, y], 40).1);
-                }
-                _ => return,
             }
         }
         self.ranges.push(Range {
@@ -201,8 +229,10 @@ impl Plot {
 
     /// Samples one item over the visible ranges. Returns None for an unknown item, or when the
     /// ranges do not fit the kind of plot.
-    pub fn sample_item(&mut self, index: usize, ranges: &[Range]) -> Option<Shape> {
+    /// An animated plot is sampled at `time`, which a still plot ignores.
+    pub fn sample_item(&mut self, index: usize, ranges: &[Range], time: f64) -> Option<Shape> {
         let function = &mut self.items.get_mut(index)?.function;
+        function.set_time(time);
         Some(match (self.kind, ranges) {
             (PlotKind::Curves, &[x, ..]) => Shape::Line(sample_curve(function, x, CURVE_STEPS)),
             (PlotKind::Contours, &[x, y]) => {
@@ -219,6 +249,16 @@ impl Plot {
             }
             _ => return None,
         })
+    }
+}
+
+/// The values of `t` to measure, so that the first view holds the whole animation.
+fn list_fitting_times(time: Option<Range>) -> Vec<f64> {
+    match time {
+        Some(range) => (0..=TIME_FIT_STEPS)
+            .map(|step| range.locate_step(step, TIME_FIT_STEPS))
+            .collect(),
+        None => vec![0.0],
     }
 }
 

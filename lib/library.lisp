@@ -23,9 +23,11 @@
              (not (is-media value))
              (not (is-comparison value))))))
 
-; show_image and play_sound build (image matrix) and (sound rate vector).
+; show_image and play_sound build (image matrix) and (sound rate vector). automaton, life and
+; bitplot build (image matrix), (life start rule) and (bitplot text glsl).
 (define is-media
-  (function (value) (or (is-call-to 'image value) (is-call-to 'sound value))))
+  (function (value) (or (is-call-to 'image value) (is-call-to 'sound value)
+        (is-call-to 'life value) (is-call-to 'bitplot value))))
 
 (define expect-formula
   (function (value)
@@ -72,6 +74,11 @@
 
 (define divide
   (function (left right) (multiply left (raise right -1))))
+
+;; a // b is the whole part of a/b, rounded down: 7 // 2 is 3 and -7 // 2 is -4.
+(define divide-whole
+  (function (left right)
+    (do (check-integers "//" (list left right)) (discrete-math 'quotient left right))))
 
 (define raise
   (function (base exponent)
@@ -426,7 +433,7 @@
 
 Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan floor
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial
-  fibonacci totient power_mod inverse_mod bezout
+  fibonacci totient power_mod inverse_mod bezout xor bitand bitor, and a // b rounds down
 Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softmax
 Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
   inverse rank solve matmul
@@ -439,7 +446,8 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
     append join print error help simplify replace variables coefficients list_factors list_parts
     count_parts contains_call simplify_operands make_hidden_unknown plot save π approx
     gcd pgcd lcm ppcm mod quotient is_prime next_prime primes factor divisors factorial
-    binomial fibonacci totient power_mod inverse_mod bezout
+    binomial fibonacci totient power_mod inverse_mod bezout xor bitand bitor
+    automaton life bitplot
     dot cross norm transpose identity zeros size trace det inverse rank solve matmul
     fft ifft fft2 ifft2 convolve convolve2d filter moving_average blur_kernel sobel_x sobel_y
     load_image load_image_rgb load_sound show_image play_sound

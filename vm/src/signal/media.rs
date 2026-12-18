@@ -11,6 +11,8 @@ use super::values::{
     build_number_matrix, build_number_vector, build_vector, expect_text, read_items,
     read_number_matrix, read_number_vector,
 };
+use crate::automata::bitplot::describe_bitplot_as_json;
+use crate::automata::life::LifeStart;
 use crate::rational::Rational;
 use crate::value::Value;
 
@@ -32,6 +34,10 @@ pub enum Media {
         rate: u32,
         samples: Vec<f64>,
     },
+    /// A Game of Life that the page runs on the graphics card.
+    Life(LifeStart),
+    /// A formula of i, j and t that the page draws pixel by pixel on the graphics card.
+    Bitplot(Json),
 }
 
 impl Media {
@@ -53,6 +59,10 @@ impl Media {
                     samples: samples.iter().map(Rational::to_float).collect(),
                 })
             }
+            [Value::Symbol(kind), ..] if &**kind == "life" => LifeStart::read_value(value).map(Media::Life),
+            [Value::Symbol(kind), ..] if &**kind == "bitplot" => {
+                describe_bitplot_as_json(value).map(Media::Bitplot)
+            }
             _ => Err(format!("unknown output {value}")),
         }
     }
@@ -71,6 +81,10 @@ impl Media {
             }
             Media::Sound { rate, samples } => {
                 format!("sound {} samples at {rate} Hz", samples.len())
+            }
+            Media::Life(start) => start.describe_as_text(),
+            Media::Bitplot(description) => {
+                format!("bitplot {}", description["text"].as_str().unwrap_or(""))
             }
         }
     }
@@ -91,6 +105,8 @@ impl Media {
                 "kind": "sound", "rate": rate, "count": samples.len(),
                 "wav": encode_base64(&encode_wav(*rate, samples)),
             }),
+            Media::Life(start) => start.describe_as_json(),
+            Media::Bitplot(description) => description.clone(),
         }
     }
 }
@@ -282,7 +298,7 @@ fn encode_wav(rate: u32, samples: &[f64]) -> Vec<u8> {
     bytes
 }
 
-fn encode_base64(bytes: &[u8]) -> String {
+pub(crate) fn encode_base64(bytes: &[u8]) -> String {
     const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {

@@ -29,6 +29,7 @@ enum Task {
         plot: usize,
         item: usize,
         ranges: Vec<Range>,
+        time: f64,
         reply: Sender<Option<Vec<u8>>>,
     },
 }
@@ -60,11 +61,13 @@ impl SessionHandle {
         plot: usize,
         item: usize,
         ranges: Vec<Range>,
+        time: f64,
     ) -> Option<Option<Vec<u8>>> {
         self.ask_session(|reply| Task::Sample {
             plot,
             item,
             ranges,
+            time,
             reply,
         })
     }
@@ -185,9 +188,10 @@ fn serve_session(mut session: ApiSession, stop_flag: &AtomicBool, tasks: &Receiv
                 plot,
                 item,
                 ranges,
+                time,
                 reply,
             } => {
-                let _ = reply.send(session.sample_plot_as_bytes(plot, item, &ranges));
+                let _ = reply.send(session.sample_plot_as_bytes(plot, item, &ranges, time));
             }
         }
     }

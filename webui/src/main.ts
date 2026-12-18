@@ -2,6 +2,7 @@ import "katex/dist/katex.min.css";
 import "./styles.css";
 import "./frames/frames.css";
 import "./samples/samples.css";
+import "./automata/automata.css";
 
 import { FramesLayout } from "./frames/frames_layout.ts";
 import { FramesView, type FramePane } from "./frames/frames_view.ts";

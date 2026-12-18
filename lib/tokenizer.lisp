@@ -14,7 +14,8 @@
   '(unknown function return if elseif else while for in match rule end and or not))
 
 ; ** is another way to write ^
-(define two-character-signs '("**" "==" "!=" "<=" ">=" "=>" ".."))
+; // is the whole-number division
+(define two-character-signs '("**" "==" "!=" "<=" ">=" "=>" ".." "//"))
 
 (define one-character-signs '("+" "-" "*" "/" "^" "=" "<" ">" "(" ")" "[" "]" ","))
 

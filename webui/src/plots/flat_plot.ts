@@ -23,9 +23,12 @@ export class FlatPlot {
   private needsSampling = false;
   private isStopped = false;
   private hasFittedScale = false;
+  /** The `t` of animated plots. */
+  private time: number;
 
   constructor(private readonly plot: PlotDescription, private readonly source: PlotSource) {
     [this.x, this.y] = this.copyFirstRanges();
+    this.time = plot.time?.[0] ?? 0;
     this.canvas = new PlotCanvas(`Plot of ${plot.items.map((item) => item.text).join(", ")}`, HEIGHT, {
       drawPlot: (context, width, height) => this.drawPlot(context, width, height),
       moveView: (x, y) => this.moveView(x, y),
@@ -46,6 +49,12 @@ export class FlatPlot {
   stopPlot(): void {
     this.isStopped = true;
     this.canvas.stopCanvas();
+  }
+
+  /** Shows the plot at another time. Requests that arrive while one is pending merge into one. */
+  showTime(time: number): void {
+    this.time = time;
+    void this.sampleLines();
   }
 
   resetView(): void {
@@ -105,7 +114,7 @@ export class FlatPlot {
       while (this.needsSampling && !this.isStopped) {
         this.needsSampling = false;
         const ranges: Range[] = [[...this.x], [...this.y]];
-        this.lines = await Promise.all(this.plot.items.map((_, index) => this.source.sampleLine(index, ranges)));
+        this.lines = await Promise.all(this.plot.items.map((_, index) => this.source.sampleLine(index, ranges, this.time)));
         this.canvas.requestDrawing();
       }
       this.message.hidden = true;

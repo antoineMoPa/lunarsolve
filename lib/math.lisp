@@ -6,6 +6,7 @@
 (load "plots.lisp")
 (load "activations.lisp")
 (load "signal.lisp")
+(load "automata.lisp")
 (load "complex.lisp")
 (load "complex_plots.lisp")
 (load-text calculus-source "calculus.math")

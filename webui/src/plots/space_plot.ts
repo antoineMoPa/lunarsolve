@@ -39,9 +39,15 @@ export class SpacePlot {
   private readonly halfSize: THREE.Vector3;
   private view = { ...FIRST_VIEW };
   private isStopped = false;
+  private readonly surfaces: THREE.Mesh[] = [];
+  /** The `t` of animated plots. */
+  private time: number;
+  private isLoading = false;
+  private needsLoading = false;
 
   constructor(private readonly plot: PlotDescription, private readonly source: PlotSource) {
     const [x = [-1, 1], y = [-1, 1], z = [-1, 1]] = plot.ranges;
+    this.time = plot.time?.[0] ?? 0;
     this.ranges = [x, y, z];
     this.halfSize = measureBox(plot);
     this.camera.up.set(0, 0, 1);
@@ -84,16 +90,44 @@ export class SpacePlot {
     this.canvas.requestDrawing();
   }
 
+  /** Shows the surfaces at another time. Asks for the latest time only, one request at a time. */
+  showTime(time: number): void {
+    this.time = time;
+    void this.loadSurfaces();
+  }
+
   private async loadSurfaces(): Promise<void> {
+    this.needsLoading = true;
+    if (this.isLoading) return;
+    this.isLoading = true;
     try {
-      const meshes = await Promise.all(this.plot.items.map((_, index) => this.source.sampleMesh(index, this.plot.ranges)));
-      if (this.isStopped) return;
-      meshes.forEach((mesh, index) => this.scene.add(this.createSurface(mesh, index)));
-      this.canvas.requestDrawing();
-      if (meshes.every((mesh) => mesh.triangles.length === 0)) this.showMessage("Nothing to show in these ranges");
+      while (this.needsLoading && !this.isStopped) {
+        this.needsLoading = false;
+        const meshes = await Promise.all(this.plot.items.map((_, index) => this.source.sampleMesh(index, this.plot.ranges, this.time)));
+        if (this.isStopped) return;
+        meshes.forEach((mesh, index) => this.replaceSurface(mesh, index));
+        this.canvas.requestDrawing();
+        this.message.hidden = true;
+        if (meshes.every((mesh) => mesh.triangles.length === 0)) this.showMessage("Nothing to show in these ranges");
+      }
     } catch (error) {
       if (!this.isStopped) this.showMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.isLoading = false;
     }
+  }
+
+  /** The first mesh of an item adds a surface. The next ones, of an animation, replace its points. */
+  private replaceSurface(mesh: Mesh, index: number): void {
+    const surface = this.surfaces[index];
+    if (!surface) {
+      const created = this.createSurface(mesh, index);
+      this.surfaces[index] = created;
+      this.scene.add(created);
+      return;
+    }
+    surface.geometry.dispose();
+    surface.geometry = this.createGeometry(mesh);
   }
 
   private showMessage(text: string): void {
@@ -107,7 +141,7 @@ export class SpacePlot {
     return (((value - start) / (end - start)) * 2 - 1) * this.halfSize.getComponent(axis);
   }
 
-  private createSurface(mesh: Mesh, index: number): THREE.Mesh {
+  private createGeometry(mesh: Mesh): THREE.BufferGeometry {
     const axes = [0, 1, 2] as const;
     const scale = axes.map((axis) => (2 * this.halfSize.getComponent(axis)) / (this.ranges[axis][1] - this.ranges[axis][0]));
     const positions = mesh.positions.map((value, part) => this.placeInBox(value, axes[(part % 3) as 0 | 1 | 2]));
@@ -117,6 +151,12 @@ export class SpacePlot {
     geometry.setAttribute("normal", new THREE.BufferAttribute(mesh.normals.map((value, part) => value / (scale[part % 3] ?? 1)), 3));
     normalizeVectors(geometry.getAttribute("normal") as THREE.BufferAttribute);
     geometry.setIndex(new THREE.BufferAttribute(mesh.triangles, 1));
+    return geometry;
+  }
+
+  private createSurface(mesh: Mesh, index: number): THREE.Mesh {
+    const axes = [0, 1, 2] as const;
+    const geometry = this.createGeometry(mesh);
     return new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({
       color: getItemColor(index),
       specular: "#333333",

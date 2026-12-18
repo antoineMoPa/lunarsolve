@@ -9,6 +9,12 @@
 ;
 ; The formulas of contours and surfaces are zero on the line or surface. The ranges are ()
 ; when the program gives none.
+;
+; t is the time. A formula with t is animated: plot(sin(x + t)). t is not an axis. Its range
+; comes last, like plot(sin(x + t), x, -5, 5, t, 0, 1), and is 0 to 2*pi when the program gives
+; none. The plot ends with that range, or with () when it is still:
+;
+;   (plot kind (axis names...) ((start end)...) ((text latex formula)...) (start end))
 
 (load "latex.lisp")
 (load "library.lisp")
@@ -24,9 +30,13 @@
                     (take-items formula-count arguments))))
     (set arguments (drop-items formula-count arguments))
     (if (is-empty items) (fail "write what to plot, like plot(sin(x))"))
+    (define time-range (find-time-range (skip-bare-range arguments)))
+    (set arguments
+      (join-lists (take-items (- (count-items arguments) (count-items (skip-bare-range arguments))) arguments)
+                  (remove-time-triples (skip-bare-range arguments))))
     (if (> (count-items items) 8) (fail "plot draws up to 8 formulas at once"))
     (map-items check-plotted-value items)
-    (define names
+    (define all-names
       (sort-items are-names-in-order
         (fold-items
           (function (found item)
@@ -35,6 +45,8 @@
                           (list-variables item))))
           '()
           items)))
+    (define is-animated (contains-item all-names time-name))
+    (define names (remove-time-name all-names))
     (define has-equation (has-item is-comparison items))
     (define count (count-items names))
     (if (> count 3)
@@ -55,7 +67,44 @@
       (map-items
         (function (item)
           (list (format-math item) (format-latex item) (build-plotted-formula kind axis-names item)))
-        items))))
+        items)
+      (choose-time-range is-animated time-range))))
+
+(define time-name 't)
+
+; Seconds, so that sin(x + t) loops once in 2*pi seconds.
+(define default-time-range (list 0 6.283185307179586))
+
+(define remove-time-name
+  (function (names) (keep-items (function (name) (not (= name time-name))) names)))
+
+; plot(f, -5, 5, t, 0, 1): the bare range comes first, then the named ones.
+(define skip-bare-range
+  (function (arguments)
+    (if (and (not (is-empty arguments)) (is-number (first arguments))) (drop-items 2 arguments) arguments)))
+
+; Looks through the named ranges, three arguments each.
+(define find-time-range
+  (function (arguments)
+    (define found nothing)
+    (while (>= (count-items arguments) 3)
+      (if (= (first arguments) time-name)
+          (set found (build-plot-range (get-second arguments) (get-third arguments))))
+      (set arguments (drop-items 3 arguments)))
+    found))
+
+(define remove-time-triples
+  (function (arguments)
+    (if (< (count-items arguments) 3) arguments
+    (if (= (first arguments) time-name) (remove-time-triples (drop-items 3 arguments))
+        (join-lists (take-items 3 arguments) (remove-time-triples (drop-items 3 arguments)))))))
+
+(define choose-time-range
+  (function (is-animated found)
+    (if (and (not is-animated) (not (= found nothing)))
+        (fail "the formula has no t, so there is nothing to animate"))
+    (if (not is-animated) '()
+    (if (= found nothing) default-time-range found))))
 
 ; plot(gelu(x), relu(x), -4, 4): the formulas come first, until a number starts the ranges,
 ; or an unknown followed by a number, as in plot(x*y, x, -5, 5, y, 0, 1).

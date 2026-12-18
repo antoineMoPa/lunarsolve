@@ -1,7 +1,9 @@
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { CellError, CellResult, EngineSession, Output } from "../engine/engine_client.ts";
 import { createFormulaView } from "../formulas/formula_view.ts";
-import { createPlotView } from "../plots/plot_view.ts";
+import { createPlotView, type PlotView } from "../plots/plot_view.ts";
+import { createBitplotView } from "../automata/bitplot_view.ts";
+import { createLifeView } from "../automata/life_view.ts";
 import { createImageView, createSoundView } from "./media_view.ts";
 import { SourceInput } from "./source_input.ts";
 
@@ -17,7 +19,7 @@ export class CellView {
   readonly element: HTMLElement;
   private readonly input: SourceInput;
   private readonly outputs = createElement("div", { class: "outputs", "aria-live": "polite" });
-  private stopPlots: (() => void)[] = [];
+  private plotViews: PlotView[] = [];
 
   constructor(public source: string, private readonly actions: CellActions) {
     this.input = new SourceInput(source, "Code of this cell", {
@@ -39,6 +41,8 @@ export class CellView {
 
   /** Keeps the old results, dimmed, until the new ones arrive. */
   markWaiting(isWaiting: boolean): void {
+    // The session of the old results has ended, so an animation could not ask for points.
+    if (isWaiting) for (const plot of this.plotViews) plot.freezePlot();
     this.element.classList.toggle("waiting", isWaiting);
   }
 
@@ -50,8 +54,8 @@ export class CellView {
   }
 
   clearOutputs(): void {
-    for (const stopPlot of this.stopPlots) stopPlot();
-    this.stopPlots = [];
+    for (const plot of this.plotViews) plot.stopPlot();
+    this.plotViews = [];
     this.outputs.replaceChildren();
   }
 
@@ -60,8 +64,13 @@ export class CellView {
     if (output.kind === "text") return createElement("div", { class: "output-text" }, output.text);
     if (output.kind === "image") return createImageView(output);
     if (output.kind === "sound") return createSoundView(output);
+    if (output.kind === "life" || output.kind === "bitplot") {
+      const view = output.kind === "life" ? createLifeView(output) : createBitplotView(output);
+      this.plotViews.push(view);
+      return view.element;
+    }
     const plot = createPlotView(output, session.createPlotSource(output.id));
-    this.stopPlots.push(plot.stopPlot);
+    this.plotViews.push(plot);
     return plot.element;
   }
 

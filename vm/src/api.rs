@@ -48,8 +48,9 @@ impl ApiSession {
         plot: usize,
         item: usize,
         ranges: &[Range],
+        time: f64,
     ) -> Option<Vec<u8>> {
-        let shape = self.plots.get_mut(plot)?.sample_item(item, ranges)?;
+        let shape = self.plots.get_mut(plot)?.sample_item(item, ranges, time)?;
         Some(encode_shape(&shape))
     }
 }
@@ -107,6 +108,9 @@ fn describe_plot(plot: &Plot, id: usize) -> Json {
     let mut description = json!({
         "kind": "plot", "id": id, "shape": shape, "axes": axes, "ranges": ranges, "items": items,
     });
+    if let Some(time) = plot.time {
+        description["time"] = json!([time.start, time.end]);
+    }
     if matches!(plot.kind, PlotKind::Complex | PlotKind::Fractal) {
         description["shaderHelpers"] = json!(GLSL_HELPERS);
     }

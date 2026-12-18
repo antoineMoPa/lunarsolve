@@ -12,6 +12,7 @@ uniform vec2 uCenter;
 uniform float uUnitsPerPixel;
 uniform vec2 uResolution;
 uniform int uIterations;
+uniform float uTime;
 out vec4 outColor;
 `;
 

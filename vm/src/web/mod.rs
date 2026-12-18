@@ -189,7 +189,8 @@ fn answer_action(action: &str, body: &Json, sessions: &SessionPool) -> Reply {
             else {
                 return Reply::build_error(400, "plot, item or ranges are missing");
             };
-            match session.sample_plot(plot as usize, item as usize, ranges) {
+            let time = body["time"].as_f64().filter(|time| time.is_finite()).unwrap_or(0.0);
+            match session.sample_plot(plot as usize, item as usize, ranges, time) {
                 None => ended(),
                 Some(None) => Reply::build_error(404, "this plot does not exist"),
                 Some(Some(body)) => Reply {

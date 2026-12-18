@@ -11,6 +11,8 @@ use crate::value::Value;
 enum Step {
     Constant(f64),
     Variable(usize),
+    /// The time `t` of an animated plot.
+    Time,
     /// Adds up that many values.
     Add(usize),
     Multiply(usize),
@@ -23,6 +25,8 @@ enum Step {
 pub struct NumericFunction {
     steps: Vec<Step>,
     stack: Vec<f64>,
+    /// What the name `t` stands for. Plots set it for each frame.
+    time: f64,
 }
 
 impl NumericFunction {
@@ -33,17 +37,24 @@ impl NumericFunction {
         Ok(NumericFunction {
             steps,
             stack: Vec::new(),
+            time: 0.0,
         })
+    }
+
+    pub fn set_time(&mut self, time: f64) {
+        self.time = time;
     }
 
     /// Returns NaN where the formula has no real value.
     pub fn evaluate_at(&mut self, point: &[f64]) -> f64 {
+        let time = self.time;
         let stack = &mut self.stack;
         stack.clear();
         for step in &self.steps {
             let value = match *step {
                 Step::Constant(number) => number,
                 Step::Variable(index) => point[index],
+                Step::Time => time,
                 Step::Add(count) => stack.drain(stack.len() - count..).sum(),
                 Step::Multiply(count) => stack.drain(stack.len() - count..).product(),
                 Step::RaiseToInteger(exponent) => pop_number(stack).powi(exponent),
@@ -75,11 +86,11 @@ fn compile_steps(formula: &Value, names: &[Rc<str>], steps: &mut Vec<Step>) -> R
             steps.push(Step::Constant(std::f64::consts::PI));
         }
         Value::Symbol(name) => {
-            let index = names
-                .iter()
-                .position(|known| known == name)
-                .ok_or_else(reject_formula)?;
-            steps.push(Step::Variable(index));
+            match names.iter().position(|known| known == name) {
+                Some(index) => steps.push(Step::Variable(index)),
+                None if &**name == "t" => steps.push(Step::Time),
+                None => return Err(reject_formula()),
+            }
         }
         Value::List(items) => {
             let items = items.copy_to_vec();

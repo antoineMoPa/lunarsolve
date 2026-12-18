@@ -5,7 +5,7 @@ use lunarsolve::session::{Output, Session};
 
 fn run_plot(source: &str) -> Result<Plot, String> {
     let mut session = Session::load_library().unwrap();
-    let result = session.run_cell(&format!("unknown z, c, w\n{source}"));
+    let result = session.run_cell(&format!("unknown z, c, w, t\n{source}"));
     match (result.error, result.outputs.into_iter().next()) {
         (Some(error), _) => Err(error.message),
         (None, Some(Output::Plot(plot))) => Ok(plot),
@@ -56,4 +56,25 @@ fn explains_what_it_cannot_draw() {
     ] {
         assert_eq!(run_plot(source).err().as_deref(), Some(expected), "{source}");
     }
+}
+
+#[test]
+fn animates_complex_plots_with_t() {
+    let julia = run_plot("fractal(z^2 + exp(i*t), 300)").unwrap();
+    assert_eq!(julia.axis_names.join(" "), "z");
+    let time = julia.time.unwrap();
+    assert_eq!((time.start, time.end), (0.0, 6.283185307179586));
+    let (glsl, iterations, is_julia) = read_glsl(&julia);
+    assert_eq!((iterations, is_julia), (300, true));
+    assert!(glsl.contains("uTime"), "{glsl}");
+    let mandelbrot = run_plot("fractal(z^2 + c + t, t, 1, 2)").unwrap();
+    assert_eq!(mandelbrot.axis_names.join(" "), "z c");
+    assert_eq!(mandelbrot.time.map(|time| (time.start, time.end)), Some((1.0, 2.0)));
+    assert_eq!(read_glsl(&mandelbrot).1, 200);
+    let domain = run_plot("plot_complex(z^2 + t, -3, 3, t, 0, 1)").unwrap();
+    assert_eq!(domain.axis_names.join(" "), "z");
+    assert_eq!((domain.ranges[0].start, domain.ranges[0].end), (-3.0, 3.0));
+    assert_eq!(domain.time.map(|time| (time.start, time.end)), Some((0.0, 1.0)));
+    assert!(run_plot("fractal(z^2 + c)").unwrap().time.is_none());
+    assert!(run_plot("fractal(z^2 + c, 100, t, 0, 1)").is_err());
 }

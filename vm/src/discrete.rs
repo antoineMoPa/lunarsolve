@@ -50,6 +50,9 @@ fn compute_discrete_function(name: &str, integers: &[BigInt]) -> Result<Value, S
             check_not_zero(n, "quotient")?;
             Ok(number(a.div_floor(n)))
         }
+        ("xor", [a, b]) => Ok(number(a ^ b)),
+        ("bitand", [a, b]) => Ok(number(a & b)),
+        ("bitor", [a, b]) => Ok(number(a | b)),
         ("is_prime", [n]) => Ok(Value::Boolean(check_is_prime(n))),
         ("next_prime", [n]) => Ok(number(find_next_prime(n))),
         ("primes", [n]) => list_primes_up_to(n),

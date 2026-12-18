@@ -29,17 +29,18 @@ impl Engine {
         json!({ "cells": self.session.split_into_cells(source) }).to_string()
     }
 
-    /// Takes the JSON of the ranges, [[start, end], ...]. Returns the bytes of /api/sample.
+    /// Takes the JSON of the ranges, [[start, end], ...], and the time `t`. Returns the bytes of /api/sample.
     pub fn sample_plot(
         &mut self,
         plot: usize,
         item: usize,
         ranges_json: &str,
+        time: f64,
     ) -> Result<Vec<u8>, JsError> {
         let ranges: Json = serde_json::from_str(ranges_json).unwrap_or(Json::Null);
         let ranges = read_ranges(&ranges).ok_or_else(|| JsError::new("the ranges are not valid"))?;
         self.session
-            .sample_plot_as_bytes(plot, item, &ranges)
+            .sample_plot_as_bytes(plot, item, &ranges, if time.is_finite() { time } else { 0.0 })
             .ok_or_else(|| JsError::new("this plot does not exist"))
     }
 }

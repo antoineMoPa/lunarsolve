@@ -6,7 +6,7 @@ import type { WorkerReply, WorkerRequest } from "./worker_messages.ts";
 interface WasmEngine {
   run_cell(source: string, waitsForEnd: boolean): string;
   split_into_cells(source: string): string;
-  sample_plot(plot: number, item: number, rangesJson: string): Uint8Array;
+  sample_plot(plot: number, item: number, rangesJson: string, time: number): Uint8Array;
 }
 interface WasmModule {
   default(options: { module_or_path: URL }): Promise<unknown>;
@@ -38,7 +38,7 @@ function answerRequest(engine: WasmEngine, request: WorkerRequest): void {
     } else if (request.action === "split") {
       sendReply({ id: request.id, json: engine.split_into_cells(request.source) });
     } else {
-      const bytes = engine.sample_plot(request.plot, request.item, JSON.stringify(request.ranges));
+      const bytes = engine.sample_plot(request.plot, request.item, JSON.stringify(request.ranges), request.time ?? 0);
       const copy = bytes.slice().buffer;
       sendReply({ id: request.id, bytes: copy }, [copy]);
     }

@@ -32,6 +32,9 @@ fn write_expression(formula: &Value, names: &[Rc<str>]) -> Result<String, String
         Value::Number(number) => write_constant(number.to_float(), formula),
         Value::Symbol(name) if &**name == "π" => write_constant(std::f64::consts::PI, formula),
         Value::Symbol(name) if &**name == "ⅈ" => Ok("vec2(0.0, 1.0)".to_string()),
+        Value::Symbol(name) if &**name == "t" && !names.iter().any(|known| &**known == "t") => {
+            Ok("vec2(uTime, 0.0)".to_string())
+        }
         Value::Symbol(name) => match names.iter().position(|known| known == name) {
             Some(index) => Ok(format!("v{index}")),
             None => Err(format!("cannot draw {name}: it has no value here")),
@@ -120,6 +123,14 @@ mod tests {
             "cmultiply(cmultiply(vec2(0.5, 0.0), v0), v1)"
         );
         assert_eq!(compile("ⅈ").unwrap(), "vec2(0.0, 1.0)");
+    }
+
+    #[test]
+    fn writes_time_as_a_uniform() {
+        assert_eq!(
+            compile("(+ z (exp (* ⅈ t)))").unwrap(),
+            "(v0 + cexponential(cmultiply(vec2(0.0, 1.0), vec2(uTime, 0.0))))"
+        );
     }
 
     #[test]

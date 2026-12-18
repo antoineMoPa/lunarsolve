@@ -46,7 +46,7 @@
 
 ; The lisp functions of library.lisp that calculate with numbers and unknowns.
 (define operator-functions
-  '((+ add) (- subtract) (* multiply) (/ divide) (^ raise)
+  '((+ add) (- subtract) (* multiply) (/ divide) (// divide-whole) (^ raise)
     (== equate) (!= differ) (< is-below) (<= is-at-most) (> is-above) (>= is-at-least)
     (index get-list-item)))
 
@@ -98,19 +98,25 @@
     (if (= tree true) true (list 'check-condition (translate tree)))))
 
 ; These take any number of arguments, as one list.
-(define variadic-names '(plot plot_complex fractal gcd pgcd lcm ppcm))
+(define variadic-names '(plot plot_complex fractal gcd pgcd lcm ppcm automaton life))
 
 (define translate-call
   (function (callee arguments)
     ; derive(1/x) and integrate(1/x) leave out the variable when there is only one.
     (if (and (or (= callee 'derive) (= callee 'integrate)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
+    ; bitplot reads its formula as it was written, because i is the pixel here, not the imaginary unit.
+    (if (= callee 'bitplot)
+        (if (or (= (count-items arguments) 1) (= (count-items arguments) 4))
+            (list (translate callee) (list 'quote (first arguments))
+                  (prepend 'list (map-items translate (rest arguments))))
+            (fail "write bitplot(formula) or bitplot(formula, i, j, size), like bitplot(xor(i, j) < 20)"))
     (if (= callee 'clear)
         (if (is-empty arguments) (list (name-variable 'clear)) (fail "write clear alone, without arguments"))
     (if (contains-item variadic-names callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee)
-          (map-items translate (add-default-arguments callee arguments))))))))
+          (map-items translate (add-default-arguments callee arguments)))))))))
 
 ; leaky_relu(x) means leaky_relu(x, 1/100). approx(x) means approx(x, 10).
 (define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10)))

@@ -92,6 +92,41 @@ test("draws a curve", async () => {
   await takeScreenshot("curve");
 });
 
+/** A hash of the pixels of a canvas, to see that two frames differ. */
+const hashCanvas = (cell: Locator) => cell.locator("canvas").first().evaluate((canvas: HTMLCanvasElement) => {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const context = copy.getContext("2d")!;
+  context.drawImage(canvas, 0, 0);
+  const { data } = context.getImageData(0, 0, copy.width, copy.height);
+  let hash = 0;
+  for (let index = 0; index < data.length; index += 4) hash = (Math.imul(hash, 31) + (data[index]! ^ (data[index + 1]! << 8) ^ (data[index + 2]! << 16))) | 0;
+  return hash;
+});
+
+test("animates a curve with t", async () => {
+  await runSource("unknown t");
+  const cell = await runSource("plot(sin(2x + t))");
+  await cell.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await cell.getByRole("button", { name: "Pause" }).click();
+  const showAt = async (part: number) => {
+    await cell.locator(".player input").evaluate((slider: HTMLInputElement, value) => {
+      slider.value = String(value);
+      slider.dispatchEvent(new Event("input"));
+    }, part);
+    await page.waitForTimeout(500);
+  };
+  await showAt(50);
+  const start = await hashCanvas(cell);
+  await takeScreenshot("animated_curve_start");
+  await showAt(400);
+  assert.notEqual(await hashCanvas(cell), start);
+  await takeScreenshot("animated_curve_later");
+  await cell.getByRole("button", { name: "Remove this cell" }).click();
+});
+
 test("draws a fractal", async () => {
   await runSource("unknown z, c");
   const cell = await runSource("fractal(z^2 + c)");

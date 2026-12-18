@@ -6,7 +6,7 @@ use lunarsolve::session::{Output, Session};
 
 fn run_plot(source: &str) -> Result<Plot, String> {
     let mut session = Session::load_library().unwrap();
-    let result = session.run_cell(&format!("unknown x, y, z, a, b\n{source}"));
+    let result = session.run_cell(&format!("unknown x, y, z, a, b, t\n{source}"));
     match (result.error, result.outputs.into_iter().next()) {
         (Some(error), _) => Err(error.message),
         (None, Some(Output::Plot(plot))) => Ok(plot),
@@ -16,7 +16,7 @@ fn run_plot(source: &str) -> Result<Plot, String> {
 
 fn sample_first_item(plot: &mut Plot) -> Shape {
     let ranges = plot.ranges.clone();
-    plot.sample_item(0, &ranges).unwrap()
+    plot.sample_item(0, &ranges, 0.0).unwrap()
 }
 
 fn sample_line(source: &str) -> Vec<[f64; 2]> {
@@ -249,4 +249,68 @@ fn plots_several_formulas_given_as_arguments() {
         run_plot("plot(sin(x), cos(x), -4, 4)").unwrap().ranges[0].start,
         -4.0
     );
+}
+
+fn sample_line_at(plot: &mut Plot, time: f64) -> Vec<[f64; 2]> {
+    let ranges = plot.ranges.clone();
+    match plot.sample_item(0, &ranges, time).unwrap() {
+        Shape::Line(points) | Shape::Segments(points) => points,
+        Shape::Mesh(_) => panic!("a mesh"),
+    }
+}
+
+#[test]
+fn animates_plots_with_t() {
+    for (source, kind, axes) in [
+        ("plot(sin(2x + t))", PlotKind::Curves, "x y"),
+        ("plot(x^2 + y^2 == 1 + sin(t)^2)", PlotKind::Contours, "x y"),
+        ("plot(sin(x + t)*y)", PlotKind::Heights, "x y z"),
+        ("plot(x^2 + y^2 + z^2 == 1 + t)", PlotKind::Surfaces, "x y z"),
+    ] {
+        let plot = run_plot(source).unwrap();
+        assert_eq!((plot.kind, plot.axis_names.join(" ").as_str()), (kind, axes), "{source}");
+        let time = plot.time.unwrap();
+        assert_eq!((time.start, time.end), (0.0, 6.283185307179586), "{source}");
+    }
+    assert!(run_plot("plot(sin(x))").unwrap().time.is_none());
+}
+
+#[test]
+fn reads_the_range_of_t() {
+    for source in [
+        "plot(sin(x + t), x, -5, 5, t, 1, 3)",
+        "plot(sin(x + t), t, 1, 3, x, -5, 5)",
+        "plot(sin(x + t), -5, 5, t, 1, 3)",
+    ] {
+        let plot = run_plot(source).unwrap();
+        let time = plot.time.unwrap();
+        assert_eq!((time.start, time.end), (1.0, 3.0), "{source}");
+        assert_eq!((plot.ranges[0].start, plot.ranges[0].end), (-5.0, 5.0), "{source}");
+    }
+    assert_eq!(
+        run_plot("plot(sin(x), t, 0, 1)").err().as_deref(),
+        Some("the formula has no t, so there is nothing to animate")
+    );
+    assert!(run_plot("plot(sin(x + t), t, 3, 1)").is_err());
+}
+
+#[test]
+fn samples_a_curve_at_each_time() {
+    let mut plot = run_plot("plot(sin(x + t), -3, 3)").unwrap();
+    let start = sample_line_at(&mut plot, 0.0);
+    let later = sample_line_at(&mut plot, 1.0);
+    assert_eq!(start.len(), later.len());
+    for (before, after) in start.iter().zip(&later) {
+        assert!((before[1] - before[0].sin()).abs() < 1e-12);
+        assert!((after[1] - (after[0] + 1.0).sin()).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn fits_the_ranges_to_the_whole_animation() {
+    // The circle grows from radius 1 to 3: the first view must hold the largest.
+    let plot = run_plot("plot(x^2 + y^2 == (1 + t)^2, t, 0, 2)").unwrap();
+    assert!(plot.ranges[0].end >= 3.0, "{:?}", plot.ranges);
+    let plot = run_plot("plot(10*sin(x) + t*50, -3, 3, t, 0, 1)").unwrap();
+    assert!(plot.ranges[1].end >= 55.0, "{:?}", plot.ranges);
 }

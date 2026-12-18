@@ -1,12 +1,19 @@
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { PlotDescription, PlotSource } from "../engine/engine_client.ts";
 import { renderFormulaInto } from "../formulas/formula_view.ts";
+import { AnimationPlayer } from "./animation_player.ts";
 import { ComplexPlot } from "./complex_plot.ts";
 import { FlatPlot } from "./flat_plot.ts";
 import { getItemColor } from "./plot_colors.ts";
 import { SpacePlot } from "./space_plot.ts";
 
-export interface PlotView { element: HTMLElement; stopPlot: () => void }
+export interface PlotView {
+  element: HTMLElement;
+  /** Ends the plot and frees what it holds. */
+  stopPlot: () => void;
+  /** Keeps the picture but stops the animation, for a plot whose engine session ended. */
+  freezePlot: () => void;
+}
 
 export function createPlotView(plot: PlotDescription, source: PlotSource): PlotView {
   const isFlat = plot.shape === "curves" || plot.shape === "contours";
@@ -23,8 +30,13 @@ export function createPlotView(plot: PlotDescription, source: PlotSource): PlotV
     createButton("−", "", () => drawing.canvas.zoomAtCenter(1.4), "Zoom out (or Ctrl + wheel)"),
     createButton("+", "", () => drawing.canvas.zoomAtCenter(1 / 1.4), "Zoom in (or Ctrl + wheel)"),
     createButton("reset", "", () => drawing.resetView(), "Show the first view again")));
+  const player = plot.time && new AnimationPlayer(plot.time, (time) => drawing.showTime(time));
   return {
-    element: createElement("div", { class: "plot" }, head, drawing.element),
-    stopPlot: () => drawing.stopPlot(),
+    element: createElement("div", { class: "plot" }, head, drawing.element, player?.element),
+    freezePlot: () => player?.stopPlayer(),
+    stopPlot: () => {
+      player?.stopPlayer();
+      drawing.stopPlot();
+    },
   };
 }

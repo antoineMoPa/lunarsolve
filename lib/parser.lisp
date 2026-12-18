@@ -1,7 +1,7 @@
 ; Turns math text into a tree.
 ;
 ; Expressions, from the loosest to the tightest:
-;   a or b | a and b | not a | a == b | a + b | a * b | -a | a ^ b | f(a) list[1]
+; a or b | a and b | not a | a == b | a + b | a * b, a / b, a // b | -a | a ^ b | f(a) list[1]
 ;   So -x^2 is -(x^2), and 2^3^2 is 2^(3^2).
 ;   A number multiplies what follows it: 2x^2 is 2*(x^2), and 2(x + 1) is 2*(x + 1).
 ;
@@ -242,10 +242,10 @@
 (define parse-product
   (function ()
     (define left (finish-scaled (parse-unary)))
-    (while (or (is-next 'sign "*") (is-next 'sign "/"))
+    (while (or (is-next 'sign "*") (is-next 'sign "/") (is-next 'sign "//"))
       (define operator (make-symbol (get-second (take-token))))
       (define right (parse-unary))
-      (if (= operator '/) (reject-scaled right "a/(2*x) or (a/2)*x"))
+      (if (not (= operator '*)) (reject-scaled right "a/(2*x) or (a/2)*x"))
       (set left (list operator left (finish-scaled right))))
     left))
 

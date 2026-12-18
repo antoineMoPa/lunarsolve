@@ -3,6 +3,7 @@
 pub mod activations;
 pub mod api;
 pub mod approx;
+pub mod automata;
 pub mod bytecode;
 pub mod compiler;
 pub mod discrete;
