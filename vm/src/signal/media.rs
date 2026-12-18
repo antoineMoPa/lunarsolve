@@ -13,6 +13,7 @@ use super::values::{
 };
 use crate::automata::bitplot::describe_bitplot_as_json;
 use crate::automata::life::LifeStart;
+use crate::quantum::QuantumPicture;
 use crate::rational::Rational;
 use crate::value::Value;
 
@@ -38,6 +39,8 @@ pub enum Media {
     Life(LifeStart),
     /// A formula of i, j and t that the page draws pixel by pixel on the graphics card.
     Bitplot(Json),
+    /// Bloch spheres, probability bars or a circuit, from lib/quantum.lisp.
+    Quantum(QuantumPicture),
 }
 
 impl Media {
@@ -63,6 +66,9 @@ impl Media {
             [Value::Symbol(kind), ..] if &**kind == "bitplot" => {
                 describe_bitplot_as_json(value).map(Media::Bitplot)
             }
+            [Value::Symbol(kind), ..] if &**kind == "quantum" => {
+                QuantumPicture::read_value(value).map(Media::Quantum)
+            }
             _ => Err(format!("unknown output {value}")),
         }
     }
@@ -86,6 +92,7 @@ impl Media {
             Media::Bitplot(description) => {
                 format!("bitplot {}", description["text"].as_str().unwrap_or(""))
             }
+            Media::Quantum(picture) => picture.describe_as_text(),
         }
     }
 
@@ -107,6 +114,7 @@ impl Media {
             }),
             Media::Life(start) => start.describe_as_json(),
             Media::Bitplot(description) => description.clone(),
+            Media::Quantum(picture) => picture.describe_as_json(),
         }
     }
 }

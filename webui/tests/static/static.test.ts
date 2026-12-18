@@ -144,6 +144,15 @@ test("draws a fractal", async () => {
   await takeScreenshot("fractal");
 });
 
+test("draws a circuit and measures, in the wasm engine", async () => {
+  const cell = await runSource("circuit(2, [H, 1], [CNOT, 1, 2])");
+  await cell.locator(".circuit-diagram").waitFor();
+  const chances = await cell.locator(".state-column").evaluateAll((columns) => columns.map((column) => Number((column as HTMLElement).dataset.chance)));
+  assert.deepEqual(chances, [0.5, 0, 0, 0.5]);
+  const counts = await runSource("measure(ket(\"1\"), 5)");
+  assert.match((await counts.locator(".katex-mathml").textContent()) ?? "", /5/);
+});
+
 test("stops a long program and says that the variables were reset", async () => {
   await newInput().fill("while true\nend");
   await newInput().press("Enter");

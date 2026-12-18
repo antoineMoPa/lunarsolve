@@ -16,6 +16,7 @@ pub mod native;
 pub mod numeric;
 pub mod plot;
 pub mod plotting;
+pub mod quantum;
 pub mod rational;
 pub mod reader;
 pub mod session;

@@ -27,7 +27,7 @@
 ; bitplot build (image matrix), (life start rule) and (bitplot text glsl).
 (define is-media
   (function (value) (or (is-call-to 'image value) (is-call-to 'sound value)
-        (is-call-to 'life value) (is-call-to 'bitplot value))))
+        (is-call-to 'life value) (is-call-to 'bitplot value) (is-call-to 'quantum value))))
 
 (define expect-formula
   (function (value)
@@ -93,6 +93,8 @@
     (if (= left right) true
     (if (and (is-formula left) (is-formula right))
         (do (define difference (subtract left right))
+            ; (sqrt(2)/2 + sqrt(2)/2*i)^2 == i only shows once multiplied out.
+            (if (not (is-number difference)) (set difference (math:simplify (math:expand difference))))
             (if (is-number difference) (= difference 0) (list '== left right)))
     (if (and (is-call-to '[] left) (is-call-to '[] right))
         (equate-lists left right)

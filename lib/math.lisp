@@ -9,6 +9,7 @@
 (load "automata.lisp")
 (load "complex.lisp")
 (load "complex_plots.lisp")
+(load "quantum.lisp")
 (load-text calculus-source "calculus.math")
 (load-text simplify-source "simplify.math")
 (load-text integrals-source "integrals.math")

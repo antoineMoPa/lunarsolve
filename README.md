@@ -109,6 +109,15 @@ life([[0, 1, 1], [1, 1, 0], [0, 1, 0]], "B36/S23")   # your own start (0 and 1) 
 bitplot(mod(xor(i, j), j // i) < 1)     # xor-explorer: a condition on the pixel (i, j) and the time t
 bitplot(xor(i, j) < mod(t, 256), 0, 0, 512)   # start at (0, 0), 512 pixels high. Drag, Ctrl + wheel
 
+# Quantum computing (qubit 1 is the leftmost, amplitudes stay exact)
+ket("0+")                  # [sqrt(2)/2, sqrt(2)/2, 0, 0]. Characters 0, 1, +, - and i
+H * ket("0")               # gates are matrices: H X Y Z S T CNOT CZ SWAP CCX, Rx(a) Ry(a) Rz(a) phase(a)
+tensor(H, X)               # also on(H, 1, 2), controlled(X, 1, 2, 2), dagger(m), qft(n), oracle("101"), diffusion(n)
+bell = circuit_state(2, [H, 1], [CNOT, 1, 2])   # [sqrt(2)/2, 0, 0, sqrt(2)/2]
+probabilities(bell)        # [1/2, 0, 0, 1/2]. measure(bell, 1000) samples, collapse(bell, 1, 0)
+circuit(2, [H, 1], [CNOT, 1, 2])   # in --web: the circuit, a click per step, bars and Bloch spheres
+bloch(Ry(t) * ket("0"))    # Bloch spheres, animated with t. show_state(state): bars colored by phase
+
 # Activation functions (exact on numbers, item by item on lists)
 relu(-3)                   # 0
 sigmoid(0)                 # 1/2

@@ -41,6 +41,18 @@ export interface BitplotDescription {
   view: [i: number, j: number, size: number];
 }
 
+/** One state of a quantum picture: amplitudes as [real, imaginary], and each qubit's Bloch vector [x, y, z]. */
+export interface QuantumState { amplitudes: [number, number][]; bloch: [number, number, number][] }
+
+/** A gate of a circuit, on qubits from 1. Its first `controls` qubits are controls. */
+export interface CircuitStep { label: string; qubits: number[]; controls: number }
+
+/** bloch(state), show_state(state) or circuit(...). A circuit has one state per step, the start first; an animated state one per frame of `time`. */
+export interface QuantumDescription {
+  kind: "quantum"; view: "bloch" | "bars" | "circuit"; qubits: number;
+  steps: CircuitStep[]; states: QuantumState[]; time?: Range;
+}
+
 export type Output =
   | { kind: "text"; text: string }
   | ({ kind: "formula" } & FormulaText)
@@ -48,7 +60,8 @@ export type Output =
   | ImageDescription
   | SoundDescription
   | LifeDescription
-  | BitplotDescription;
+  | BitplotDescription
+  | QuantumDescription;
 
 export interface CellError { message: string; undefinedName: string | null }
 

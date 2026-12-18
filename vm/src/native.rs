@@ -55,9 +55,11 @@ pub enum Native {
     Signal(SignalFunction),
     /// Cellular automata and the bit explorer, in automata/.
     Automata(AutomataFunction),
+    /// (quantum-sample probabilities shots): measurement counts, in quantum.rs.
+    QuantumSample,
 }
 
-const NAMES: [(&str, Native); 36] = [
+const NAMES: [(&str, Native); 37] = [
     ("+", Native::Add),
     ("-", Native::Subtract),
     ("*", Native::Multiply),
@@ -94,6 +96,7 @@ const NAMES: [(&str, Native); 36] = [
     ("print", Native::Print),
     ("discrete-math", Native::DiscreteMath),
     ("approximate-formula", Native::ApproximateFormula),
+    ("quantum-sample", Native::QuantumSample),
 ];
 
 impl Native {
@@ -122,7 +125,8 @@ impl Native {
     pub fn call_with(self, arguments: &[Value]) -> Result<Value, String> {
         self.compute_result(arguments)
             .map_err(|message| match self {
-                Native::Fail | Native::DiscreteMath | Native::ApproximateFormula | Native::Automata(_) => message,
+                Native::Fail | Native::DiscreteMath | Native::ApproximateFormula | Native::Automata(_)
+                | Native::QuantumSample => message,
                 // signal-load-image fails as load_image, the name programs use.
                 Native::Signal(function) => {
                     let name = function.get_name().trim_start_matches("signal-").replace('-', "_");
@@ -199,6 +203,10 @@ impl Native {
             }
             Native::Signal(function) => function.call_with(arguments),
             Native::Automata(function) => function.call_with(arguments),
+            Native::QuantumSample => {
+                let [probabilities, shots] = expect_arguments(arguments)?;
+                crate::quantum::sample_measurements(probabilities, shots)
+            }
             Native::CompileCode | Native::RememberGlobals | Native::RestoreGlobals => {
                 Err("only the machine can run this".to_string())
             }

@@ -4,6 +4,7 @@ import { createFormulaView } from "../formulas/formula_view.ts";
 import { createPlotView, type PlotView } from "../plots/plot_view.ts";
 import { createBitplotView } from "../automata/bitplot_view.ts";
 import { createLifeView } from "../automata/life_view.ts";
+import { createQuantumView } from "../quantum/quantum_view.ts";
 import { createImageView, createSoundView } from "./media_view.ts";
 import { SourceInput } from "./source_input.ts";
 
@@ -66,8 +67,9 @@ export class CellView {
     if (output.kind === "text") return createElement("div", { class: "output-text" }, output.text);
     if (output.kind === "image") return createImageView(output);
     if (output.kind === "sound") return createSoundView(output);
-    if (output.kind === "life" || output.kind === "bitplot") {
-      const view = output.kind === "life" ? createLifeView(output) : createBitplotView(output);
+    if (output.kind === "life" || output.kind === "bitplot" || output.kind === "quantum") {
+      const view = output.kind === "life" ? createLifeView(output)
+        : output.kind === "bitplot" ? createBitplotView(output) : createQuantumView(output);
       this.plotViews.push(view);
       return view.element;
     }
