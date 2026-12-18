@@ -1,0 +1,271 @@
+# Partial fractions and Laplace transforms, exact.
+#
+# Both start from the roots of a denominator, which solve finds. A root r of multiplicity m gives
+# the terms c_k/(x - r)^k, from the derivatives of the fraction without (x - r)^m. A pair of
+# complex roots a +- b*i stays real: one term (p*(x - a) + q)/((x - a)^2 + b^2).
+
+## internal
+## [numerator, denominator] coefficients of a fraction of polynomials of x, highest power first.
+function split_polynomial_fraction(formula, x, name)
+  parts = split_fraction(simplify(formula))
+  top = coefficients(expand(parts[1]), x)
+  bottom = coefficients(expand(parts[2]), x)
+  if top == nothing or bottom == nothing
+    error(join([name, " needs a fraction of polynomials of ", x, ", got ", formula]))
+  end
+  return [top, bottom]
+end
+
+## internal
+## How many times root is a root of the polynomial, and the polynomial divided by (x - root) that many times.
+function divide_out_root(polynomial, root)
+  count = 0
+  while length(polynomial) > 1
+    # Horner: the running values are the quotient, the last one the remainder.
+    values = []
+    carried = 0
+    for value in polynomial
+      carried = simplify(expand(carried*root + value))
+      values = append(values, carried)
+    end
+    if not is_zero_value(values[length(values)])
+      return [count, polynomial]
+    end
+    polynomial = []
+    for k in 1..length(values) - 1
+      polynomial = append(polynomial, values[k])
+    end
+    count = count + 1
+  end
+  return [count, polynomial]
+end
+
+## internal
+## True when value is 0, exactly or, for numeric roots, to 20 digits.
+function is_zero_value(value)
+  if is_same(value, 0)
+    return true
+  end
+  return approx(abs(value), 30) < 10^-20
+end
+
+## internal
+## True for a root with a positive imaginary part, false for a real root or one below the axis.
+function is_upper_root(root)
+  return approx(im(root), 20) > 0
+end
+
+## internal
+## True for a root with no imaginary part.
+function is_real_root(root)
+  return approx(im(root), 20) == 0
+end
+
+## Splits a fraction of polynomials into simple fractions, as a list of terms whose sum is the formula: a polynomial, c/(x - r)^k for each real root r, and (p*x + q)/(x^2 + b*x + c) for each pair of complex roots. A list, because simplify would add the terms back up.
+## formula: a fraction of polynomials of x
+## x: the unknown. Optional when the formula has one unknown
+## example: unknown x; partfrac((3x + 5)/((x + 1)*(x + 2)))
+## group: Calculus
+function partfrac(formula, x)
+  if not is_unknown(x)
+    error("partfrac needs an unknown as its second argument, like partfrac(1/(x^2 - 1), x)")
+  end
+  split = split_polynomial_fraction(formula, x, "partfrac")
+  bottom = split[2]
+  divided = divide_polynomials(split[1], bottom)
+  result = []
+  if length(divided[1]) > 0
+    result = [build_polynomial(divided[1], x)]
+  end
+  top = build_polynomial(divided[2], x)
+  if length(divided[2]) == 0
+    return result
+  end
+  lead = bottom[1]
+  for root in solve(build_polynomial(bottom, x) == 0, x)
+    found = divide_out_root(bottom, root)
+    count = found[1]
+    others = build_polynomial(found[2], x)
+    if is_real_root(root)
+      rest = top/others
+      for j in 0..count - 1
+        value = simplify(replace(rest, x, root))/factorial(j)
+        if not is_same(value, 0)
+          result = append(result, value/(x - root)^(count - j))
+        end
+        rest = simplify(derive(rest, x))
+      end
+    elseif is_upper_root(root)
+      if count > 1
+        error(join(["partfrac cannot split repeated complex roots yet, like ", root]))
+      end
+      residue = rationalize_imaginary(simplify(replace(top, x, root)/replace(derive(build_polynomial(bottom, x), x), x, root)))
+      a = simplify(re(root))
+      b = simplify(im(root))
+      result = append(result, simplify(2*re(residue)*(x - a) - 2*b*im(residue))/expand((x - a)^2 + b^2))
+    end
+  end
+  return result
+end
+
+# ---- Laplace transforms: t on one side, s on the other ----
+
+## The inverse Laplace transform: the f(t) whose transform is formula, from the residues at the poles. Every pole counts, so f(t) starts at t = 0.
+## formula: a fraction of polynomials of s, the numerator of lower degree
+## s: the unknown of formula
+## t: the unknown of the result, like t or x
+## example: unknown s, t; ilaplace(1/(s^2 + 3s + 2), s, t)
+## group: Calculus
+function ilaplace(formula, s, t)
+  if not is_unknown(s) or not is_unknown(t)
+    error("ilaplace needs two unknowns, like ilaplace(1/(s + 1), s, t)")
+  end
+  split = split_polynomial_fraction(formula, s, "ilaplace")
+  top = split[1]
+  bottom = split[2]
+  if length(top) >= length(bottom)
+    error("ilaplace needs a numerator of lower degree than the denominator: the rest is an impulse, not a function")
+  end
+  numerator = build_polynomial(top, s)
+  result = 0
+  for root in solve(build_polynomial(bottom, s) == 0, s)
+    found = divide_out_root(bottom, root)
+    count = found[1]
+    if is_real_root(root)
+      rest = numerator/build_polynomial(found[2], s)*exp(s*t)
+      for j in 1..count - 1
+        rest = derive(rest, s)
+      end
+      result = result + simplify(replace(rest, s, root))/factorial(count - 1)
+    elseif is_upper_root(root)
+      if count > 1
+        error(join(["ilaplace cannot take repeated complex poles yet, like ", root]))
+      end
+      residue = rationalize_imaginary(simplify(replace(numerator, s, root)/replace(derive(build_polynomial(bottom, s), s), s, root)))
+      a = simplify(re(root))
+      b = simplify(im(root))
+      result = result + exp(a*t)*(2*re(residue)*cos(b*t) - 2*im(residue)*sin(b*t))
+    end
+  end
+  return simplify(result)
+end
+
+## The Laplace transform of formula: sums of c*t^n*exp(a*t), times sin(b*t) or cos(b*t).
+## formula: a formula of t
+## t: the unknown of formula
+## s: the unknown of the result
+## example: unknown s, t; laplace(t*exp(-2t) + sin(3t), t, s)
+## group: Calculus
+function laplace(formula, t, s)
+  if not is_unknown(t) or not is_unknown(s)
+    error("laplace needs two unknowns, like laplace(exp(-t), t, s)")
+  end
+  return simplify(transform_terms(expand(formula), t, s))
+end
+
+## internal
+## The transform of a sum, term by term.
+function transform_terms(formula, t, s)
+  match formula
+    u + v => return transform_terms(u, t, s) + transform_terms(v, t, s)
+    _ => 0
+  end
+  return transform_term(formula, t, s)
+end
+
+## internal
+## The transform of c*t^n*exp(a*t)*sin(b*t), cos(b*t) or 1: the base transform at s - a, derived n times.
+function transform_term(term, t, s)
+  constant = 1
+  power = 0
+  shift = 0
+  base = 1/s
+  for factor in list_factors(term)
+    if is_free(factor, t)
+      constant = constant*factor
+    else
+      power_found = power_of_t(factor, t)
+      if power_found != nothing
+        power = power + power_found
+      else
+        match factor
+          exp(u) if is_linear_in(u, t) => shift = shift + derive(u, t)
+          sin(u) if is_linear_in(u, t) and not is_same(base, 1/s) => error("laplace takes one sin or cos per term")
+          sin(u) if is_linear_in(u, t) => base = trig_transform(u, t, s, true)
+          cos(u) if is_linear_in(u, t) and not is_same(base, 1/s) => error("laplace takes one sin or cos per term")
+          cos(u) if is_linear_in(u, t) => base = trig_transform(u, t, s, false)
+          _ => error(join(["laplace cannot transform ", factor, " yet"]))
+        end
+        match factor
+          exp(u) => constant = constant*exp(simplify(replace(u, t, 0)))
+          _ => 0
+        end
+      end
+    end
+  end
+  result = replace(base, s, s - shift)
+  for k in 1..power
+    result = -derive(result, s)
+  end
+  return constant*result
+end
+
+## internal
+## n for t^n with n a whole number, 1 for t, nothing otherwise.
+function power_of_t(factor, t)
+  if is_same(factor, t)
+    return 1
+  end
+  match factor
+    u^n if is_same(u, t) and is_integer(n) and n > 0 => return n
+    _ => return nothing
+  end
+end
+
+## internal
+## True for a*t + c with a not 0.
+function is_linear_in(formula, t)
+  slope = derive(formula, t)
+  return is_free(slope, t) and not is_same(slope, 0)
+end
+
+## internal
+## The transform of sin(b*t + c) or cos(b*t + c): the phase c splits into a sin and a cos.
+function trig_transform(u, t, s, is_sine)
+  b = derive(u, t)
+  c = simplify(replace(u, t, 0))
+  sine = b/(s^2 + b^2)
+  cosine = s/(s^2 + b^2)
+  if is_sine
+    return cos(c)*sine + sin(c)*cosine
+  end
+  return cos(c)*cosine - sin(c)*sine
+end
+
+## Solves a linear differential equation with constant coefficients by Laplace: a_n*y^(n) + ... + a_1*y' + a_0*y = forcing, from y(0), y'(0), ...
+## coefficients: [a_n, ..., a_1, a_0], highest derivative first
+## forcing: the right side, a formula of t
+## initial: [y(0), y'(0), ...], one value per order
+## t: the unknown of time
+## example: unknown t; desolve([1, 3, 2], 1, [0, 0], t)
+## group: Calculus
+function desolve(coefficients, forcing, initial, t)
+  order = length(coefficients) - 1
+  if order < 1 or length(initial) != order
+    error(join(["desolve needs ", order, " starting values for an equation of order ", order, ", like desolve([1, 3, 2], 1, [0, 0], t)"]))
+  end
+  s = make_hidden_unknown(100)
+  extra = 0
+  for k in 1..order
+    # a_k*y^(k) brings a_k*(s^(k-1)*y(0) + ... + y^(k-1)(0)), with a_k at position order - k + 1.
+    a = coefficients[order - k + 1]
+    for j in 0..k - 1
+      extra = extra + a*s^(k - 1 - j)*initial[j + 1]
+    end
+  end
+  transformed = 0
+  if not is_same(forcing, 0)
+    transformed = laplace(forcing, t, s)
+  end
+  return ilaplace((transformed + extra)/build_polynomial(coefficients, s), s, t)
+end

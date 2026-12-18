@@ -132,3 +132,16 @@ test("draws a Bode plot beside its circuit, and hides a system", async () => {
   assert.notEqual(await readCanvasPicture(cell), both, "hiding the filter changes the picture");
   assert.deepEqual(problems, []);
 });
+
+test("opens pzmap on the poles and zeros, and switches to the Bode plot", async () => {
+  const cell = await runSource('unknown s\npzmap((s + 1)/(s^2 + s + 4), butter(4, 1000, 8000))');
+  await cell.locator("canvas.bode-canvas").waitFor();
+  assert.equal(await cell.getByRole("button", { name: "Poles and zeros" }).getAttribute("aria-pressed"), "true");
+  await page.waitForTimeout(200);
+  await takeScreenshot(cell, "pzmap");
+  const poles = await readCanvasPicture(cell);
+  await cell.getByRole("button", { name: "Bode plot" }).click();
+  await page.waitForTimeout(200);
+  assert.notEqual(await readCanvasPicture(cell), poles, "the Bode plot replaces the map");
+  assert.deepEqual(problems, []);
+});

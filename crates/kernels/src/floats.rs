@@ -13,6 +13,8 @@
 //!   (floats-round floats digits)             rounded to that many significant digits
 //!   (floats-select xs positions)             the items of xs at those positions (a gather)
 //!   (floats-histogram xs edges)              how many xs fall in [edge i, edge i+1), per bin
+//!   (floats-get-decimal floats index digits) the item at full precision (17 significant digits),
+//!                                            printed with that many digits. nothing when not finite
 //!
 //! Formulas of floats-map may also call floor, and atan2(y, x): the angle of the point (x, y).
 
@@ -24,12 +26,13 @@ use crate::signal::values::{build_vector, read_items, round_to_rational};
 use lunarsolve_vm::native::NativeFunction;
 use lunarsolve_vm::value::Value;
 
-pub static NATIVES: [NativeFunction; 25] = [
+pub static NATIVES: [NativeFunction; 26] = [
     NativeFunction { name: "floats", call: build_floats },
     NativeFunction { name: "is-floats", call: |a| Ok(Value::Boolean(matches!(a, [Value::Floats(_)]))) },
     NativeFunction { name: "floats-to-list", call: convert_floats_to_vector },
     NativeFunction { name: "floats-count", call: |a| with_one(a, "floats-count", |f| Ok(count_value(f.len()))) },
     NativeFunction { name: "floats-get", call: get_float_at },
+    NativeFunction { name: "floats-get-decimal", call: get_precise_float_at },
     NativeFunction { name: "floats-range", call: build_float_range },
     NativeFunction { name: "floats-slice", call: slice_floats },
     NativeFunction { name: "floats-pick", call: pick_every_nth_float },
@@ -140,6 +143,45 @@ fn get_float_at(arguments: &[Value]) -> Result<Value, String> {
     let index = read_index(index, "floats-get")?;
     let number = numbers.get(index).ok_or("floats-get: the position is past the end")?;
     Ok(float_value(*number))
+}
+
+/// (floats-get-decimal floats index digits): floats-get rounds to 1e-9; this keeps 17 significant
+/// digits, so numeric methods can read tiny values and steps. Whole numbers stay exact.
+fn get_precise_float_at(arguments: &[Value]) -> Result<Value, String> {
+    let [floats, index, digits] = arguments else {
+        return Err("floats-get-decimal: expects floats, a position and digits".to_string());
+    };
+    let numbers = read_floats(floats)?;
+    let index = read_index(index, "floats-get-decimal")?;
+    let digits = read_index(digits, "floats-get-decimal")?.clamp(1, 17) as u8;
+    let number = *numbers.get(index).ok_or("floats-get-decimal: the position is past the end")?;
+    if !number.is_finite() {
+        return Ok(Value::Nothing);
+    }
+    let rational = lunarsolve_vm::rational::Rational::parse_literal(&format_float_exactly(number))?;
+    Ok(Value::Number(if rational.get_denominator() == lunarsolve_vm::rational::Rational::ONE {
+        rational
+    } else {
+        rational.mark_approximate(digits)
+    }))
+}
+
+/// The float as a plain decimal text with 17 significant digits, like `-0.00012345678901234567`.
+fn format_float_exactly(number: f64) -> String {
+    let text = format!("{:.16e}", number);
+    let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+    let exponent: i32 = exponent.parse().unwrap_or(0);
+    let is_negative = mantissa.starts_with('-');
+    let digits: String = mantissa.chars().filter(|c| c.is_ascii_digit()).collect();
+    let point = exponent + 1;
+    let unsigned = if point <= 0 {
+        format!("0.{}{}", "0".repeat((-point) as usize), digits)
+    } else if point as usize >= digits.len() {
+        format!("{}{}", digits, "0".repeat(point as usize - digits.len()))
+    } else {
+        format!("{}.{}", &digits[..point as usize], &digits[point as usize..])
+    };
+    if is_negative { format!("-{unsigned}") } else { unsigned }
 }
 
 fn build_float_range(arguments: &[Value]) -> Result<Value, String> {

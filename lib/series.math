@@ -1,0 +1,26 @@
+# Series: Taylor polynomials, from repeated derivatives.
+
+## The Taylor polynomial of formula around x = a, up to the power n: the sum of f^(k)(a)/k! * (x - a)^k.
+## formula: the formula to approximate
+## x: the unknown
+## a: the point to expand around
+## n: the highest power, 0 or more
+## example: unknown x; taylor(sin(x), x, 0, 7)
+## group: Calculus
+function taylor(formula, x, a, n)
+  if not is_unknown(x)
+    error("taylor needs an unknown as its second argument, like taylor(sin(x), x, 0, 5)")
+  end
+  if not is_integer(n) or n < 0
+    error("taylor needs a whole number of terms, 0 or more, like taylor(sin(x), x, 0, 5)")
+  end
+  result = 0
+  term = formula
+  for k in 0..n
+    result = result + simplify(replace(term, x, a))/factorial(k)*(x - a)^k
+    if k < n
+      term = simplify(derive(term, x))
+    end
+  end
+  return result
+end

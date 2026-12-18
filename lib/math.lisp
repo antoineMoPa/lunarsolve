@@ -11,6 +11,8 @@
 (load "complex.lisp")
 (load "complex_plots.lisp")
 (load "solve.lisp")
+(load "numeric.lisp")
+(load "eigen.lisp")
 (load "quantum.lisp")
 (load "circuits.lisp")
 (load "transfer.lisp")
@@ -20,6 +22,8 @@
 (load-text calculus-source "calculus.math")
 (load-text simplify-source "simplify.math")
 (load-text integrals-source "integrals.math")
+(load-text series-source "series.math")
+(load-text transforms-source "transforms.math")
 
 (define run-tree
   (function (tree) ((compile-code (translate-program tree)))))
@@ -60,6 +64,8 @@
 (run-program calculus-source)
 (run-program simplify-source)
 (run-program integrals-source)
+(run-program series-source)
+(run-program transforms-source)
 (set is-loading-library false)
 (set requires-complete-docs false)
 

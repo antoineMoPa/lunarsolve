@@ -119,12 +119,13 @@
 (define variadic-names '(plot plot_complex fractal gcd pgcd lcm ppcm automaton life
                        ket tensor controlled circuit circuit_state
                        probe sine square schematic scope transfer constellation random_bits add_noise
-                       sum product mean min max range bode filter butter))
+                       sum product mean min max range bode filter butter pzmap zeros
+                       fzero integral ode plot_points))
 
 (define translate-call
   (function (callee arguments)
     ; derive(1/x) and integrate(1/x) leave out the variable when there is only one.
-    (if (and (or (= callee 'derive) (= callee 'integrate)) (= (count-items arguments) 1))
+    (if (and (or (= callee 'derive) (= callee 'integrate) (= callee 'partfrac)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
     ; solve(x^2 == 4) finds the unknown itself.
     (if (and (= callee 'solve) (= (count-items arguments) 1))

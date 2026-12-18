@@ -149,23 +149,46 @@
 
 ; ---- Frequencies ----
 
+; The roots of a polynomial given from the power 0 up, as (real imaginary) pairs of numbers.
+(define find-polynomial-roots
+  (function (coefficients)
+    (if (< (count-items coefficients) 2) '()
+        (map-items clean-root-noise
+          (polynomial-roots (reverse-items coefficients) (map-items (function (c) 0) coefficients))))))
+
+; Double roots come out a little apart: -1 +- 0.000000006*i. Parts under a millionth of the
+; root's size become 0.
+(define clean-root-noise
+  (function (root)
+    (define size (+ (take-absolute-value (first root)) (take-absolute-value (get-second root))))
+    (define tiny (* size (/ 1 1000000)))
+    (list (if (< (take-absolute-value (first root)) tiny) 0 (first root))
+          (if (< (take-absolute-value (get-second root)) tiny) 0 (get-second root)))))
+
+; (zeros poles): analog ones in the s-plane, digital ones in the z-plane. A polynomial of z^-1,
+; b0 + b1*z^-1 + ..., has the roots of b0*z^n + b1*z^(n-1) + ...: the same list, read highest first.
+(define find-system-roots
+  (function (system)
+    (if (= (system-kind system) 'digital)
+        (list (find-polynomial-roots (reverse-items (system-numerator system)))
+              (find-polynomial-roots (reverse-items (system-denominator system))))
+        (list (find-polynomial-roots (system-numerator system))
+              (find-polynomial-roots (system-denominator system))))))
+
+(define measure-root-size
+  (function (root)
+    (floats-get (floats-map '(sqrt (+ (^ x 2) (^ y 2))) '(x y) (floats (first root)) (floats (get-second root))) 0)))
+
 ; The frequencies in Hz of the poles and zeros of an analog system, without 0.
 (define find-corner-frequencies
   (function (system)
     (if (= (system-kind system) 'digital) '()
         (do
-          (define find-sizes
-            (function (coefficients)
-              (if (< (count-items coefficients) 2) '()
-                  (map-items
-                    (function (root) (/ (floats-get (floats-map '(sqrt (+ (^ x 2) (^ y 2))) '(x y)
-                                                                (floats (first root)) (floats (get-second root))) 0)
-                                        two-pi))
-                    (polynomial-roots (reverse-items coefficients) (map-items (function (c) 0) coefficients))))))
+          (define roots (find-system-roots system))
           (define sizes
             (keep-items (function (size) (> size (/ 1 1000000000000)))
-                        (join-lists (find-sizes (system-numerator system))
-                                    (find-sizes (system-denominator system)))))
+                        (map-items (function (root) (/ (measure-root-size root) two-pi))
+                                   (join-lists (first roots) (get-second roots)))))
           ; A double pole, or a pair of complex poles, is one corner.
           (fold-items
             (function (kept size)
@@ -199,7 +222,7 @@
             (do (define top (find-decade-below (/ (system-rate system) 2)))
                 (include (- top 3) (+ top 1)))
             (map-items (function (corner) (do (define decade (find-decade-below corner))
-                                              (include (- decade 2) (+ decade 2))))
+                                              (include (- decade 2) (+ decade 3))))
                        (find-corner-frequencies system))))
       systems)
     (if (= low nothing) (list -1 3) (list low high))))
@@ -231,8 +254,17 @@
    ("low, high" "optional: the frequency range in Hz. Otherwise two decades around the corners"))
   "unknown s; bode(1/(s/100 + 1), 1/(s^2/10000 + s/100 + 1))")
 
-(define math:bode
-  (function (arguments)
+(define math:bode (function (arguments) (build-bode-picture arguments "bode")))
+
+(document 'pzmap "Signal" "pzmap(systems...)" "The poles (x) and zeros (o) of systems: in the s-plane for H(s) and circuits, in the z-plane with its unit circle for digital filters. The Bode plot is one click away."
+  '(("systems..." "like bode: formulas H(s), a circuit and its output node, or digital filters [b, a, rate]"))
+  "unknown s; pzmap((s + 1)/(s^2 + s + 4))")
+
+(define math:pzmap (function (arguments) (build-bode-picture arguments "pz")))
+
+; view: "bode" or "pz", what the page shows first.
+(define build-bode-picture
+  (function (arguments view)
     (define systems '())
     (define circuit nothing)
     (while (and (not (is-empty arguments)) (not (is-number (first arguments))))
@@ -266,15 +298,33 @@
         (function (system)
           (define kept (keep-below-nyquist system frequencies))
           (define response (compute-system-response system kept))
+          (define roots (find-system-roots system))
           (list 'json-object "label" (system-label system) "frequencies" kept
                 "magnitude" (first response) "phase" (get-second response)
-                "corners" (find-corner-frequencies system)))
+                "corners" (find-corner-frequencies system)
+                "plane" (if (= (system-kind system) 'digital) "z" "s")
+                "zeros" (first roots) "poles" (get-second roots)))
         systems))
     (list 'picture
-      (list 'json-object "kind" "bode"
+      (list 'json-object "kind" "bode" "view" view
             "schematic" (if (= circuit nothing) nothing (get-second (build-schematic-picture circuit)))
             "systems" described
-            "text" (describe-bode-text systems described)))))
+            "text" (if (= view "pz") (describe-roots-text systems) (describe-bode-text systems described))))))
+
+; "pzmap, in lunarsolve --web: 1/(s + 1): poles -1"
+(define describe-roots-text
+  (function (systems)
+    (define describe-roots
+      (function (roots)
+        (if (is-empty roots) "none"
+            (join-with ", " (map-items (function (root) (format-math (approximate-formula (build-complex-number (first root) (get-second root)) 6))) roots)))))
+    (join-texts "pzmap, in lunarsolve --web: "
+      (join-with "; "
+        (map-items
+          (function (system)
+            (define roots (find-system-roots system))
+            (join-texts (system-label system) ": zeros " (describe-roots (first roots)) ", poles " (describe-roots (get-second roots))))
+          systems)))))
 
 ; log10 of a positive number, as a float number.
 (define log-ten
@@ -295,3 +345,40 @@
                         (if (is-empty corners) ""
                             (join-texts ", corners " (join-with ", " (map-items (function (c) (format-engineering c "Hz")) corners))))))
           described)))))
+
+; ---- Poles and zeros, exact ----
+
+; (numerator denominator unknown) of a fraction of polynomials of one unknown.
+(define split-system-fraction
+  (function (name formula)
+    (define unknowns (list-variables formula))
+    (if (not (= (count-items unknowns) 1))
+        (fail name "needs a formula of one unknown, like 1/(s + 1)"))
+    (define parts (get-list-items (math:split_fraction (math:simplify formula))))
+    (list (first parts) (get-second parts) (first unknowns))))
+
+(document 'poles "Signal" "poles(H)" "The values of s where H(s) is infinite: the roots of its denominator, exact when solve finds them."
+  '(("H" "a fraction of polynomials of one unknown, like transfer(rc, \"out\")"))
+  "unknown s; poles(1/(s^2 + 3s + 2))")
+
+(define math:poles
+  (function (formula)
+    (define parts (split-system-fraction "poles" formula))
+    (build-list (solve-formula (get-second parts) (get-third parts)))))
+
+; zeros(rows, columns) stays the matrix of zeros of matrices.lisp.
+(define build-zero-matrix math:zeros)
+
+(document 'zeros "Matrices" "zeros(rows, columns) or zeros(H)" "A matrix of zeros. With one formula H(s): the values of s where H(s) is 0, the roots of its numerator."
+  '(("rows, columns" "the size of the matrix")
+   ("H" "or a fraction of polynomials of one unknown"))
+  "zeros(2, 3)")
+
+(define math:zeros
+  (function (arguments)
+    (if (= (count-items arguments) 2) (build-zero-matrix (first arguments) (get-second arguments))
+    (if (= (count-items arguments) 1)
+        (do
+          (define parts (split-system-fraction "zeros" (first arguments)))
+          (build-list (solve-formula (first parts) (get-third parts))))
+        (fail "write zeros(rows, columns) for a matrix, or zeros(H) for the roots of a numerator")))))

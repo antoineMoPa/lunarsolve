@@ -98,10 +98,12 @@ export interface BodeSystem {
   label: string; frequencies: number[]; magnitude: (number | null)[]; phase: (number | null)[];
   /** The frequencies of its poles and zeros, in Hz. */
   corners: number[];
+  /** "s" for H(s) and circuits, "z" for digital filters: where its poles and zeros lie, as [real, imaginary]. */
+  plane: "s" | "z"; zeros: [number, number][]; poles: [number, number][];
 }
 
 /** bode(...): circuits and digital filters on one log frequency axis, with the schematic of the first circuit. */
-export interface BodeDescription { kind: "bode"; schematic: SchematicDescription | null; systems: BodeSystem[] }
+export interface BodeDescription { kind: "bode"; view: "bode" | "pz"; schematic: SchematicDescription | null; systems: BodeSystem[] }
 
 export type Output =
   | { kind: "text"; text: string }

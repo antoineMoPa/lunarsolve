@@ -132,8 +132,35 @@ function integrate_fraction(formula, x)
     result = top[1]*ln(abs(x + bottom[2]/bottom[1]))/bottom[1]
   elseif length(bottom) == 3
     result = integrate_over_quadratic(top, bottom, x)
+  elseif are_all_numbers(top) and are_all_numbers(bottom)
+    result = integrate_split_fraction(build_polynomial(top, x)/build_polynomial(bottom, x), x)
   end
   return add_results(integrate_polynomial(whole, x), result)
+end
+
+## internal
+## True when every item of the list is a number.
+function are_all_numbers(list)
+  for value in list
+    if not is_number(value)
+      return false
+    end
+  end
+  return true
+end
+
+## internal
+## Integrates a fraction of polynomials with a denominator of degree 3 or more, by partial fractions.
+function integrate_split_fraction(formula, x)
+  result = 0
+  for term in partfrac(formula, x)
+    found = find_integral(simplify(term), x, 1)
+    if found == nothing
+      return nothing
+    end
+    result = result + found
+  end
+  return result
 end
 
 ## internal

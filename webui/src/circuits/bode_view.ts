@@ -1,10 +1,14 @@
 // What bode(...) shows: the gain and phase of circuits and digital filters on one log frequency axis,
-// a chip per system to hide it, and a cursor that reads every system at the pointer.
+// a chip per system to hide it, and a cursor that reads every system at the pointer. pzmap(...) opens the same
+// view on the poles and zeros; a switch goes between both.
 
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { BodeDescription } from "../engine/engine_client.ts";
 import { drawBode, drawBodeCursor, measureBodeLayout, type BodeTrace } from "./bode_drawing.ts";
+import { drawPoleZeroMaps } from "./pz_drawing.ts";
 import { getChannelColor } from "./scope_drawing.ts";
+
+type BodePicture = "bode" | "pz";
 
 const MAXIMUM_WIDTH = 720;
 const HEIGHT_PER_WIDTH = 0.72;
@@ -17,12 +21,16 @@ export class BodeView {
   private width = 0;
   private height = 0;
   private pointerX: number | null = null;
+  private picture: BodePicture;
+  private readonly pictureButtons = new Map<BodePicture, HTMLButtonElement>();
 
   constructor(private readonly bode: BodeDescription) {
     this.systemsOn = bode.systems.map(() => true);
+    this.picture = bode.view === "pz" ? "pz" : "bode";
     const count = bode.systems.length;
     const head = createElement("div", { class: "plot-head scope-head" },
-      createElement("span", { class: "plot-item" }, `bode · ${count} system${count === 1 ? "" : "s"}`),
+      createElement("span", { class: "plot-item" }, `${count} system${count === 1 ? "" : "s"}`),
+      this.createPictureSwitch(),
       this.createSystemChips());
     const screen = createElement("div", { class: "scope-screen" }, this.canvas);
     this.element = createElement("div", { class: "scope bode" }, head, screen);
@@ -42,6 +50,26 @@ export class BodeView {
 
   stopBode(): void {
     this.resizeObserver.disconnect();
+  }
+
+  /** Bode plot or pole-zero map. */
+  private createPictureSwitch(): HTMLElement {
+    const segments = createElement("div", { class: "scope-segments" });
+    for (const [picture, label] of [["bode", "Bode"], ["pz", "Poles & zeros"]] as const) {
+      const button = createButton(label, "scope-segment", () => {
+        this.picture = picture;
+        this.updatePictureButtons();
+        this.drawPicture();
+      }, label === "Bode" ? "Bode plot" : "Poles and zeros");
+      this.pictureButtons.set(picture, button);
+      segments.append(button);
+    }
+    this.updatePictureButtons();
+    return segments;
+  }
+
+  private updatePictureButtons(): void {
+    for (const [picture, button] of this.pictureButtons) button.setAttribute("aria-pressed", String(picture === this.picture));
   }
 
   /** A chip per system, in its color: a click hides or shows it. */
@@ -87,9 +115,14 @@ export class BodeView {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.fillStyle = "#101318";
     context.fillRect(0, 0, this.width, this.height);
-    // The axes keep the scale of every system, so hiding one does not move the others.
-    const layout = measureBodeLayout(this.width, this.height, this.bode.systems.map((system, index) => ({ index, system })));
     const traces = this.listShownTraces();
+    const all = this.bode.systems.map((system, index) => ({ index, system }));
+    if (this.picture === "pz") {
+      drawPoleZeroMaps(context, this.width, this.height, all, traces);
+      return;
+    }
+    // The axes keep the scale of every system, so hiding one does not move the others.
+    const layout = measureBodeLayout(this.width, this.height, all);
     drawBode(context, layout, traces);
     const x = this.pointerX;
     if (x !== null && x >= layout.gain.x && x <= layout.gain.x + layout.gain.width) drawBodeCursor(context, layout, traces, x);

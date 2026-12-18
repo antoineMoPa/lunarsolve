@@ -90,6 +90,9 @@ det(m)                     # -2
 inverse(m)                 # [[-2, 1], [3/2, -1/2]]
 solve(m, [5, 6])           # [-4, 9/2]
 det([[a, b], [c, d]])      # a*d - b*c   (with unknown a, b, c, d)
+eigenvalues([[2, 1], [1, 2]])    # [1, 3]. Also charpoly(m, x), nullspace(m)
+eigenvectors([[2, 1], [1, 2]])   # [[1, [[-1, 1]]], [3, [[1, 1]]]]: [value, [vectors]]
+expm([[0, t], [-t, 0]])          # e^m: [[cos(t), sin(t)], [-sin(t), cos(t)]] (unknown t)
 
 # Plots, in lunarsolve --web
 plot(sin(x), x/3)          # or a list: plot([sin(x), x/3])
@@ -140,6 +143,13 @@ back = demodulate(add_noise(wave, 0.2), 32, 2)    # psk_bits(back, 4) gives the 
 constellation(back)        # I across, Q up. eye(signal, 32): the eye diagram
 voltage_source("tx", 0, samples(wave, 32000))     # feeds a wave into a circuit
 
+# Series and transforms
+taylor(sin(x), x, 0, 5)    # x^5/120 - x^3/6 + x
+partfrac(1/(x^3 + 1))      # [1/(3*(x + 1)), (-x/3 + 2/3)/(x^2 - x + 1)]: a list, its sum is the fraction
+laplace(sin(3t), t, s)     # 3/(s^2 + 9). ilaplace(1/(s^2 + 3s + 2), s, t) is exp(-t) - exp(-2*t)
+desolve([1, 3, 2], 1, [0, 0], t)   # y'' + 3y' + 2y = 1 from y(0) = y'(0) = 0
+poles(1/(s^2 + 3s + 2))    # [-2, -1]. zeros(H) too, and pzmap(H) draws them
+
 # Bode plots and digital filters, in lunarsolve --web (frequencies in Hz)
 bode(rc, "out")            # gain in dB and phase against a log frequency axis, beside the circuit
 f = butter(2, 100, 8000)   # [b, a, 8000]: a Butterworth low-pass, -3 dB at 100 Hz. Also "high"
@@ -149,6 +159,13 @@ filter(f, signal)          # runs it. bode(500/(s + 500), f) draws the circuit a
 sum([1, 2, 3])             # 6, also product, mean, median, min, max, cumsum, differences
 sort([3, 1, 2])            # [1, 2, 3], also reverse
 linspace(0, 1, 5)          # [0, 1/4, 1/2, 3/4, 1]. range(1, 10, 3) is [1, 4, 7, 10]
+
+# Numeric methods: decimals when exact math gives up
+fzero(cos(x) == x, 0, 1)   # 0.7390851332, where it changes sign. fzero(x^5 - x - 1, 1): Newton from 1
+integral(exp(-x^2), 0, 1)  # 0.7468241328
+unknown t, y
+ode(-2y + sin(t), 1, 0, 5) # 101 rows [t, y], y' = -2y + sin(t) from y(0) = 1. plot_points draws them
+ode([v, -sin(x)], [2, 0], 0, 20, [x, v])   # a pendulum: rows [t, x, v] (with unknown v)
 
 # Activation functions (exact on numbers, item by item on lists)
 relu(-3)                   # 0
