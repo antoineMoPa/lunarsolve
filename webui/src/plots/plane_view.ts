@@ -76,8 +76,15 @@ export class PlaneView {
     // The vertical axis again, over the horizontal grid lines.
     if (this.x[0] < 0 && this.x[1] > 0) strokeLine(AXIS_COLOR, alignToPixel(this.locateX(0)), 0, alignToPixel(this.locateX(0)), height);
 
+    this.drawTickLabels(context, LABEL_COLOR, topSpace);
+  }
+
+  drawTickLabels(context: CanvasRenderingContext2D, color: string, topSpace = 12): void {
+    const { width, height } = this.size;
+    const ticksX = listTicks(this.x, width / 65);
+    const ticksY = listTicks(this.y, height / 45);
     context.font = LABEL_FONT;
-    context.fillStyle = LABEL_COLOR;
+    context.fillStyle = color;
     context.textAlign = "center";
     context.textBaseline = "bottom";
     for (const { value, label } of ticksX) {
@@ -93,8 +100,8 @@ export class PlaneView {
   }
 
   /** The name of the vertical axis is null where its values have none. */
-  drawAxisNames(context: CanvasRenderingContext2D, nameX: string, nameY: string | null): void {
-    context.fillStyle = LABEL_COLOR;
+  drawAxisNames(context: CanvasRenderingContext2D, nameX: string, nameY: string | null, color: string = LABEL_COLOR): void {
+    context.fillStyle = color;
     context.font = `italic ${LABEL_FONT}`;
     context.textAlign = "right";
     context.textBaseline = "bottom";

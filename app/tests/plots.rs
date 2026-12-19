@@ -22,7 +22,7 @@ fn sample_first_item(plot: &mut Plot) -> Shape {
 fn sample_line(source: &str) -> Vec<[f64; 2]> {
     match sample_first_item(&mut run_plot(source).unwrap()) {
         Shape::Line(points) | Shape::Segments(points) => points,
-        Shape::Mesh(_) => panic!("{source} is a mesh"),
+        _ => panic!("{source} is not a line"),
     }
 }
 
@@ -222,7 +222,7 @@ fn sample_line_at(plot: &mut Plot, time: f64) -> Vec<[f64; 2]> {
     let ranges = plot.ranges.clone();
     match plot.sample_item(0, &ranges, time).unwrap() {
         Shape::Line(points) | Shape::Segments(points) => points,
-        Shape::Mesh(_) => panic!("a mesh"),
+        _ => panic!("not a line"),
     }
 }
 
@@ -275,4 +275,71 @@ fn fits_the_ranges_to_the_whole_animation() {
     assert!(plot.ranges[0].end >= 3.0, "{:?}", plot.ranges);
     let plot = run_plot("plot(10*sin(x) + t*50, -3, 3, t, 0, 1)").unwrap();
     assert!(plot.ranges[1].end >= 55.0, "{:?}", plot.ranges);
+}
+
+fn sample_values(source: &str) -> (Vec<usize>, Vec<f32>) {
+    match sample_first_item(&mut run_plot(source).unwrap()) {
+        Shape::Grid(grid) => (grid.sides, grid.values),
+        _ => panic!("{source} is not a grid"),
+    }
+}
+
+#[test]
+fn chooses_the_kind_of_heat_map() {
+    for (source, kind, axes) in [
+        ("heatmap(x*y)", PlotKind::Heatmap, "x y"),
+        ("heatmap(sin(a), -1, 1)", PlotKind::Heatmap, "a x"),
+        ("heatmap(x*y*z)", PlotKind::Volume, "x y z"),
+        ("heatmap(x, x^2 + y^2 + z^2 == 1)", PlotKind::Surfaces, "x y z"),
+        ("unknown theta, phi; plot_spherical(cos(theta))", PlotKind::Spherical, "x y z"),
+    ] {
+        let plot = run_plot(source).unwrap();
+        assert_eq!(plot.kind, kind, "{source}");
+        assert_eq!(plot.axis_names.join(" "), axes, "{source}");
+        assert!(plot.color_range.is_some(), "{source}");
+    }
+    assert!(run_plot("plot(x*y)").unwrap().color_range.is_none());
+}
+
+#[test]
+fn samples_heat_maps_with_the_first_axis_fastest() {
+    let (sides, values) = sample_values("heatmap(x + 10y, x, 0, 1, y, 0, 2)");
+    assert_eq!(values.len(), sides[0] * sides[1]);
+    assert_eq!((values[0], values[sides[0] - 1], values[values.len() - 1]), (0.0, 1.0, 21.0));
+    let (sides, values) = sample_values("heatmap(x + 10y + 100z, 0, 1)");
+    assert_eq!(values.len(), sides[0] * sides[1] * sides[2]);
+    assert_eq!((values[sides[0] - 1], values[values.len() - 1]), (1.0, 111.0));
+}
+
+#[test]
+fn colors_keep_small_peaks_but_not_spikes() {
+    let peak = run_plot("heatmap(exp(-x^2 - y^2 - z^2))").unwrap().color_range.unwrap();
+    assert!(peak.end > 0.9, "{peak:?}");
+    let spike = run_plot("heatmap(1/(x^2 + y^2), -1, 1)").unwrap().color_range.unwrap();
+    assert!(spike.end < 100.0, "{spike:?}");
+    let moving = run_plot("heatmap(t*x, -1, 1, t, 0, 3)").unwrap().color_range.unwrap();
+    assert_eq!((moving.start, moving.end), (-3.0, 3.0));
+}
+
+#[test]
+fn colors_surfaces_by_value() {
+    let mesh = sample_mesh("heatmap(x + y, x^2 + y^2 + z^2 == 1)");
+    assert_eq!(mesh.values.len(), mesh.positions.len());
+    assert!(mesh.positions.iter().zip(&mesh.values).all(|([x, y, _], value)| (x + y - value).abs() < 1e-5));
+}
+
+#[test]
+fn places_spherical_plots_around_the_origin() {
+    // cos(theta) is z/r, and the radius abs(cos(theta)) gives two balls of diameter 1.
+    let mesh = sample_mesh("unknown theta; plot_spherical(cos(theta))");
+    for ([x, y, z], value) in mesh.positions.iter().zip(&mesh.values) {
+        assert!((x * x + y * y + z * z - z.abs()).abs() < 1e-5);
+        assert!((value.signum() - z.signum()).abs() < 1e-5 || z.abs() < 1e-5);
+    }
+    // The normals of a ball point away from the origin.
+    let ball = sample_mesh("unknown theta; plot_spherical(cos(theta), 1)");
+    for (position, normal) in ball.positions.iter().zip(&ball.normals) {
+        let along: f32 = position.iter().zip(normal).map(|(a, b)| a * b).sum();
+        assert!(along > 0.999, "{position:?} {normal:?}");
+    }
 }

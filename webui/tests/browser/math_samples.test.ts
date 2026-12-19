@@ -8,7 +8,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright-core";
 
-import { CALCULUS_SAMPLES, FINANCE_SAMPLES, STRUCTURE_SAMPLES } from "../../src/samples/math_samples.ts";
+import { CALCULUS_SAMPLES, FINANCE_SAMPLES, HEATMAP_SAMPLES, STRUCTURE_SAMPLES } from "../../src/samples/math_samples.ts";
 
 const program = fileURLToPath(new URL("../../../target/release/lunarsolve", import.meta.url));
 let server: ChildProcess | undefined;
@@ -39,7 +39,7 @@ after(async () => {
   server?.kill();
 });
 
-for (const { group, title, source } of [...CALCULUS_SAMPLES, ...STRUCTURE_SAMPLES, ...FINANCE_SAMPLES]) {
+for (const { group, title, source } of [...CALCULUS_SAMPLES, ...STRUCTURE_SAMPLES, ...FINANCE_SAMPLES, ...HEATMAP_SAMPLES]) {
   test(`${group}: ${title}`, async () => {
     await page.getByRole("button", { name: "Remove every cell" }).click();
     await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);

@@ -631,6 +631,7 @@
   expand((x + 1)^3)
   plot(sin(x), cos(x))        graph, in lunarsolve --web. A range: plot(sin(x), -5, 5)
   plot(x^2 + y^2 + z^2 == 4)  surface of an equation
+  heatmap(x*y)                colors for the values. With 3 unknowns, a cloud, a surface or cuts
   plot_complex(z^2 - 1)       colors of a complex formula. fractal(z^2 + c): Mandelbrot set
   f(n) = n^2 + 1              your own function
   f(5)

@@ -155,6 +155,71 @@ test("draws surfaces", async () => {
   }
 });
 
+test("draws heat maps, reads their values and shows a volume", async () => {
+  const flat = await runSource("heatmap(x*y, -2, 2)");
+  await flat.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  assert.ok((await countCanvasColors(flat)) > 200);
+  assert.ok((await flat.locator(".color-bar-labels span").count()) >= 3);
+  const map = (await flat.locator("canvas").boundingBox())!;
+  assert.ok(Math.abs(map.width - map.height) < 2, "equal ranges make a square");
+  await page.mouse.move(map.x + map.width * 0.75, map.y + map.height * 0.25);
+  await page.waitForTimeout(100);
+  const readings = (await flat.locator(".plot-tooltip-row strong").allTextContents()).map(Number);
+  assert.ok(Math.abs(readings[2]! - readings[0]! * readings[1]!) < 0.01, readings.join(" "));
+  await takeScreenshot("heatmap");
+
+  const volume = await runSource("heatmap(x*y*z)");
+  await volume.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const readPicture = () => volume.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const readMode = (cell: Locator) => cell.locator(".plot-modes [aria-pressed=true]").textContent();
+  assert.equal(await readMode(volume), "cloud", "the middle cuts of x*y*z are empty");
+  await volume.getByRole("button", { name: "Three cuts" }).click();
+  await page.waitForTimeout(200);
+  assert.equal(await volume.locator(".plot-cut:visible").count(), 3);
+  const cuts = await readPicture();
+  await volume.getByLabel("Cut along x").fill("0.2");
+  await page.waitForTimeout(200);
+  assert.notEqual(await readPicture(), cuts, "the slider moves the cut");
+  await takeScreenshot("volume_cuts");
+  await volume.getByRole("button", { name: "A solid" }).click();
+  await page.waitForTimeout(200);
+  const solid = await readPicture();
+  assert.ok((await countCanvasColors(volume)) > 200);
+  await takeScreenshot("volume_surface");
+  const space = (await volume.locator("canvas").boundingBox())!;
+  await page.mouse.move(space.x + space.width * 0.53, space.y + space.height * 0.4);
+  await page.waitForTimeout(100);
+  const spot = (await volume.locator(".plot-tooltip-row strong").allTextContents()).map((text) => Number(text.replace("−", "-")));
+  assert.ok(Math.abs(spot[0]! * spot[1]! * spot[2]! - spot[3]!) < 2, spot.join(" "));
+  await volume.getByLabel("Level of the surface").fill("0.8");
+  await page.waitForTimeout(200);
+  const smaller = await readPicture();
+  assert.notEqual(smaller, solid, "the slider moves the surface");
+  await volume.getByRole("button", { name: "See through" }).click();
+  await page.waitForTimeout(200);
+  assert.notEqual(await readPicture(), smaller);
+  await takeScreenshot("volume_cloud");
+
+  const orbital = await runSource("heatmap(z*exp(-sqrt(x^2 + y^2 + z^2)), -8, 8)");
+  await page.waitForTimeout(500);
+  assert.equal(await readMode(orbital), "cloud", "an orbital fades out before the sides");
+  const waves = await runSource("heatmap(sin(x)*cos(y) + sin(y)*cos(z) + sin(z)*cos(x))");
+  await page.waitForTimeout(500);
+  assert.equal(await readMode(waves), "cuts", "waves fill the box");
+
+  const ball = await runSource("unknown theta, phi; plot_spherical(cos(theta), 1)");
+  await ball.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const box = (await ball.locator("canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.4);
+  await page.waitForTimeout(100);
+  const [, , z, value] = (await ball.locator(".plot-tooltip-row strong").allTextContents()).map((text) => Number(text.replace("−", "-")));
+  assert.ok(Math.abs(z! - value!) < 0.01, `${z} ${value}`);
+  await takeScreenshot("spherical");
+});
+
 /** A 64 by 64 gray PNG: a white ring on a dark gradient. */
 function writeRingPng(path: string): void {
   const size = 64;

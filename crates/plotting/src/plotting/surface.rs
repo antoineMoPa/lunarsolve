@@ -8,6 +8,8 @@ pub struct Mesh {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub triangles: Vec<[u32; 3]>,
+    /// What the color of each vertex shows. Empty for a surface of one color.
+    pub values: Vec<f32>,
 }
 
 const NO_VERTEX: u32 = u32::MAX;

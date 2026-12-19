@@ -10,6 +10,18 @@ export const CALCULUS_SAMPLES: Sample[] = [
   { group: "Calculus", title: "The largest box from a sheet", source: "# Cut squares of side x from the corners of a 10 by 16 sheet, then fold\nunknown x\nvolume = x*(10 - 2x)*(16 - 2x)\nplot(volume, 0, 5)\nmaximize(volume, x, interval(0, 5))" },
 ];
 
+export const HEATMAP_SAMPLES: Sample[] = [
+  { group: "Heat maps", title: "A function and its derivatives", source: "unknown x, y\nf = x*exp(-x^2 - y^2)\nheatmap(f, -2, 2)\nheatmap(derive(f, x), -2, 2)\nheatmap(derive(f, y), -2, 2)" },
+  { group: "Heat maps", title: "Ripples that move", source: "unknown x, y, t\nheatmap(sin(x^2 + y^2 - t), -4, 4)" },
+  { group: "Heat maps", title: "Waves in a box", source: "# Move the cuts with the sliders, or switch to the surface\nunknown x, y, z\nheatmap(sin(x)*cos(y) + sin(y)*cos(z) + sin(z)*cos(x))" },
+  { group: "Heat maps", title: "Slope of a surface", source: "unknown x, y, z\nf = x*exp(-x^2 - y^2)\nslope = sqrt(derive(f, x)^2 + derive(f, y)^2)\nheatmap(slope, z == 3*f, -2, 2)" },
+  { group: "Spherical harmonics", title: "An f orbital", source: "unknown theta, phi\nY = real_harmonic(3, 2, theta, phi)\nY\nplot_spherical(Y)" },
+  { group: "Spherical harmonics", title: "On a ball", source: "unknown theta, phi\nplot_spherical(real_harmonic(5, 3, theta, phi), 1)" },
+  { group: "Spherical harmonics", title: "A ball that rings", source: "unknown theta, phi, t\nwave = real_harmonic(4, 2, theta, phi)*cos(t)\nplot_spherical(wave, 1 + wave/2)" },
+  { group: "Spherical harmonics", title: "Complex harmonic", source: "unknown theta, phi\nspherical_harmonic(2, 1, theta, phi)" },
+  { group: "Spherical harmonics", title: "Electron cloud, 3d orbital", source: "unknown x, y, z\nr = sqrt(x^2 + y^2 + z^2)\npsi = (3*z^2 - r^2)*exp(-r/3)\nheatmap(psi, -15, 15)" },
+];
+
 export const STRUCTURE_SAMPLES: Sample[] = [
   {
     group: "Probability", title: "Bell curves",

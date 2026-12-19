@@ -124,6 +124,9 @@ fn describe_plot(plot: &Plot, id: usize) -> Json {
         PlotKind::Contours => "contours",
         PlotKind::Heights => "heights",
         PlotKind::Surfaces => "surfaces",
+        PlotKind::Heatmap => "heatmap",
+        PlotKind::Volume => "volume",
+        PlotKind::Spherical => "spherical",
         PlotKind::Complex => "complex",
         PlotKind::Fractal => "fractal",
     };
@@ -147,6 +150,9 @@ fn describe_plot(plot: &Plot, id: usize) -> Json {
     let mut description = json!({
         "kind": "plot", "id": id, "shape": shape, "axes": axes, "ranges": ranges, "items": items,
     });
+    if let Some(range) = plot.color_range {
+        description["colorRange"] = json!([range.start, range.end]);
+    }
     if let Some(time) = plot.time {
         description["time"] = json!([time.start, time.end]);
     }
@@ -169,18 +175,25 @@ pub fn read_ranges(value: &Json) -> Option<Vec<Range>> {
 }
 
 /// Little endian. Lines and segments: x and y as 64-bit floats for each point.
-/// Meshes: the number of vertices and triangles, then positions and normals as 32-bit floats,
-/// then the three vertices of each triangle.
+/// Meshes: the number of vertices, triangles and colored values (one per vertex, or 0), then
+/// positions, normals and values as 32-bit floats, then the three vertices of each triangle.
+/// Grids: the number of points along each axis, then the values as 32-bit floats.
 pub fn encode_shape(shape: &Shape) -> Vec<u8> {
     match shape {
+        Shape::Grid(grid) => grid
+            .sides
+            .iter()
+            .flat_map(|side| (*side as u32).to_le_bytes())
+            .chain(grid.values.iter().flat_map(|value| value.to_le_bytes()))
+            .collect(),
         Shape::Line(points) | Shape::Segments(points) => points
             .iter()
             .flatten()
             .flat_map(|number| number.to_le_bytes())
             .collect(),
         Shape::Mesh(mesh) => {
-            let counts = [mesh.positions.len() as u32, mesh.triangles.len() as u32];
-            let vectors = mesh.positions.iter().chain(&mesh.normals).flatten();
+            let counts = [mesh.positions.len() as u32, mesh.triangles.len() as u32, mesh.values.len() as u32];
+            let vectors = mesh.positions.iter().chain(&mesh.normals).flatten().chain(&mesh.values);
             counts
                 .iter()
                 .flat_map(|count| count.to_le_bytes())

@@ -14,7 +14,7 @@ fn sample_lines(source: &str) -> Vec<Vec<[f64; 2]>> {
     (0..plot.items.len())
         .map(|index| match plot.sample_item(index, &ranges, 0.0).unwrap() {
             Shape::Line(points) | Shape::Segments(points) => points,
-            Shape::Mesh(_) => panic!("{source} is a mesh"),
+            _ => panic!("{source} is not a line"),
         })
         .collect()
 }

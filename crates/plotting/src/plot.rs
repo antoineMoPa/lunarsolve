@@ -1,5 +1,6 @@
 //! A plot that a program asked for, ready to be sampled for any visible ranges.
 
+use std::f64::consts::PI;
 use std::rc::Rc;
 
 use lunarsolve_kernels::numeric::NumericFunction;
@@ -7,8 +8,10 @@ use crate::plotting::contour::trace_contour;
 use crate::plotting::curve::sample_curve;
 use crate::plotting::fit::fit_equation;
 use crate::plotting::glsl::compile_glsl_expression;
+use crate::plotting::grid::{fit_color_range, sample_grid, Grid};
+use crate::plotting::spherical::{build_spherical_surface, list_spherical_directions};
 use crate::plotting::surface::{build_height_surface, build_implicit_surface, Mesh};
-use crate::plotting::{choose_value_range, Range};
+use crate::plotting::{choose_shown_range, choose_value_range, Range};
 use lunarsolve_vm::rational::Rational;
 use lunarsolve_vm::value::Value;
 
@@ -22,6 +25,12 @@ pub enum PlotKind {
     Heights,
     /// f(x, y, z) = 0
     Surfaces,
+    /// The color of each point of the plane is f(x, y).
+    Heatmap,
+    /// The color of each point of a box is f(x, y, z).
+    Volume,
+    /// The distance from the origin is f(theta, phi).
+    Spherical,
     /// Domain coloring of a complex formula, drawn by the graphics card.
     Complex,
     /// Escape time of a complex formula, drawn by the graphics card.
@@ -42,7 +51,26 @@ pub struct PlotItem {
     pub text: String,
     pub latex: String,
     function: NumericFunction,
+    /// Colors the surface that `function` gives.
+    color: Option<NumericFunction>,
     pub gpu: Option<GpuFormula>,
+}
+
+impl PlotItem {
+    fn set_time(&mut self, time: f64) {
+        self.function.set_time(time);
+        if let Some(color) = &mut self.color {
+            color.set_time(time);
+        }
+    }
+
+    /// Adds the value of the color formula at each vertex, if the item has one.
+    fn color_surface(&mut self, mut mesh: Mesh) -> Mesh {
+        if let Some(color) = &mut self.color {
+            mesh.values = mesh.positions.iter().map(|point| color.evaluate_at(&point.map(f64::from)) as f32).collect();
+        }
+        mesh
+    }
 }
 
 pub struct Plot {
@@ -50,6 +78,8 @@ pub struct Plot {
     /// The last name of curves and heights stands for the value of the formula.
     pub axis_names: Vec<Rc<str>>,
     pub ranges: Vec<Range>,
+    /// The values that get the two end colors, for the plots that show values as colors.
+    pub color_range: Option<Range>,
     /// The values of `t` that an animated plot loops over. None for a still plot.
     pub time: Option<Range>,
     pub items: Vec<PlotItem>,
@@ -65,12 +95,16 @@ pub enum Shape {
     /// Each pair of points is one segment.
     Segments(Vec<[f64; 2]>),
     Mesh(Mesh),
+    Grid(Grid),
 }
 
 const CURVE_STEPS: usize = 1200;
 const CONTOUR_STEPS: usize = 240;
 const SURFACE_STEPS: usize = 72;
 const HEIGHT_STEPS: usize = 140;
+const HEATMAP_STEPS: usize = 240;
+const VOLUME_STEPS: usize = 72;
+const SPHERICAL_STEPS: usize = 120;
 
 impl Plot {
     /// Reads what `plot` builds in plots.lisp:
@@ -97,19 +131,22 @@ impl Plot {
             "contours" => PlotKind::Contours,
             "heights" => PlotKind::Heights,
             "surfaces" => PlotKind::Surfaces,
+            "heatmap" => PlotKind::Heatmap,
+            "volume" => PlotKind::Volume,
+            "spherical" => PlotKind::Spherical,
             "complex" => PlotKind::Complex,
             "fractal" => PlotKind::Fractal,
             _ => return Err(invalid()),
         };
-        let axis_names: Vec<Rc<str>> = read_list(names)
+        let mut axis_names: Vec<Rc<str>> = read_list(names)
             .ok_or_else(invalid)?
             .iter()
             .map(|name| name.to_string().into())
             .collect();
         let input_count = match kind {
             PlotKind::Curves => 1,
-            PlotKind::Contours | PlotKind::Heights => 2,
-            PlotKind::Surfaces => 3,
+            PlotKind::Contours | PlotKind::Heights | PlotKind::Heatmap | PlotKind::Spherical => 2,
+            PlotKind::Surfaces | PlotKind::Volume => 3,
             PlotKind::Complex | PlotKind::Fractal => axis_names.len(),
         };
         let input_names = axis_names.get(..input_count).ok_or_else(invalid)?;
@@ -120,13 +157,16 @@ impl Plot {
                 plot_items.push(read_gpu_item(&item, input_names).ok_or_else(invalid)??);
                 continue;
             }
-            let [text, latex, formula] = &item[..] else {
-                return Err(invalid());
+            let (text, latex, formula, color) = match &item[..] {
+                [text, latex, formula] => (text, latex, formula, None),
+                [text, latex, formula, color] => (text, latex, formula, Some(color)),
+                _ => return Err(invalid()),
             };
             plot_items.push(PlotItem {
                 text: text.format_for_reading(),
                 latex: latex.format_for_reading(),
                 function: NumericFunction::compile_formula(formula, input_names)?,
+                color: color.map(|color| NumericFunction::compile_formula(color, input_names)).transpose()?,
                 gpu: None,
             });
         }
@@ -135,10 +175,14 @@ impl Plot {
             .iter()
             .map(|range| read_range(range).ok_or_else(invalid))
             .collect::<Result<_, _>>()?;
+        if kind == PlotKind::Spherical {
+            axis_names = ["x", "y", "z"].map(Rc::from).to_vec();
+        }
         let mut plot = Plot {
             kind,
             axis_names,
             ranges: given_ranges,
+            color_range: None,
             time,
             items: plot_items,
         };
@@ -149,6 +193,7 @@ impl Plot {
             plot.ranges = plot.choose_input_ranges();
         }
         plot.add_value_range();
+        plot.color_range = plot.fit_colors();
         Ok(plot)
     }
 
@@ -158,13 +203,9 @@ impl Plot {
                 start: -10.0,
                 end: 10.0,
             }],
-            PlotKind::Heights => vec![
-                Range {
-                    start: -5.0,
-                    end: 5.0
-                };
-                2
-            ],
+            PlotKind::Heights | PlotKind::Heatmap => vec![Range { start: -5.0, end: 5.0 }; 2],
+            PlotKind::Volume => vec![Range { start: -5.0, end: 5.0 }; 3],
+            PlotKind::Spherical => self.fit_around_origin(),
             PlotKind::Contours => self.fit_every_item::<2>(),
             PlotKind::Surfaces => self.fit_every_item::<3>(),
             PlotKind::Complex | PlotKind::Fractal => Vec::new(),
@@ -199,6 +240,51 @@ impl Plot {
             .collect()
     }
 
+    /// The same range for every axis, large enough for the longest radius.
+    fn fit_around_origin(&mut self) -> Vec<Range> {
+        let times = list_fitting_times(self.time);
+        let mut reach = 0.0f64;
+        for item in &mut self.items {
+            for &time in &times {
+                item.function.set_time(time);
+                for direction in list_spherical_directions(SPHERICAL_STEPS / 2) {
+                    let radius = item.function.evaluate_at(&direction).abs();
+                    if radius.is_finite() {
+                        reach = reach.max(radius);
+                    }
+                }
+            }
+        }
+        let end = if reach > 0.0 { 1.04 * reach } else { 1.0 };
+        vec![Range { start: -end, end }; 3]
+    }
+
+    /// The same colors for the whole animation. None for the plots that do not show values as colors.
+    fn fit_colors(&mut self) -> Option<Range> {
+        let mut chosen: Option<Range> = None;
+        for item in &mut self.items {
+            for time in list_fitting_times(self.time) {
+                item.set_time(time);
+                let range = match self.kind {
+                    PlotKind::Heatmap => fit_color_range(&mut item.function, &self.ranges, 48),
+                    PlotKind::Volume => fit_color_range(&mut item.function, &self.ranges, 24),
+                    PlotKind::Spherical => {
+                        let directions = [PI, 2.0 * PI].map(|end| Range { start: 0.0, end });
+                        fit_color_range(item.color.as_mut()?, &directions, 48)
+                    }
+                    PlotKind::Surfaces if item.color.is_some() => {
+                        let ranges: [Range; 3] = self.ranges.clone().try_into().ok()?;
+                        let mesh = build_implicit_surface(&mut item.function, ranges, 40);
+                        choose_shown_range(item.color_surface(mesh).values.into_iter().map(f64::from))
+                    }
+                    _ => return None,
+                };
+                chosen = Some(chosen.map_or(range, |known| known.include_value(range.start).include_value(range.end)));
+            }
+        }
+        chosen
+    }
+
     /// Curves and heights also need a range for their values.
     fn add_value_range(&mut self) {
         let mut shown: Vec<Range> = Vec::new();
@@ -231,8 +317,9 @@ impl Plot {
     /// ranges do not fit the kind of plot.
     /// An animated plot is sampled at `time`, which a still plot ignores.
     pub fn sample_item(&mut self, index: usize, ranges: &[Range], time: f64) -> Option<Shape> {
-        let function = &mut self.items.get_mut(index)?.function;
-        function.set_time(time);
+        let item = self.items.get_mut(index)?;
+        item.set_time(time);
+        let function = &mut item.function;
         Some(match (self.kind, ranges) {
             (PlotKind::Curves, &[x, ..]) => Shape::Line(sample_curve(function, x, CURVE_STEPS)),
             (PlotKind::Contours, &[x, y]) => {
@@ -245,7 +332,19 @@ impl Plot {
                 // Two more cells on each side, which the page cuts off at the box.
                 let margin = 2.0 / SURFACE_STEPS as f64;
                 let wider = [x, y, z].map(|range| range.add_margin(margin));
-                Shape::Mesh(build_implicit_surface(function, wider, SURFACE_STEPS + 4))
+                let mesh = build_implicit_surface(function, wider, SURFACE_STEPS + 4);
+                Shape::Mesh(item.color_surface(mesh))
+            }
+            (PlotKind::Heatmap, &[_, _]) => Shape::Grid(sample_grid(function, ranges, HEATMAP_STEPS)),
+            (PlotKind::Volume, &[_, _, _]) => Shape::Grid(sample_grid(function, ranges, VOLUME_STEPS)),
+            (PlotKind::Spherical, _) => {
+                let mut mesh = build_spherical_surface(function, SPHERICAL_STEPS);
+                if let Some(color) = &mut item.color {
+                    mesh.values = list_spherical_directions(SPHERICAL_STEPS)
+                        .map(|direction| color.evaluate_at(&direction) as f32)
+                        .collect();
+                }
+                Shape::Mesh(mesh)
             }
             _ => return None,
         })
@@ -297,6 +396,7 @@ fn read_gpu_item(item: &[Value], names: &[Rc<str>]) -> Option<Result<PlotItem, S
         text: text.format_for_reading(),
         latex: latex.format_for_reading(),
         function: NumericFunction::compile_formula(&nothing, &[]).ok()?,
+        color: None,
         gpu: Some(GpuFormula {
             glsl,
             iterations: iterations.unwrap_or(0).clamp(0, 5000) as u32,

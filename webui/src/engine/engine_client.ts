@@ -1,7 +1,7 @@
 // The types of the engine API (app/src/api.rs). HttpEngine and WasmEngine implement it.
 
 export type Range = [start: number, end: number];
-export type PlotShape = "curves" | "contours" | "heights" | "surfaces" | "complex" | "fractal";
+export type PlotShape = "curves" | "contours" | "heights" | "surfaces" | "heatmap" | "volume" | "spherical" | "complex" | "fractal";
 
 export interface FormulaText { text: string; latex: string }
 
@@ -15,6 +15,8 @@ export interface PlotDescription {
   axes: string[];
   ranges: Range[];
   items: ShaderFormula[];
+  /** The values that get the two end colors, for plots that show values as colors. */
+  colorRange?: Range;
   /** The values of `t` of an animated plot. */
   time?: Range;
   /** The GLSL functions of the complex plots. */
@@ -171,7 +173,11 @@ export interface SymbolDoc {
   example: string;
 }
 
-export interface Mesh { positions: Float32Array; normals: Float32Array; triangles: Uint32Array }
+/** `values` has one number per vertex, for its color. It is empty for a surface of one color. */
+export interface Mesh { positions: Float32Array; normals: Float32Array; values: Float32Array; triangles: Uint32Array }
+
+/** The values at every point of a regular grid, the first axis fastest. NaN where there is none. */
+export interface Grid { sides: number[]; values: Float32Array }
 
 /** The engine forgot the session, for example after a restart. */
 export class SessionEndedError extends Error {}
@@ -180,6 +186,8 @@ export class SessionEndedError extends Error {}
 export interface PlotSource {
   sampleLine(item: number, ranges: Range[], time?: number): Promise<Float64Array>;
   sampleMesh(item: number, ranges: Range[], time?: number): Promise<Mesh>;
+  /** For heatmap (2 ranges) and volume (3 ranges). */
+  sampleGrid(item: number, ranges: Range[], time?: number): Promise<Grid>;
 }
 
 /** What /api/sample takes, besides the session. A new field (like the time) goes here. */
@@ -208,15 +216,21 @@ export function createPlotSourceFrom(sampleBytes: (request: SampleRequest) => Pr
   return {
     sampleLine: async (item, ranges, time) => new Float64Array(await sampleBytes({ plot, item, ranges, time })),
     sampleMesh: async (item, ranges, time) => readMesh(await sampleBytes({ plot, item, ranges, time })),
+    sampleGrid: async (item, ranges, time) => readGrid(await sampleBytes({ plot, item, ranges, time }), ranges.length),
   };
 }
 
 function readMesh(bytes: ArrayBuffer): Mesh {
-  const [vertexCount = 0, triangleCount = 0] = new Uint32Array(bytes, 0, 2);
+  const [vertexCount = 0, triangleCount = 0, valueCount = 0] = new Uint32Array(bytes, 0, 3);
   const vectorBytes = vertexCount * 12;
   return {
-    positions: new Float32Array(bytes, 8, vertexCount * 3),
-    normals: new Float32Array(bytes, 8 + vectorBytes, vertexCount * 3),
-    triangles: new Uint32Array(bytes, 8 + 2 * vectorBytes, triangleCount * 3),
+    positions: new Float32Array(bytes, 12, vertexCount * 3),
+    normals: new Float32Array(bytes, 12 + vectorBytes, vertexCount * 3),
+    values: new Float32Array(bytes, 12 + 2 * vectorBytes, valueCount),
+    triangles: new Uint32Array(bytes, 12 + 2 * vectorBytes + 4 * valueCount, triangleCount * 3),
   };
+}
+
+function readGrid(bytes: ArrayBuffer, axisCount: number): Grid {
+  return { sides: [...new Uint32Array(bytes, 0, axisCount)], values: new Float32Array(bytes, 4 * axisCount) };
 }

@@ -1,6 +1,6 @@
 // Every sample runs alone: it declares its own unknowns and functions.
 
-import { CALCULUS_SAMPLES, FINANCE_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
+import { CALCULUS_SAMPLES, FINANCE_SAMPLES, HEATMAP_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
 
 export interface Sample {
   group: string;
@@ -124,6 +124,7 @@ draw(k, tangents(p, k), p, c)`,
   { group: "Plots", title: "Circle", source: "unknown x, y\nplot(x^2 + y^2 == 4)" },
   { group: "Plots", title: "Surface", source: "unknown x, y\nplot(x*y^2)" },
   { group: "Plots", title: "Sphere", source: "unknown x, y, z\nplot(x^2 + y^2 + z^2 == 4)" },
+  ...HEATMAP_SAMPLES,
 
   { group: "Animated (t)", title: "Moving wave", source: "unknown x, t\nplot(sin(2x + t), sin(x - t)/2, -5, 5)" },
   { group: "Animated (t)", title: "Breathing circle", source: "unknown x, y, t\nplot(x^2 + y^2 == 2 + sin(t), t, 0, 6.28)" },

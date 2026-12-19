@@ -163,6 +163,20 @@ plot(x^2 + y^2 == 4)       # a circle
 plot(x*y)                  # a surface, z = x*y
 unknown z
 plot(x^2 + y^2 + z^2 == 4) # a sphere
+
+# Heat maps: the color is the value. Point at the map to read it
+heatmap(x*exp(-x^2 - y^2), -2, 2)
+heatmap(x*y*z)                          # 3 unknowns: a cloud, a surface or cuts, with sliders
+heatmap(y, z == x^2 - y^2, -2, 2)       # colors a surface
+
+# Spherical harmonics, exact. theta goes down from the z axis, phi around it
+unknown theta, phi
+spherical_harmonic(1, 0, theta, phi)    # sqrt(3)*sqrt(1/pi)*cos(theta)/2
+plot_spherical(real_harmonic(3, 2, theta, phi))      # an f orbital
+plot_spherical(real_harmonic(3, 2, theta, phi), 1)   # the same values on a ball
+legendre(3, x)                          # 5*x^3/2 - 3*x/2
+
+# Complex plots
 unknown z, c
 plot_complex((z^2 - 1)/(z^2 + z + 1))   # domain coloring, drawn by the GPU
 fractal(z^2 + c)                        # the Mandelbrot set
