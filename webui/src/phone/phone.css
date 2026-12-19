@@ -1,0 +1,64 @@
+/* The chat of a phone. phone_layout.ts sets body.phone. */
+.enter-button, .file-menu-button, .hint-phone { display: none; }
+.file-actions { display: contents; }
+
+.phone { overflow: hidden; overscroll-behavior: none; }
+.phone-chat { position: relative; flex: 1; min-height: 0; display: flex; }
+.phone .top-bar { position: relative; z-index: 5; gap: 4px; padding: 6px max(10px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left)); border: 0; background: var(--bg); }
+.phone .app-name { font-size: 16px; }
+.phone .top-bar .button { min-height: 36px; padding: 0 11px; border: 0; background: none; font-size: 14px; }
+.phone .file-menu-button { display: block; order: 1; }
+.phone .file-actions { display: none; }
+.phone .file-actions.open { display: flex; flex-direction: column; position: absolute; top: 100%; right: 10px; min-width: 150px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); box-shadow: 0 8px 24px #0009; }
+.phone .file-actions .button { min-height: 44px; text-align: left; }
+
+.phone .notebook { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow-x: hidden; }
+.phone .notice { width: 100%; padding: 8px 14px; }
+/* A short chat sits just above the input. */
+.phone .cells { width: 100%; margin: auto 0 0; padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); }
+.phone .cell, .phone .pending-cell { padding: 8px 0 14px; }
+.phone .cells .source-box { width: fit-content; max-width: 90%; margin-left: auto; padding: 7px 12px; border: 0; border-radius: 16px 16px 4px 16px; background: var(--panel-2); }
+.phone .source-box::before { display: none; }
+/* Below 16px, iOS zooms into a text box that gets the focus. */
+.phone .source-input { font-size: 16px; line-height: 23px; }
+.phone .pending-source { font-size: 16px; line-height: 23px; }
+.phone .cells .source-box:focus-within { width: 100%; max-width: 100%; box-shadow: inset 0 0 0 1px var(--accent); }
+.phone .cell-remove { display: none; }
+.phone .source-box:focus-within .cell-remove { display: block; order: 1; opacity: 1; width: 32px; height: 32px; font-size: 18px; }
+.phone .outputs, .phone .pending-note { padding: 6px 0 0; }
+.phone .sliders { margin: 6px 0; grid-template-columns: 1fr; }
+.phone .formula-copy { opacity: 1; min-width: 32px; min-height: 36px; font-size: 13px; }
+.phone .output-text { font-size: 14px; line-height: 21px; }
+/* The latest answer is what the person looks for. */
+.phone .cell:last-child .formula-body { font-size: 1.7em; }
+.phone .cell:last-child .output-text { font-size: 15.5px; line-height: 23px; }
+.phone .plot { border: 0; }
+
+.phone .new-input { position: sticky; bottom: 0; z-index: 3; order: 1; width: 100%; max-width: none; margin: 0; padding: 4px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: var(--bg); }
+.phone .new-input .source-box { align-items: flex-end; padding: 5px 5px 5px 14px; border-radius: 22px; }
+.phone .new-input .source-input { max-height: 30vh; margin: 6px 0; overflow-y: auto; }
+.phone .new-input .enter-button, .phone .cells .source-box:focus-within .enter-button { display: grid; place-items: center; }
+.phone .enter-button { flex: none; width: 48px; height: 36px; margin-left: 8px; border-radius: 18px; background: var(--accent); color: var(--bg); font-size: 20px; font-weight: 600; }
+.phone .enter-button:active { opacity: .7; }
+.phone .input-hint { width: 100%; padding: 0 14px 14px; font-size: 14px; text-align: center; }
+.phone .hint-phone { display: inline; }
+.phone .hint-desktop { display: none; }
+
+.key-strip { display: flex; gap: 5px; overflow-x: auto; padding: 4px 0 8px; scrollbar-width: none; }
+.key-strip::-webkit-scrollbar { display: none; }
+.strip-key { flex: none; min-width: 38px; height: 38px; padding: 0 10px; border-radius: 8px; background: var(--panel-2); font: 15px/1 var(--mono); }
+.strip-key:active { background: var(--line); }
+.strip-key.completion { color: var(--accent); }
+
+.phone-sheet { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--panel); }
+.phone-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; }
+.phone-sheet-title { margin: 0; font-size: 17px; }
+.phone-sheet-head .button { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.phone-sheet-body { flex: 1; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
+.phone-sheet-body > * { height: 100%; padding-left: 14px; padding-right: 14px; }
+.phone-sheet .docs-search, .phone-sheet .samples-filter { min-height: 42px; font-size: 16px; }
+.phone-sheet .sample { padding: 10px 12px; }
+.phone-sheet .sample-title, .phone-sheet .docs-summary { font-size: 14px; }
+.phone-sheet .docs-chips { gap: 7px; }
+.phone-sheet .docs-chip { min-height: 36px; padding: 0 11px; font-size: 14px; }
+.phone-sheet .docs-example .button { min-height: 36px; padding: 0 14px; }

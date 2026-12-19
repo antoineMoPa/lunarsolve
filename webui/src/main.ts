@@ -8,6 +8,11 @@ import "./quantum/quantum.css";
 import "./circuits/circuits.css";
 import "./geometry/geometry.css";
 import "./assistant/assistant.css";
+import "./sliders/sliders.css";
+import "./search/search.css";
+// Last: they change the others.
+import "./phone/phone.css";
+import "./text/text.css";
 
 import { AssistantConnection } from "./assistant/assistant_connection.ts";
 import { trackDrawingFrames } from "./assistant/drawing_frames.ts";
@@ -15,6 +20,8 @@ import { FramesLayout, type Id } from "./frames/frames_layout.ts";
 import { FramesView, type FramePane } from "./frames/frames_view.ts";
 import { DocsPane } from "./docs/docs_pane.ts";
 import { NotebookView } from "./notebook/notebook_view.ts";
+import { KeyStrip } from "./phone/key_strip.ts";
+import { PhoneLayout, watchPhoneScreen } from "./phone/phone_layout.ts";
 import { createSamplesPane } from "./samples/samples_pane.ts";
 import { createButton, createElement } from "./shared/dom_helpers.ts";
 
@@ -25,12 +32,21 @@ const SAMPLES_PANE_WIDTH_PX = 400;
 // Before any plot draws.
 trackDrawingFrames();
 
-const docsPane = new DocsPane((source) => notebook.addCell(source));
+const docsPane = new DocsPane((source) => runFromSidePane(source));
 const notebook = new NotebookView((name) => {
-  if (docsPane.showSymbol(name)) showSidePane(docsTab);
+  // On a phone a sheet would cover the cell that the person touched: Docs shows the name when it opens.
+  if (docsPane.showSymbol(name) && !phone.isShown) showSidePane(docsTab);
 });
 const workspace = createElement("div", { class: "workspace" });
-document.body.append(notebook.topBar, workspace);
+const keyStrip = new KeyStrip(notebook.element.querySelector<HTMLTextAreaElement>(".new-input textarea")!);
+const phone = new PhoneLayout(notebook.element, keyStrip);
+document.body.append(notebook.topBar, workspace, phone.element);
+
+function runFromSidePane(source: string, whenDone?: () => void): void {
+  // The answer is under the sheet.
+  if (phone.isShown) phone.closeSheet();
+  notebook.addCell(source, whenDone);
+}
 
 // Notebook in the first frame, Samples and Docs against the right edge. Samples and Docs close;
 // their top bar buttons open them again.
@@ -46,7 +62,7 @@ interface SidePane {
 }
 const samplesTab: SidePane = {
   id: null,
-  pane: { title: "Samples", element: createSamplesPane((source, whenDone) => notebook.addCell(source, whenDone)), closable: true },
+  pane: { title: "Samples", element: createSamplesPane(runFromSidePane), closable: true },
 };
 const docsTab: SidePane = { id: null, pane: { title: "Docs", element: docsPane.element, closable: true } };
 const sideTabs = [samplesTab, docsTab];
@@ -63,19 +79,39 @@ function openSidePane(side: SidePane): void {
 
 /** Opens a side pane if closed and brings it forward. */
 function showSidePane(side: SidePane): void {
+  if (phone.isShown) return phone.openSheet(side.pane);
   openSidePane(side);
   frames.focusFramePane(side.id!);
 }
 
 layout.addPane(layout.findPrimaryFrame(), { title: "Notebook", element: notebook.element, closable: false });
-openSidePane(samplesTab);
-openSidePane(docsTab);
-layout.focusPane(samplesTab.id!);
-frames.renderWorkspace();
+
+let hasOpenedSidePanes = false;
+function showFrames(): void {
+  phone.hideChat();
+  workspace.hidden = false;
+  // Their width is a share of the workspace, which has no width on a phone.
+  if (!hasOpenedSidePanes) {
+    openSidePane(samplesTab);
+    openSidePane(docsTab);
+    layout.focusPane(samplesTab.id!);
+    hasOpenedSidePanes = true;
+  }
+  frames.renderWorkspace();
+}
+
+watchPhoneScreen((isPhone) => {
+  if (!isPhone) return showFrames();
+  workspace.hidden = true;
+  phone.showChat();
+});
 
 notebook.topBar.append(createButton("Samples", "button", () => showSidePane(samplesTab), "Show the Samples pane"));
 notebook.topBar.append(createButton("Docs", "button", () => showSidePane(docsTab), "Show the documentation of the functions"));
-notebook.loadDocs((docs) => docsPane.setDocs(docs), (message) => docsPane.showLoadFailure(message));
+notebook.loadDocs((docs) => {
+  docsPane.setDocs(docs);
+  keyStrip.setDocs(docs);
+}, (message) => docsPane.showLoadFailure(message));
 notebook.startNotebook();
 
 // The static page has no server, so nothing can relay the assistant there.

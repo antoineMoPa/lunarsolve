@@ -27,7 +27,10 @@ export class FlatPlot {
   /** The `t` of animated plots. */
   private time: number;
 
-  constructor(private readonly plot: PlotDescription, private readonly source: PlotSource) {
+  /** The person moved or zoomed: a new plot in the same place keeps their view. */
+  private hasOwnView = false;
+
+  constructor(private plot: PlotDescription, private source: PlotSource) {
     this.time = plot.time?.[0] ?? 0;
     this.canvas = new PlotCanvas(`Plot of ${plot.items.map((item) => item.text).join(", ")}`, HEIGHT, {
       drawPlot: (context, width, height) => this.drawPlot(context, width, height),
@@ -52,6 +55,15 @@ export class FlatPlot {
     this.canvas.stopCanvas();
   }
 
+  /** Other curves in the same place, while a slider moves. */
+  updatePlot(plot: PlotDescription, source: PlotSource): void {
+    this.plot = plot;
+    this.source = source;
+    this.canvas.element.setAttribute("aria-label", `Plot of ${plot.items.map((item) => item.text).join(", ")}`);
+    if (this.hasOwnView) this.updateView();
+    else this.resetView();
+  }
+
   /** Shows the plot at another time. Requests that arrive while one is pending merge into one. */
   showTime(time: number): void {
     this.time = time;
@@ -61,6 +73,7 @@ export class FlatPlot {
   resetView(): void {
     [this.view.x, this.view.y] = this.copyFirstRanges();
     this.hasFittedScale = false;
+    this.hasOwnView = false;
     this.updateView();
   }
 
@@ -70,11 +83,13 @@ export class FlatPlot {
   }
 
   private moveView(x: number, y: number): void {
+    this.hasOwnView = true;
     this.view.moveByPixels(x, y);
     this.updateView();
   }
 
   private zoomView(factor: number, x: number, y: number): void {
+    this.hasOwnView = true;
     this.view.zoomAtPixel(factor, x, y);
     this.updateView();
   }
@@ -103,6 +118,8 @@ export class FlatPlot {
     } finally {
       this.isSampling = false;
     }
+    // The session of an older plot ended during the request, and a newer one waits.
+    if (this.needsSampling && !this.isStopped) void this.sampleLines();
   }
 
   private locateY(value: number): number {

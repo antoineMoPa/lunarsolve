@@ -128,6 +128,18 @@ export type GeometryItem = GeometryShape & FormulaText & { group: number; label:
 /** draw(...) */
 export interface GeometryDescription { kind: "geometry"; text: string; items: GeometryItem[] }
 
+/** bar_plot(rows), histogram(data): one bar per label. */
+export interface BarsDescription { kind: "bars"; text: string; labels: string[]; values: number[] }
+
+/** One method: the cells it explored in order, how far each one is, and the way it found (empty when there is none). Cells count row by row. */
+export interface SearchRun { name: string; order: number[]; distances: number[]; path: number[]; cost: number | null }
+
+/** An obstacle of grid_map. Its points are in map coordinates: [1, 1] is the middle of the cell at the bottom left. A circle has its center. */
+export interface MapOutline { kind: "point" | "segment" | "polygon" | "circle"; points: PlanePoint[]; radius: number; cost: number }
+
+/** explore(map, methods...). A map of texts has no outlines. */
+export interface SearchDescription { kind: "search"; text: string; width: number; height: number; rows: string[]; outlines: MapOutline[]; runs: SearchRun[] }
+
 export type Output =
   | { kind: "text"; text: string }
   | ({ kind: "formula" } & FormulaText)
@@ -140,7 +152,9 @@ export type Output =
   | SchematicDescription
   | ScopeDescription
   | BodeDescription
-  | GeometryDescription;
+  | GeometryDescription
+  | SearchDescription
+  | BarsDescription;
 
 export interface CellError { message: string; undefinedName: string | null }
 

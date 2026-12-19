@@ -16,7 +16,7 @@ export interface PointLiteral {
 export interface PointMove { x: string | null; y: string | null }
 
 const DECIMAL = String.raw`\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`;
-const NUMBER = String.raw`-?\s*${DECIMAL}(?:\s*\/\s*${DECIMAL})?`;
+export const NUMBER = String.raw`-?\s*${DECIMAL}(?:\s*\/\s*${DECIMAL})?`;
 const POINT = new RegExp(String.raw`^(\s*\[\s*)(${NUMBER})(\s*,\s*)(${NUMBER})\s*\]\s*$`);
 const NAME = String.raw`[\p{L}_][\p{L}\p{N}_]*`;
 const ASSIGNMENT = new RegExp(String.raw`^\s*(${NAME})\s*=(?!=)`, "u");
@@ -44,7 +44,7 @@ function readPointLiteral(code: string, start: number, sourceIndex: number): Poi
   return { sourceIndex, value, x: { start: startX, end: startX + x.length }, y: { start: startY, end: startY + y.length } };
 }
 
-function readNumber(text: string): number {
+export function readNumber(text: string): number {
   const [numerator = "", denominator = "1"] = text.replaceAll(/\s/g, "").split("/");
   return Number(numerator) / Number(denominator);
 }
@@ -58,7 +58,7 @@ function doesRedefineName(code: string, name: string): boolean {
 }
 
 /** Splits where the tokenizer (lib/tokenizer.lisp) does: at newlines and ; outside brackets. Comments and texts become spaces. */
-function listStatements(source: string): { start: number; code: string }[] {
+export function listStatements(source: string): { start: number; code: string }[] {
   const code = source.replaceAll(/"[^"\n]*"|#[^\n]*/g, (hidden) => " ".repeat(hidden.length));
   const statements: { start: number; code: string }[] = [];
   let start = 0;

@@ -55,7 +55,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .plot { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
 .plot-head { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; padding: 7px 10px; border-bottom: 1px solid var(--line); min-height: 38px; }
+/* Its items wrap beside the buttons. */
+.plot-legend { display: contents; }
 .plot-item { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.plot-long-formula { font: 12px/18px var(--mono); color: var(--dim); }
 .plot-key { flex: none; width: 16px; height: 2px; border-radius: 1px; background: var(--key-color); }
 .plot-key.filled { width: 10px; height: 10px; border-radius: 2px; }
 .plot-tools { margin-left: auto; display: flex; gap: 4px; }
@@ -63,6 +66,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .plot-tools button:hover { background: var(--panel-2); color: var(--text); }
 .plot-stage { position: relative; }
 .plot-canvas { display: block; width: 100%; touch-action: pan-y; cursor: grab; }
+.bar-canvas { cursor: default; }
 .plot-canvas:active { cursor: grabbing; }
 .plot-canvas:focus-visible { outline-offset: -2px; }
 .plot-tooltip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; line-height: 18px; white-space: nowrap; box-shadow: 0 4px 14px #0007; font-variant-numeric: tabular-nums; }

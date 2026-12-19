@@ -1,7 +1,7 @@
 // The text box of a cell. Enter runs it, Shift+Enter adds a line.
 
 import { findNameAtPosition } from "../docs/word_at_position.ts";
-import { createElement } from "../shared/dom_helpers.ts";
+import { createButton, createElement } from "../shared/dom_helpers.ts";
 
 export interface SourceInputActions {
   runSource(source: string): void;
@@ -19,9 +19,16 @@ export class SourceInput {
 
   constructor(source: string, label: string, private readonly actions: SourceInputActions) {
     this.box = createElement("textarea", {
-      class: "source-input", rows: "1", spellcheck: "false", autocapitalize: "off", autocomplete: "off", "aria-label": label,
+      class: "source-input", rows: "1", spellcheck: "false", autocapitalize: "off", autocomplete: "off", autocorrect: "off",
+      enterkeyhint: "send", "aria-label": label,
     });
-    this.element = createElement("div", { class: "source-box" }, this.box);
+    // Only a phone shows it.
+    const enterButton = createButton("↵", "enter-button", () => this.actions.runSource(this.box.value), "Enter: run this code");
+    this.element = createElement("div", { class: "source-box" }, this.box, enterButton);
+    // A press on a button leaves the focus in the box, so the keyboard of a phone stays open.
+    this.element.addEventListener("mousedown", (event) => {
+      if ((event.target as HTMLElement).closest("button")) event.preventDefault();
+    });
     this.box.addEventListener("input", () => this.fitHeight());
     this.box.addEventListener("keydown", (event) => this.handleKey(event));
     this.box.addEventListener("click", () => this.openDocOfClickedName());
@@ -41,6 +48,20 @@ export class SourceInput {
     this.box.placeholder = text;
   }
 
+  /** Text has the font of the page, and the browser checks its spelling. */
+  setWritingText(isText: boolean): void {
+    this.element.classList.toggle("writing-text", isText);
+    this.box.spellcheck = isText;
+    this.box.autocapitalize = isText ? "sentences" : "off";
+    this.box.setAttribute("autocorrect", isText ? "on" : "off");
+    // The height changes, and so do the keys of a phone.
+    this.box.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  get isWritingText(): boolean {
+    return this.element.classList.contains("writing-text");
+  }
+
   focusEnd(): void {
     this.box.focus();
     this.box.setSelectionRange(this.box.value.length, this.box.value.length);
@@ -52,7 +73,7 @@ export class SourceInput {
 
   private openDocOfClickedName(): void {
     const { value, selectionStart, selectionEnd } = this.box;
-    if (selectionStart !== selectionEnd || !this.actions.openSymbolDoc) return;
+    if (selectionStart !== selectionEnd || !this.actions.openSymbolDoc || this.isWritingText) return;
     const name = findNameAtPosition(value, selectionStart);
     if (name !== null) this.actions.openSymbolDoc(name);
   }

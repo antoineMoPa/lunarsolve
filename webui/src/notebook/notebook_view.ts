@@ -2,7 +2,9 @@
 // so the page always shows what its code gives.
 
 import { CellView } from "./cell_view.ts";
-import type { SymbolDoc } from "../engine/engine_client.ts";
+import type { PlanePoint, SymbolDoc } from "../engine/engine_client.ts";
+import { findMapLiteral, rewriteMapLiteral, rewritePoints } from "../search/map_literal.ts";
+import { rewriteSliderValue } from "../sliders/slider_literal.ts";
 import { findPointLiteral, type PointLiteral, type PointMove } from "../geometry/point_literal.ts";
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import { SessionEndedError, type Engine, type EngineSession } from "../engine/engine_client.ts";
@@ -11,6 +13,8 @@ import { chooseProgramFile, downloadCells, readStoredCells, storeCells } from ".
 import type { CellReport, AssistantNotebook } from "../assistant/assistant_connection.ts";
 import { finishDrawings } from "../assistant/drawing_frames.ts";
 import { buildSheetLink, decodeSheetHash, isSheetHash } from "./sheet_link.ts";
+import { createFileMenu } from "../phone/file_menu.ts";
+import { isTextSource, readTextSource, writeTextSource } from "../text/text_source.ts";
 import { SourceInput } from "./source_input.ts";
 
 const REPOSITORY_URL = "https://github.com/antoineMoPa/lunarsolve";
@@ -21,16 +25,34 @@ const POINT_REST_MS = 300;
 /** help derive or help(derive): the Docs pane shows the name too. */
 const HELP_COMMAND = /^help[\s(]+([\p{L}_][\p{L}\p{N}_]*)\s*\)?$/u;
 
+/** A point, a slider or a wall of a map that changes the source. */
+interface MouseMove {
+  cell: CellView;
+  /** Two moves of the same thing merge while they wait. */
+  key: string;
+  /** False when the source no longer holds it. */
+  rewriteSource(): boolean;
+  point?: PointMove;
+  oldRows?: string[];
+  oldPoint?: PlanePoint;
+}
+
 export class NotebookView implements AssistantNotebook {
   /** The scrolling notebook pane. */
   readonly element: HTMLElement;
   readonly topBar: HTMLElement;
   private readonly cellList = createElement("div", { class: "cells" });
-  private readonly hint = createElement("div", { class: "input-hint" }, "Enter runs, Shift+Enter adds a line. Write help to see what exists.");
+  private readonly hint = createElement("div", { class: "input-hint" },
+    createElement("span", { class: "hint-desktop" }, "Enter runs, Shift+Enter adds a line. Write help to see what exists."),
+    createElement("span", { class: "hint-phone" }, "Ask for any math, like 1/3 + 1/6. Samples and Docs show what exists."));
   private readonly notice = createElement("div", { class: "notice", role: "alert", hidden: "" });
   private readonly stopButton = createButton("Stop", "button stop-button", () => this.stopRunning());
   private readonly shareButton = createButton("Share", "button", () => void this.copySheetLink(), "Copy a link that holds this notebook");
   private readonly input: SourceInput;
+  private readonly textButton = createButton("Text", "text-button", () => {
+    this.setWritingText(!this.input.isWritingText);
+    this.input.focusEnd();
+  }, "Write text, with formulas between $ signs");
   private readonly scroller: HTMLElement;
   private cells: CellView[] = [];
   private readonly engine: Engine = createEngine();
@@ -43,27 +65,30 @@ export class NotebookView implements AssistantNotebook {
   private runNumber = 0;
   private runningJobCount = 0;
   private recalledIndex: number | null = null;
-  /** The latest place of the point that the person moves, until a run takes it. */
-  private nextPointMove: { cell: CellView; name: string; move: PointMove } | null = null;
+  /** The latest change by the mouse, until a run takes it. */
+  private nextMove: MouseMove | null = null;
   /** Runs the moves one after the other. Null when none is left. */
-  private pointRuns: Promise<void> | null = null;
+  private moveRuns: Promise<void> | null = null;
   private cleanRunTimer = 0;
   private draft = "";
 
   /** `openSymbolDoc` gets the names that a click in a cell lands on. */
   constructor(private readonly openSymbolDoc: (name: string) => void) {
     this.input = new SourceInput("", "New code", {
-      runSource: (source) => this.addCell(source),
-      recallSource: (direction, current) => this.recallSource(direction, current),
+      runSource: () => this.addCell(this.readNewSource()),
+      recallSource: (direction, current) => this.input.isWritingText ? null : this.recallSource(direction, current),
       openSymbolDoc,
     });
+    this.textButton.setAttribute("aria-pressed", "false");
+    this.input.element.querySelector("textarea")!.after(this.textButton);
     this.topBar = createElement("header", { class: "top-bar" },
       createElement("a", { class: "app-name", href: REPOSITORY_URL, target: "_blank", rel: "noopener", title: "Open the GitHub repository" }, "lunarsolve"),
       this.stopButton,
-      createButton("Clear", "button", () => this.startNewNotebook(), "Remove every cell and forget everything"),
-      createButton("Open", "button", () => void this.openFile(), "Open a .math file"),
-      createButton("Save", "button", () => downloadCells(this.listSources()), "Save as a .math file"),
-      this.shareButton);
+      ...createFileMenu(
+        createButton("Clear", "button", () => this.startNewNotebook(), "Remove every cell and forget everything"),
+        createButton("Open", "button", () => void this.openFile(), "Open a .math file"),
+        createButton("Save", "button", () => downloadCells(this.listSources()), "Save as a .math file"),
+        this.shareButton));
     this.scroller = createElement("main", { class: "notebook" },
       this.notice, this.cellList,
       createElement("div", { class: "new-input" }, this.input.element),
@@ -126,6 +151,17 @@ export class NotebookView implements AssistantNotebook {
     setTimeout(() => (this.shareButton.textContent = "Share"), 2000);
   }
 
+  private setWritingText(isText: boolean): void {
+    this.textButton.setAttribute("aria-pressed", String(isText));
+    this.input.setPlaceholder(isText ? "Text, $x^2$, **bold**" : "");
+    this.input.setWritingText(isText);
+  }
+
+  /** The source of the cell that the input would add. */
+  private readNewSource(): string {
+    return this.input.isWritingText ? writeTextSource(this.input.getSource()) : this.input.getSource();
+  }
+
   private listSources(): string[] {
     return this.cells.map((cell) => cell.source);
   }
@@ -148,6 +184,17 @@ export class NotebookView implements AssistantNotebook {
         return value !== undefined && value.every((number, axis) => Math.abs(number - at[axis]!) <= 1e-9 * Math.max(1, Math.abs(number)));
       },
       movePoint: (cell, name, move) => this.movePoint(cell, name, move),
+      moveSlider: (cell, name, value) => void this.startMove({
+        cell, key: `slider ${name}`, rewriteSource: () => {
+          const changed = rewriteSliderValue(cell.source, name, value);
+          if (changed !== null) cell.rewriteSource(changed);
+          return changed !== null;
+        },
+      }),
+      canEditMap: (cell, rows) => this.findMap(cell, rows) !== null,
+      editMap: (cell, from, to) => this.editMap(cell, from, to),
+      canMoveMapPoint: (cell, point) => this.findPointHolder(cell, point) !== null,
+      moveMapPoint: (cell, from, to) => this.moveMapPoint(cell, from, to),
     });
   }
 
@@ -156,37 +203,94 @@ export class NotebookView implements AssistantNotebook {
     return findPointLiteral(this.listSources().slice(0, this.cells.indexOf(cell) + 1), name);
   }
 
-  /** Moves that arrive during a run merge into one. The promise ends with the last run. */
+  private findMap(cell: CellView, rows: string[]) {
+    return findMapLiteral(this.listSources().slice(0, this.cells.indexOf(cell) + 1), rows);
+  }
+
   private movePoint(cell: CellView, name: string, move: PointMove): Promise<void> {
-    const waiting = this.nextPointMove;
+    const key = `point ${name}`;
     // Left then up, with the arrow keys: the second move must not undo the first.
-    const isSamePoint = waiting?.cell === cell && waiting.name === name;
-    this.nextPointMove = { cell, name, move: isSamePoint ? { x: move.x ?? waiting.move.x, y: move.y ?? waiting.move.y } : move };
-    this.pointRuns ??= this.runPointMoves().finally(() => (this.pointRuns = null));
-    return this.pointRuns;
+    const waiting = this.findWaitingMove(cell, key)?.point;
+    const point = waiting ? { x: move.x ?? waiting.x, y: move.y ?? waiting.y } : move;
+    return this.startMove({
+      cell, key, point, rewriteSource: () => {
+        const literal = this.findCellPoint(cell, name);
+        if (literal) this.cells[literal.sourceIndex]?.movePointLiteral(literal, point);
+        return literal !== null;
+      },
+    });
+  }
+
+  /** The last cell, up to this one, that gives the point as two plain numbers. */
+  private findPointHolder(cell: CellView, point: PlanePoint): CellView | null {
+    return this.cells.slice(0, this.cells.indexOf(cell) + 1).filter((holder) => rewritePoints(holder.source, point, point) !== null).at(-1) ?? null;
+  }
+
+  private moveMapPoint(cell: CellView, from: PlanePoint, to: PlanePoint): void {
+    // The source still has the place from before the waiting change.
+    const oldPoint = this.findWaitingMove(cell, "map point")?.oldPoint ?? from;
+    void this.startMove({
+      cell, key: "map point", oldPoint, rewriteSource: () => {
+        const holder = this.findPointHolder(cell, oldPoint);
+        const changed = holder && rewritePoints(holder.source, oldPoint, to);
+        if (holder && changed) holder.rewriteSource(changed);
+        return Boolean(changed);
+      },
+    });
+  }
+
+  private editMap(cell: CellView, from: string[], to: string[]): void {
+    // The source still has the rows from before the waiting change.
+    const oldRows = this.findWaitingMove(cell, "map")?.oldRows ?? from;
+    void this.startMove({
+      cell, key: "map", oldRows, rewriteSource: () => {
+        const literal = this.findMap(cell, oldRows);
+        const holder = literal && this.cells[literal.sourceIndex];
+        if (holder) holder.rewriteSource(rewriteMapLiteral(holder.source, literal, to));
+        return Boolean(holder);
+      },
+    });
+  }
+
+  private findWaitingMove(cell: CellView, key: string): MouseMove | null {
+    return this.nextMove?.cell === cell && this.nextMove.key === key ? this.nextMove : null;
+  }
+
+  /** Moves that arrive during a run merge into one. The promise ends with the last run. */
+  private startMove(move: MouseMove): Promise<void> {
+    // Another slider moved before its run: both changes count.
+    if (this.nextMove && !this.findWaitingMove(move.cell, move.key)) this.nextMove.rewriteSource();
+    this.nextMove = move;
+    this.moveRuns ??= this.runMoves().finally(() => (this.moveRuns = null));
+    return this.moveRuns;
   }
 
   /**
    * A new session takes ten times longer than a small notebook, so the moves run in the current one. What an earlier run
-   * left there could change a result, like a rule of a later cell: a run in a new session follows when the point rests.
+   * left there could change a result, like a rule of a later cell: a run in a new session follows when the mouse rests.
    */
-  private async runPointMoves(): Promise<void> {
+  private async runMoves(): Promise<void> {
     clearTimeout(this.cleanRunTimer);
     let movedCell: CellView | null = null;
     await this.waitForJobs();
-    while (this.nextPointMove) {
-      const { cell, name, move } = this.nextPointMove;
-      this.nextPointMove = null;
-      const literal = this.findCellPoint(cell, name);
+    while (this.nextMove) {
+      const { cell, rewriteSource } = this.nextMove;
+      this.nextMove = null;
       // The person changed or removed the cell meanwhile.
-      if (!literal) continue;
-      this.cells[literal.sourceIndex]?.movePointLiteral(literal, move);
+      if (!rewriteSource()) continue;
       this.runWholeNotebook(cell, true);
       movedCell = cell;
       await this.waitForJobs();
     }
     this.scroller.style.overflowAnchor = "";
-    if (movedCell) this.cleanRunTimer = window.setTimeout(() => this.runWholeNotebook(movedCell), POINT_REST_MS);
+    if (!movedCell) return;
+    const restingCell = movedCell;
+    const run = this.runNumber;
+    this.cleanRunTimer = window.setTimeout(async () => {
+      // The new session ends this one, which plots may still ask for points.
+      await finishDrawings();
+      if (run === this.runNumber && !this.nextMove) this.runWholeNotebook(restingCell);
+    }, POINT_REST_MS);
   }
 
   private startNewNotebook(): void {
@@ -242,7 +346,10 @@ export class NotebookView implements AssistantNotebook {
     cell.showResult(result, session);
     const helpedName = HELP_COMMAND.exec(source.trim())?.[1];
     if (helpedName) this.openSymbolDoc(helpedName);
-    if (this.input.getSource() === source) this.input.setSource("");
+    if (this.readNewSource() === source) {
+      this.input.setSource("");
+      if (this.input.isWritingText) this.setWritingText(false);
+    }
     this.recalledIndex = null;
     this.saveCells();
     this.scroller.scrollTo({ top: this.scroller.scrollHeight });
@@ -308,8 +415,11 @@ export class NotebookView implements AssistantNotebook {
 
   private async changeCell(cell: CellView, source: string): Promise<void> {
     if (source.trim() === "") return this.removeCell(cell);
+    const staysText = cell.isText && isTextSource(source);
     cell.changeSource(source.trimEnd());
-    this.runWholeNotebook();
+    // Text changes no result.
+    if (staysText) this.saveCells();
+    else this.runWholeNotebook();
   }
 
   private removeCell(cell: CellView): void {
@@ -427,6 +537,6 @@ export class NotebookView implements AssistantNotebook {
 
 function createPendingCell(source: string): HTMLElement {
   return createElement("div", { class: "pending-cell", "aria-busy": "true" },
-    createElement("div", { class: "source-box" }, createElement("code", { class: "pending-source" }, source)),
+    createElement("div", { class: "source-box" }, createElement("code", { class: "pending-source" }, isTextSource(source) ? readTextSource(source) : source)),
     createElement("div", { class: "pending-note" }, "Running…"));
 }

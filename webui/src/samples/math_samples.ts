@@ -23,7 +23,8 @@ approx(probability_between(short, -2, 2))`,
     group: "Probability", title: "Toss 20 coins, 2000 times",
     source: `coins = binomial_distribution(20, 1/2)
 rolls = random_sample(coins, 2000)
-plot_points([[k, length([r for r in rolls if r == k])] for k in 0..20])
+bar_plot(frequencies(rolls))
+bar_plot(coins)
 [approx(mean(rolls), 4), expectation(coins)]`,
   },
   {
@@ -90,5 +91,77 @@ bridges = graph([[1, 2], [1, 2], [1, 3], [1, 3], [1, 4], [2, 4], [3, 4]])
 bridges
 degrees(bridges)
 euler_path(bridges)`,
+  },
+  {
+    group: "Graphs", title: "A* against Dijkstra",
+    source: `# Drag S, G or any corner. The amber circle is mud: 5 per cell
+field = grid_map(20, 10, [2, 6], [18, 5],
+  wall([5, 4], [5, 9], [8, 9]),
+  polygon([12, 2], [15, 3], [14, 8], [11, 7]),
+  slow(circle([8, 3], 2), 5))
+explore(field, "a*", "dijkstra")`,
+  },
+  {
+    group: "Graphs", title: "Five ways through a maze",
+    source: `# Run it again for another maze
+explore(random_map(18, 12, 1/4), "a*", "dijkstra", "greedy", "breadth", "depth")`,
+  },
+];
+
+export const FINANCE_SAMPLES: Sample[] = [
+  {
+    group: "Finance", title: "Call spread estimator",
+    source: `price = slider(100, 60, 140, 0.5)
+days = slider(90, 0, 365)
+volatility = slider(25, 5, 100)
+buy = slider(100, 60, 140)
+sell = slider(110, 60, 140)
+paid = slider(3.5, 0, 20, 0.05)
+spread = call_option(buy) - call_option(sell)
+now = market(price, days/365, 4/100, volatility/100)
+option_plot(spread, now, paid)
+["worth now", approx(option_price(spread, now), 5)]
+["breakeven", approx(breakevens(spread, paid), 6)]`,
+  },
+  {
+    group: "Finance", title: "What an option reacts to",
+    source: `now = market(100, 30/365, 4/100, 30/100)
+straddle = call_option(100) + put_option(100)
+greeks(straddle, now)
+option_plot(straddle, now)
+# The volatility that explains a price of 5 for the call
+implied_volatility(call_option(100), now, 5)`,
+  },
+  {
+    group: "Finance", title: "A share, from fundamentals",
+    source: `# A made-up company, in millions: replace these with a yearly report
+revenue = 1000; debt = 300; cash = 200; share_count = 50
+margin = slider(20, 0, 50)
+growth = slider(12, 0, 30)
+discount = slider(9, 6, 15, 0.5)
+tax = 25/100
+forever = 2/100
+# Each 1 of new yearly sales needs 0.5 of investment
+investment = 1/2
+
+# Growth fades to 2% over 10 years. Free cash = profit after tax - investment
+function value_share(first_growth, wanted)
+  sales = revenue
+  total = 0
+  for year in 1..10
+    rate = first_growth + (forever - first_growth)*(year - 1)/9
+    free = sales*(1 + rate)*margin/100*(1 - tax) - sales*rate*investment
+    sales = sales*(1 + rate)
+    total = total + free/(1 + wanted)^year
+  end
+  later = sales*(1 + forever)*margin/100*(1 - tax) - sales*forever*investment
+  total = total + later/(wanted - forever)/(1 + wanted)^10
+  return (total - debt + cash)/share_count
+end
+
+["worth per share", approx(value_share(growth/100, discount/100), 4)]
+unknown d
+# The same company, for each return that you ask for (d, in %)
+plot(value_share(growth/100, d/100), 6, 15)`,
   },
 ];

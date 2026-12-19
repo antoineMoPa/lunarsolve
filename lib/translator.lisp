@@ -159,7 +159,7 @@
                        probe sine square diode led npn pnp nmos pmos schematic scope transfer constellation random_bits add_noise
                        sum product mean min max range bode filter butter pzmap zeros
                        fzero integral ode plot_points
-                       limit minimize maximize
+                       limit minimize maximize market option_plot explore slider grid_map wall
                        circle polygon centroid collinear concyclic convex_hull))
 
 (define translate-call
@@ -203,7 +203,7 @@
         (translate argument))))
 
 ; leaky_relu(x) means leaky_relu(x, 1/100). approx(x) means approx(x, 10).
-(define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10) (log 10) (karnaugh (items))))
+(define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10) (log 10) (karnaugh (items)) (map_path "a*") (histogram (items))))
 
 (define add-default-arguments
   (function (callee arguments)
@@ -211,6 +211,7 @@
     ; from_minterms(cases, unknowns) has no free cases.
     (if (and (= callee 'from_minterms) (= (count-items arguments) 2))
         (return (join-lists arguments (list '(items)))))
+    (if (and (= callee 'visit_order) (= (count-items arguments) 2)) (return (join-lists arguments (list "breadth"))))
     (if (and (not (is-empty found)) (= (count-items arguments) 1))
         (join-lists arguments (list (get-second (first found))))
         arguments)))

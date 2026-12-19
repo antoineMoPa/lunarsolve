@@ -1,0 +1,5 @@
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px 24px; margin: 4px 8px 4px 25px; }
+.slider-row { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+.slider-name { font: 12.5px/18px var(--mono); min-width: 72px; }
+.slider-row input { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.slider-value { color: var(--dim); font: 12px/18px var(--mono); font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }

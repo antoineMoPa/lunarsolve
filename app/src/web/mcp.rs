@@ -25,7 +25,8 @@ starts a comment. Blocks (function, for k in 1..n, if) finish with `end`. Exampl
 solve(x^2 == 4), derive(sin(x)), approx(pi), plot(sin(x), x/3).
 Call search_docs before you use a function that you do not know: it also has examples that run as they are. Cells run from top to bottom and share \
 their variables. Prefer add_cell: edit_cell runs the whole notebook again. Results of plots, circuits \
-and images are pictures: look at them with view_cell.";
+and images are pictures: look at them with view_cell.\n\
+A cell where every line starts with `# ` is a text cell: it shows Markdown, with LaTeX between $ or $$ signs.";
 
 /// What runs when no page is open.
 #[derive(Default)]

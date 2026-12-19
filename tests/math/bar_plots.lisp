@@ -1,0 +1,12 @@
+; Bar charts: the page draws them, the prompt shows their numbers.
+(group "bars")
+(math-contains "bar_plot([3, 1, 4])" "bars: 1: 3, 2: 1, 3: 4")
+(math-contains "bar_plot([[\"a\", 1/2], [\"b\", -1]])" "bars: a: 0.5, b: -1")
+(math-contains "bar_plot(frequencies([1, 2, 2]))" "bars: 1: 1, 2: 2")
+(math-contains "bar_plot(binomial_distribution(2, 1/2))" "bars: 0: 0.25, 1: 0.5, 2: 0.25")
+(math-contains "bar_plot(normal(0, 1))" "bar_plot needs whole numbers")
+(math-contains "bar_plot([])" "nothing to draw")
+(math-contains "bar_plot([x])" "x is not defined")
+(math-contains "histogram([0, 1, 1, 2, 3, 4], 2)" "bars: 0 to 2: 3, 2 to 4: 3")
+(math-contains "histogram([1, 1])" "not all equal")
+(math-contains "histogram([1, 2, 3], 0)" "from 1 to 400 bins")

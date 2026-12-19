@@ -111,11 +111,27 @@ coins = binomial_distribution(20, 1/2)
 [expectation(coins), variance(coins)]          # [10, 5]
 probability_between(normal(0, 1), -1, 1)       # erf(sqrt(2)/2), approx gives 0.6826894921
 linear_fit([[0, 1], [1, 3], [2, 4]], x)        # 3*x/2 + 7/6
+bar_plot(frequencies([1, 2, 2, 3]))            # a bar chart. Also histogram(data)
 
 # Polynomials and groups
 factor(x^4 + 4)                                # [[x^2 - 2*x + 2, 1], [x^2 + 2*x + 2, 1]]
 gcd(x^2 - 1, x^2 - 3x + 2)                     # x - 1
 is_abelian(dihedral_group(3))                  # false. cayley_table shows the whole group
+
+field = grid_map(12, 7, [1, 4], [12, 4], wall([5, 2], [5, 7]), slow(circle([8, 3], 2), 5))
+explore(field, "a*", "dijkstra")               # path search, animated. Drag the corners of the shapes
+
+# Finance
+spread = call_option(100) - call_option(110)   # + buys, - sells. Also put_option and shares
+now = market(100, 90/365, 4/100, 25/100)       # price, years left, rate, volatility
+approx(option_price(spread, now), 5)           # 3.5366. american_price allows early exercise
+option_plot(spread, now, 3.5)                  # also greeks, breakevens, implied_volatility
+stock_value(5, 1/10, 10, 9/100, 2/100)         # discounted cash flows. Also present_value
+
+# Sliders and the last result
+price = slider(100, 50, 150)                   # moving it changes the cell and runs the notebook
+2*price
+ans + 1                                        # 201: ans is the last result
 
 # Integers (any size)
 gcd(12, 18, 30)            # 6, also pgcd. lcm and ppcm too
@@ -297,6 +313,9 @@ approx(sqrt(2)*x)          # 1.414213562*x. Lists and matrices: item by item
 
 The web page shows a "≈" button on each result that is not already a decimal.
 It runs `approx(...)` in a new cell.
+
+The "Text" button writes a text cell: Markdown, with LaTeX between `$` or `$$` signs.
+A file keeps it as `#` comments, so any cell with only comments shows as text.
 
 `help derive` shows the parameters of a function, with an example.
 In the web page, a click on a function in a cell opens the same help in the Docs pane,

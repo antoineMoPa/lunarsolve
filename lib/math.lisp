@@ -34,6 +34,10 @@
 (load "sets.lisp")
 (load "inequalities.lisp")
 (load "optimization.lisp")
+(load "options.lisp")
+(load "bar_plots.lisp")
+(load "grid_search.lisp")
+(load "sliders.lisp")
 (load "graphs.lisp")
 (load "graph_pictures.lisp")
 (load "topology.lisp")
@@ -56,6 +60,12 @@
 (define run-program
   (function (text) (run-tree (parse-math text))))
 
+; ans is the last shown value. Pictures and sounds do not count.
+(define remember-answer
+  (function (value)
+    (if (not (or (= value nothing) (is-media value)))
+        ((compile-code (list 'define 'math:ans (list 'quote value)))))))
+
 ; Runs a file like a notebook: each top level statement shows its value, as in the prompt.
 (define run-file
   (function (text)
@@ -74,14 +84,16 @@
     (define statements (rest (parse-math text)))
     (while (not (is-empty statements))
       (define value (explain-quantifier (first statements) (run-tree (first statements))))
-      (if (not (= value nothing)) (show-output value))
+      (if (not (= value nothing)) (do (show-output value) (remember-answer value)))
       (set statements (rest statements)))))
 
 ; Returns the text of the last value, or nothing.
 (define run-math
   (function (text)
     (define tree (parse-math text))
-    (define value (explain-quantifier (get-last-item tree) (run-tree tree)))
+    (define result (run-tree tree))
+    (remember-answer result)
+    (define value (explain-quantifier (get-last-item tree) result))
     (if (= value nothing) nothing
     (if (is-media value) (describe-media-text value) (show-value value)))))
 
@@ -94,6 +106,10 @@
 (run-program transforms-source)
 (set is-loading-library false)
 (set requires-complete-docs false)
+
+(document 'ans "Language" "ans" "The last result, of this cell or of a cell above."
+  '()
+  "2 + 3")
 
 (document 'clear "Language" "clear" "Forgets every variable, function, unknown and rule."
   '()

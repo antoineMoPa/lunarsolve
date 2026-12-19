@@ -1,6 +1,6 @@
 // Every sample runs alone: it declares its own unknowns and functions.
 
-import { CALCULUS_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
+import { CALCULUS_SAMPLES, FINANCE_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
 
 export interface Sample {
   group: string;
@@ -39,6 +39,14 @@ const SQUARE_WAVE = `function make_square_wave(count, half_period)
 end`;
 
 export const SAMPLES: Sample[] = [
+  {
+    group: "Basics", title: "Text with formulas",
+    source: `# # The area of a disk
+# Cut it in rings of radius $r$ and width $dr$, then **add** their areas:
+# $$A = \\int_0^R 2\\pi r\\,dr = \\pi R^2$$
+# - click this text to edit it
+# - the *Text* button starts a new one`,
+  },
   { group: "Basics", title: "Exact fractions", source: "1/3 + 1/6" },
   { group: "Basics", title: "Square root", source: "sqrt(8)" },
   { group: "Basics", title: "Expand a power", source: "unknown x\nexpand((x + 1)^3)" },
@@ -110,6 +118,7 @@ draw(k, tangents(p, k), p, c)`,
   ...CALCULUS_SAMPLES,
 
   ...STRUCTURE_SAMPLES,
+  ...FINANCE_SAMPLES,
 
   { group: "Plots", title: "Two curves", source: "unknown x\nplot(sin(x), x/3)" },
   { group: "Plots", title: "Circle", source: "unknown x, y\nplot(x^2 + y^2 == 4)" },

@@ -107,6 +107,8 @@ export class FramesView {
     }, true);
     // moon: ⌘1…⌘9 raise the active frame's tabs, first to ninth. Captured before a terminal.
     window.addEventListener("keydown", (event) => {
+      // The page shows another layout.
+      if (this.host.hidden) return;
       const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
       if (!digit || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
       if (this.selectTabOfActiveFrame(Number(digit) - 1)) {

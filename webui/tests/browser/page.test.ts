@@ -331,7 +331,13 @@ test("animates plots with t, and stops them with the cell", async () => {
   assert.equal(await (await runSource("plot(sin(x))")).locator(".player").count(), 0);
   const running = await runSource("plot(sin(x + t))");
   await page.waitForTimeout(300);
+  // The notebook runs again, and the still plot above asks for its points once.
+  const readSession = (request: { postDataJSON(): { session: number } }) => request.postDataJSON().session;
+  const oldSession = readSession(await page.waitForRequest((request) => request.url().endsWith("/api/sample")));
+  const stillPlotSampled = page.waitForResponse((response) => response.url().endsWith("/api/sample") && readSession(response.request()) !== oldSession);
   await running.getByRole("button", { name: "Remove this cell" }).click();
+  await page.waitForFunction(() => !document.querySelector(".cell.waiting"));
+  await stillPlotSampled;
   await page.waitForTimeout(500);
   let requests = 0;
   const countRequest = (request: { url(): string }) => request.url().endsWith("/api/sample") && requests++;
