@@ -2,8 +2,8 @@
 # a - b is a + -1*b, and a/b is a*b^-1.
 #
 # The first rule that fits wins. Programs can add rules for their own functions:
-#   unknown tan(x)
-#   rule derive(tan(u), x) => (1 + tan(u)^2)*derive(u, x)
+#   unknown cube(x)
+#   rule derive(cube(u), x) => 3*u^2*derive(u, x)
 
 ## derive(formula, unknown)
 ## The derivative of formula.
@@ -25,6 +25,7 @@ rule derive(ln(abs(u)), x) => derive(u, x)/u
 rule derive(ln(u), x) => derive(u, x)/u
 rule derive(abs(u), x) => abs(u)*derive(u, x)/u
 rule derive(atan(u), x) => derive(u, x)/(u^2 + 1)
+rule derive(asin(u), x) => derive(u, x)/sqrt(1 - u^2)
 rule derive(step(u), x) => 0
 rule derive(relu(u), x) => step(u)*derive(u, x)
 rule derive(leaky_relu(u, a), x) => (step(u) + a*(1 - step(u)))*derive(u, x)

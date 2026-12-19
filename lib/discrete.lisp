@@ -21,12 +21,14 @@
     (if (is-empty values) (fail name "expects at least 1 integer"))
     values))
 
-(document 'gcd "Integers" "gcd(a, b, ...)" "The greatest common divisor. pgcd is the same."
-  '(("a, b, ..." "two or more integers"))
+(document 'gcd "Integers" "gcd(a, b, ...)" "The greatest common divisor, also of polynomials. pgcd is the same."
+  '(("a, b, ..." "two or more integers, or polynomials"))
   "gcd(12, 18, 30)")
 
 (define math:gcd
   (function (arguments)
+    (if (has-item has-unknowns arguments)
+        (return (fold-items (function (total value) (math:polynomial_gcd total value)) 0 arguments)))
     (define values (check-integers "gcd" (get-variadic-integers "gcd" arguments)))
     (fold-items (function (total value) (discrete-math 'gcd total value)) 0 values)))
 (document 'pgcd "Integers" "pgcd(a, b, ...)" "The greatest common divisor, like gcd."
@@ -102,13 +104,19 @@
 
 (define math:primes
   (function (n) (do (check-integers "primes" (list n)) (discrete-math 'primes n))))
-(document 'factor "Integers" "factor(n)" "The prime factors of n, as [prime, power] pairs."
-  '(("n" "an integer"))
+(document 'factor "Integers" "factor(n)" "The prime factors of n, as [prime, power] pairs. A polynomial gives [factor, power] pairs."
+  '(("n" "an integer or a polynomial"))
   "factor(360)")
 
 ; factor(12) -> [[2, 2], [3, 1]]
 (define math:factor
-  (function (n) (do (check-integers "factor" (list n)) (discrete-math 'factor n))))
+  (function (n)
+    (if (has-unknowns n) (return (math:factor_polynomial n)))
+    (check-integers "factor" (list n))
+    (discrete-math 'factor n)))
+
+(define has-unknowns
+  (function (value) (and (is-formula value) (not (is-empty (list-variables value))))))
 (document 'divisors "Integers" "divisors(n)" "The positive divisors of n, as a list."
   '(("n" "an integer"))
   "divisors(28)")
@@ -140,7 +148,11 @@
   "factorial(20)")
 
 (define math:factorial
-  (function (n) (do (check-integers "factorial" (list n)) (discrete-math 'factorial n))))
+  (function (n)
+    ; n! of an unknown is gamma(n + 1).
+    (if (and (is-formula n) (not (is-empty (list-variables n)))) (return (math:gamma (add n 1))))
+    (check-integers "factorial" (list n))
+    (discrete-math 'factorial n)))
 (document 'binomial "Integers" "binomial(n, k)" "The number of ways to pick k items among n."
   '(("n" "how many items")
    ("k" "how many to pick"))

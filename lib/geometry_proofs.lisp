@@ -673,14 +673,16 @@
   (function (left right)
     (if (and (is-formula left) (is-formula right) (not (are-numbers left right)))
         (note-conditions (list '== left right) (list left right) '())
-        (equate left right))))
+    (if (or (is-logic-call left) (is-logic-call right)) (build-equivalence left right)
+        (equate left right)))))
 
 (document 'prove "Geometry" "prove(statement)" "Is the statement true for every value of its unknowns? Answers true, false, or the conditions under which it is true."
-  '(("statement" "an equation written with ==, a test like collinear(p, q, r), or a list of them"))
+  '(("statement" "an equation written with ==, a test like collinear(p, q, r), a logic formula like p or not p, or a list of them"))
   "unknown a, b, c, d, e, f; p = [a, b]; q = [c, d]; r = [e, f]; prove(are_parallel(line(midpoint(p, q), midpoint(p, r)), line(q, r)))")
 
 (define math:prove
   (function (statement)
+    (if (is-logic-call statement) (return (is-always-true statement)))
     (define conditions (find-conditions statement))
     (define formulas (list-statement-formulas statement))
     (if (= formulas nothing) (return false))

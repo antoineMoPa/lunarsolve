@@ -10,6 +10,7 @@
     (if (is-text value) (format-latex-text value)
     (if (is-pi value) "\\pi"
     (if (= value 'ⅈ) "i"
+    (if (= value '∞) "\\infty"
     (if (= value '(exp 1)) "e"
     (if (is-symbol value) (format-latex-name value)
     (if (is-call-to '+ value) (format-latex-sum (rest value))
@@ -29,8 +30,9 @@
         (format-latex-fraction value)
     (if (is-call-to '^ value) (format-latex-power (get-second value) (get-third value))
     (if (is-shape value) (format-latex-shape value)
+    (if (has-own-format value) ((get-third (find-own-format value)) value)
     (if (is-list value) (format-latex-call (first value) (rest value))
-        (format-latex-text (format-value value))))))))))))))))))
+        (format-latex-text (format-value value))))))))))))))))))))
 
 ; A matrix is shown with round brackets: \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}
 (define format-latex-matrix
@@ -150,7 +152,7 @@
                     "^{" (format-latex exponent) "}")))))
 
 (define latex-functions
-  '((sin "\\sin") (cos "\\cos") (ln "\\ln") (atan "\\arctan")))
+  '((sin "\\sin") (cos "\\cos") (ln "\\ln") (atan "\\arctan") (asin "\\arcsin") (gamma "\\Gamma")))
 
 (define format-latex-call
   (function (name arguments)

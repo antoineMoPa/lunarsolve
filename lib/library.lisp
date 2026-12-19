@@ -15,12 +15,26 @@
   (function (value)
     (and (is-list value) (contains-item comparison-names (first value)))))
 
+; logic.lisp and sets.lisp build these.
+(define logic-names '(and or not implies iff in))
+
+(define is-logic-call
+  (function (value) (and (is-list value) (not (is-empty value)) (contains-item logic-names (first value)))))
+
+(define is-logic
+  (function (value)
+    (or (= value true) (= value false) (is-unknown value) (is-comparison value) (is-logic-call value))))
+
+(define is-set
+  (function (value) (or (is-call-to 'set value) (is-call-to 'intervals value))))
+
 (define is-formula
   (function (value)
     (or (is-number value) (is-symbol value)
         (and (is-list value)
              (not (is-call-to '[] value)) (not (is-call-to 'plot value))
              (not (is-media value))
+             (not (is-logic-call value))
              (not (is-comparison value))))))
 
 ; show_image and play_sound build (image matrix) and (sound rate vector). Other domains (life,
@@ -65,13 +79,15 @@
 
 (define expect-math-list
   (function (value)
+    ; A finite set works wherever a list does.
+    (if (is-call-to 'set value) (return (prepend '[] (rest value))))
     (if (not (is-call-to '[] value)) (fail "expected a list, got" (format-math value)))
     value))
 
 (define check-condition
   (function (value)
     (if (or (= value true) (= value false)) value
-    (if (is-comparison value) (fail "cannot decide if" (format-math value))
+    (if (or (is-comparison value) (is-logic-call value)) (fail "cannot decide if" (format-math value))
         (fail "expected true or false, got" (format-math value))))))
 
 (define check-loop-bound
@@ -120,6 +136,8 @@
 (define equate
   (function (left right)
     (if (= left right) true
+    (if (and (is-formula left) (is-formula right) (or (contains-infinity left) (contains-infinity right))
+             (is-empty (list-variables (list '+ left right)))) false
     (if (and (is-formula left) (is-formula right))
         (do (define difference (subtract left right))
             ; (sqrt(2)/2 + sqrt(2)/2*i)^2 == i only shows once multiplied out.
@@ -127,7 +145,9 @@
             (if (is-number difference) (= difference 0) (list '== left right)))
     (if (and (is-call-to '[] left) (is-call-to '[] right))
         (equate-lists left right)
-        false)))))
+    (if (and (is-set left) (is-set right)) (are-equal-sets left right)
+    (if (and (is-logic left) (is-logic right)) (compare-logic left right)
+        false))))))))
 
 (define equate-lists
   (function (left right)
@@ -147,12 +167,26 @@
 (define differ
   (function (left right)
     (define same (equate left right))
-    (if (is-comparison same) (list '!= left right) (not same))))
+    (if (is-comparison same) (list '!= left right) (build-not same))))
 
 (define compare-order
   (function (name compare-numbers left right)
     (define difference (subtract left right))
-    (if (is-number difference) (compare-numbers difference 0) (list name left right))))
+    (if (is-number difference) (return (compare-numbers difference 0)))
+    ; sqrt(2) < 3/2: without unknowns, decimals decide, unless both sides are too close.
+    (define size (if (contains-infinity difference) (measure-infinity left right) (approximate-formula difference 15)))
+    (if (and (is-number size) (> (get-size size) 1/1000000000000)) (compare-numbers size 0) (list name left right))))
+
+; Infinity is above every number. Returns 1, -1, or nothing when an unknown or both sides decide.
+(define measure-infinity
+  (function (left right)
+    (define get-sign (function (value) (if (= value '∞) 1 (if (= value '(* -1 ∞)) -1 0))))
+    (define sign (- (get-sign left) (get-sign right)))
+    (if (or (= sign 0) (not (is-empty (list-variables (list '+ left right))))) nothing sign)))
+
+(define contains-infinity
+  (function (formula)
+    (if (is-list formula) (has-item contains-infinity (rest formula)) (= formula '∞))))
 
 (define is-below (function (left right) (compare-order '< < left right)))
 (define is-at-most (function (left right) (compare-order '<= <= left right)))
@@ -444,11 +478,19 @@
     (if (= operation '+) (build-sum operands)
     (if (= operation '*) (build-product operands)
     (if (= operation '^) (build-power (first operands) (get-second operands))
-    (if (contains-item '(sin cos exp ln abs atan) operation)
+    (if (contains-item '(sin cos exp ln abs atan asin gamma) operation)
         (build-function-call operation operands)
     (if (contains-item activation-names operation)
         (build-activation-call operation operands)
-        (prepend operation operands))))))))
+    (if (contains-item logic-names operation) (build-logic operation operands)
+    (if (contains-item comparison-names operation)
+        ((get-second (first (keep-items (function (pair) (= (first pair) operation)) comparison-builders)))
+         (first operands) (get-second operands))
+        (prepend operation operands))))))))))
+
+(define comparison-builders
+  (list (list '== equate) (list '!= differ) (list '< is-below) (list '<= is-at-most)
+        (list '> is-above) (list '>= is-at-least)))
 
 (document 'replace "Calculus" "replace(formula, part, replacement)" "Puts replacement wherever part appears in formula."
   '(("formula" "where to look")
@@ -528,10 +570,15 @@
     (if (or (is-call-to '[] value) (is-comparison value))
         (prepend (first value) (map-items math:simplify (rest value)))
     (if (is-formula value) (math:simplify_formula value)
-        value))))
+    (if (is-logic-call value) (simplify-logic value)
+        value)))))
+
+; What a cell shows. A logic formula stays as the program wrote it.
+(define simplify-shown
+  (function (value) (if (is-logic-call value) value (math:simplify value))))
 
 (define show-value
-  (function (value) (format-math (math:simplify value))))
+  (function (value) (format-math (simplify-shown value))))
 
 ; The web page needs what a program shows as values, the newest first. Elsewhere it is printed.
 (define collects-outputs false)
@@ -540,7 +587,7 @@
 (define show-output
   (function (value)
     (if collects-outputs
-        (set cell-outputs (prepend (describe-output (math:simplify value)) cell-outputs))
+        (set cell-outputs (prepend (describe-output (simplify-shown value)) cell-outputs))
         (if (is-media value)
             (print (describe-media-text value))
             (print (show-value value))))))

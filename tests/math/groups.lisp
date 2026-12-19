@@ -1,0 +1,28 @@
+; groups: permutations, their cycles, the groups they generate and multiplication tables.
+(group "permutations")
+(math "compose_permutations([2, 1, 3], [1, 3, 2])" "[2, 3, 1]")
+(math "invert_permutation([2, 3, 1])" "[3, 1, 2]")
+(math "p = [4, 1, 5, 2, 3, 6]; compose_permutations(p, invert_permutation(p))" "[1, 2, 3, 4, 5, 6]")
+(math "cycles([2, 1, 4, 5, 3, 6])" "[[1, 2], [3, 4, 5]]")
+(math "cycles([1, 2])" "[]")
+(math "permutation_order([2, 1, 4, 5, 3])" "6")
+(math "permutation_order([1, 2, 3])" "1")
+(math "[permutation_sign([1, 2, 3]), permutation_sign([2, 1, 3]), permutation_sign([2, 3, 1])]" "[1, -1, 1]")
+(math-contains "cycles([1, 1])" "each number from 1 to 2 once")
+(math-contains "compose_permutations([1], [2, 1])" "same size")
+
+(group "groups")
+(math "generate_group([[2, 3, 1]])" "[[1, 2, 3], [2, 3, 1], [3, 1, 2]]")
+(math "[length(cyclic_group(12)), length(dihedral_group(7)), length(symmetric_group(5))]" "[12, 14, 120]")
+(math "length(generate_group([[2, 3, 4, 5, 1], [2, 1, 3, 4, 5]]))" "120")
+(math "length(generate_group([[2, 3, 1, 4, 5], [1, 2, 4, 5, 3]]))" "60")
+(math-contains "generate_group([[2, 3, 4, 5, 6, 7, 8, 1], [2, 1, 3, 4, 5, 6, 7, 8]])" "stops at 5040")
+(math-contains "generate_group([[1], [2, 1]])" "same size")
+
+(group "tables")
+(math "cayley_table(cyclic_group(4))" "[[1, 2, 3, 4], [2, 3, 4, 1], [3, 4, 1, 2], [4, 1, 2, 3]]")
+(math "[is_abelian(cyclic_group(6)), is_abelian(dihedral_group(3))]" "[true, false]")
+; The Klein group: every element undoes itself, so the diagonal is 1.
+(math "trace(cayley_table(generate_group([[2, 1, 4, 3], [3, 4, 1, 2]])))" "4")
+(math-contains "cayley_table([[1, 2, 3], [2, 1, 3], [1, 3, 2]])" "missing")
+(math-contains "cayley_table(symmetric_group(5))" "up to 60 elements")

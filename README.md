@@ -72,6 +72,48 @@ abs(3 + 4i)                # 5, also re im conj arg
 derive(1/x)                # -1/x^2
 derive(x^2*y, y)           # x^2
 integrate(x*exp(x))        # x*exp(x) - exp(x)
+integrate(exp(-x^2), x, -infinity, infinity)   # sqrt(pi)
+limit(sin(x)/x, x, 0)      # 1. Also infinity, and "left" or "right" as a side
+unknown k, n
+sum(k^2, k, 1, n)          # n^3/3 + n^2/2 + n/6
+sum(1/k^2, k, 1, infinity) # pi^2/6
+minimize(x^2 + x)          # [-1/4, [-1/2]]: the value, and where. Also maximize, critical_points
+gradient(x^2*y, [x, y])    # [2*x*y, x^2]. Also jacobian, hessian, divergence, curl, laplacian
+
+# Logic: and, or, not, implies, iff work on unknowns too
+unknown p, q, a, b, c, d
+simplify((p or q) and (p or not q))        # p, by the Quine-McCluskey method
+truth_table(p implies q)                   # also karnaugh(formula), up to 4 unknowns
+from_minterms([0, 2, 5, 7, 8, 10, 13, 15], [a, b, c, d])   # (b and d) or (not b and not d)
+prove(((p implies q) and p) implies q)     # true. find_example(formula) gives values
+for_all(n in 0..100, is_prime(n^2 + n + 41))   # false, for example n = 40
+there_exists(x, x^2 == 2)                  # true, for example x = -sqrt(2)
+
+# Sets, finite or made of intervals
+union({1, 2}, {2, 3})      # {1, 2, 3}. Also intersect, difference, complement, subsets
+{k^2 for k in -2..2}       # {0, 1, 4}. With [ ] it makes a list
+2 in {1, 2}                # true
+solve(x^2 >= 4)            # (-infinity, -2] or [2, infinity)
+venn({1, 2, 3}, {3, 4})    # drawn in lunarsolve --web
+
+# Topology, knots and graphs
+betti(torus())             # [1, 2, 1]: 1 piece, 2 loops, 1 cavity
+homology(klein_bottle())   # [Z, Z + Z/2, 0]
+persistence([[0, 0], [1, 0], [1, 1], [0, 1]])  # [dimension, birth, death] of pieces and loops
+alexander("trefoil", k)    # k^2 - k + 1
+g = graph([[1, 2, 7], [1, 3, 2], [3, 2, 3]])   # edges [from, to, weight]. Draws itself
+shortest_path(g, 1, 2)     # [1, 3, 2]. Also spanning_tree, coloring, euler_path
+
+# Probability and statistics
+coins = binomial_distribution(20, 1/2)
+[expectation(coins), variance(coins)]          # [10, 5]
+probability_between(normal(0, 1), -1, 1)       # erf(sqrt(2)/2), approx gives 0.6826894921
+linear_fit([[0, 1], [1, 3], [2, 4]], x)        # 3*x/2 + 7/6
+
+# Polynomials and groups
+factor(x^4 + 4)                                # [[x^2 - 2*x + 2, 1], [x^2 + 2*x + 2, 1]]
+gcd(x^2 - 1, x^2 - 3x + 2)                     # x - 1
+is_abelian(dihedral_group(3))                  # false. cayley_table shows the whole group
 
 # Integers (any size)
 gcd(12, 18, 30)            # 6, also pgcd. lcm and ppcm too

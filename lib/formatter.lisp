@@ -2,6 +2,22 @@
 
 (load "simplify.lisp")
 
+; Domains write their own values: (register-format 'set format-set format-latex-set).
+(define own-formats '())
+
+(define register-format
+  (function (kind format format-as-latex)
+    (set own-formats (prepend (list kind format format-as-latex) own-formats))))
+
+(define find-own-format
+  (function (value)
+    (first (keep-items (function (entry) (= (first entry) (first value))) own-formats))))
+
+(define has-own-format
+  (function (value)
+    (and (is-list value) (not (is-empty value))
+         (has-item (function (entry) (= (first entry) (first value))) own-formats))))
+
 (define is-negative-number
   (function (expression) (and (is-number expression) (< expression 0))))
 
@@ -23,6 +39,7 @@
     (if (is-approximate expression) (format-value expression)
     (if (is-pi expression) "pi"
     (if (= expression 'ⅈ) "i"
+    (if (= expression '∞) "infinity"
     (if (= expression '(exp 1)) "e"
     (if (is-call-to 'plot expression)
         (join-texts "plot of "
@@ -48,10 +65,11 @@
                     "^"
                     (format-operand 4 (get-third expression)))
     (if (is-shape expression) (format-shape expression)
+    (if (has-own-format expression) ((get-second (find-own-format expression)) expression)
         (join-texts (format-value (first expression))
                     "("
                     (join-with ", " (map-items format-math (rest expression)))
-                    ")"))))))))))))))))
+                    ")"))))))))))))))))))
 
 ; Adds parentheses around an expression that binds less tightly than its surroundings.
 (define format-operand

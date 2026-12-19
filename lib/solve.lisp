@@ -624,7 +624,7 @@
 
 ; ---- solve ----
 
-(document 'solve "Algebra" "solve(equation, unknown)" "The values of unknown that make equation true, as a list. Also systems, and matrix*x = target."
+(document 'solve "Algebra" "solve(equation, unknown)" "The values of unknown that make equation true, as a list. An inequality like x^2 < 4 gives a set of intervals. Also systems, and matrix*x = target."
   '(("equation" "like x^2 == 4. A formula alone means formula == 0. A list of equations is a system")
    ("unknown" "optional when the equation has one unknown. A list for a system. For a matrix: the target vector"))
   "unknown x; solve(x^2 - 5x + 6 == 0)")
@@ -636,6 +636,7 @@
             (fail "solve(matrix, target) needs a target, like solve([[1, 2], [3, 4]], [5, 6])")
             (return (solve-linear-matrix equation x))))
     (if (is-call-to '[] equation) (return (solve-equations equation x)))
+    (if (or (is-order-comparison equation) (is-logic-call equation)) (return (solve-inequality equation x)))
     (define formula (convert-equation-to-formula equation))
     ; x/(x - 1) == 1/(x - 1) is already 1 == 0.
     (if (and (= x nothing) (is-empty (list-variables formula)))

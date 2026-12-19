@@ -320,7 +320,8 @@
 
 (group "explains integer errors")
 (math "unknown x, y, a, b, c")
-(math "gcd(x, 4)" "gcd expects integers, got x")
+(math "gcd(x^2 - 1, x - 1)" "x - 1")
+(math "factor(x^2 - 1)" "[[x - 1, 1], [x + 1, 1]]")
 (math "gcd(1/2, 4)" "gcd expects integers, got 1/2")
 (math "is_prime(a + 1)" "is_prime expects integers, got a + 1")
 (math "mod(5, 0)" "mod cannot divide by 0")

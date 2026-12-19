@@ -48,7 +48,7 @@
 (define operator-functions
   '((+ add) (- subtract) (* multiply) (/ divide) (// divide-whole) (^ raise)
     (== equate) (!= differ) (< is-below) (<= is-at-most) (> is-above) (>= is-at-least)
-    (index get-list-item) (range build-range)))
+    (index get-list-item) (range build-range) (in is-member) (implies build-implication) (iff build-equivalence)))
 
 (define find-operator-function
   (function (operator)
@@ -89,9 +89,10 @@
         (if (is-empty parts) nothing (prepend 'do (map-items translate parts)))
     (if (= kind 'call) (translate-call (first parts) (rest parts))
     (if (= kind 'items) (prepend 'list (prepend ''[] (map-items translate parts)))
-    (if (or (= kind 'and) (= kind 'or))
-        (list kind (translate-condition (first parts)) (translate-condition (get-second parts)))
-    (if (= kind 'not) (list 'not (translate-condition (first parts)))
+    (if (= kind 'set-items) (list 'build-set (prepend 'list (map-items translate parts)))
+    (if (= kind 'collect) (translate-collection parts)
+    (if (or (= kind 'and) (= kind 'or)) (translate-and-or kind (first parts) (get-second parts))
+    (if (= kind 'not) (list 'build-not (translate (first parts)))
     (if (= kind 'unknown) (prepend 'do (map-items translate-declaration parts))
     (if (= kind 'assign)
         (do (check-definition (first parts))
@@ -109,7 +110,44 @@
     (if (= kind 'rule) (translate-rule (rest (first parts)) (get-second parts) (get-third parts))
     (if (and (= kind '-) (= (count-items parts) 1))
         (list 'subtract 0 (translate (first parts)))
-        (prepend (find-operator-function kind) (map-items translate parts)))))))))))))))))))
+        (prepend (find-operator-function kind) (map-items translate parts)))))))))))))))))))))
+
+; b runs only when a does not decide: the code keeps a in a hidden variable.
+(define translate-and-or
+  (function (kind left right)
+    (set loop-count (+ loop-count 1))
+    (define name (make-symbol (join-texts "logic-" (format-value loop-count))))
+    (define deciding (= kind 'or))
+    (list 'do
+      (list 'define name (translate left))
+      (list 'if (list '= name deciding) deciding
+        (list (if deciding 'build-or 'build-and) name (translate right))))))
+
+; [value for name in source if condition] keeps name to itself, unlike a for loop.
+(define translate-collection
+  (function (parts)
+    (define value (first parts))
+    (define name (get-second parts))
+    (define others (rest (rest parts)))
+    (define parameters (list (name-variable name)))
+    (list (if (get-third others) 'collect-set 'collect-list)
+      (translate (first others))
+      (list 'function parameters (translate-condition (get-second others)))
+      (list 'function parameters (translate value)))))
+
+; for_all(n in 0..10, n^2 >= n), or for_all(x, x^2 >= 0) over the real numbers.
+(define translate-quantifier
+  (function (callee arguments)
+    (if (or (not (= (count-items arguments) 2))
+            (not (or (is-symbol (first arguments))
+                     (and (is-tree 'in (first arguments)) (is-symbol (get-second (first arguments)))))))
+        (fail (join-texts "write " (format-value callee) "(n in 0..10, condition), or "
+                          (format-value callee) "(x, condition) for real numbers")))
+    (define subject (first arguments))
+    (define name (if (is-symbol subject) subject (get-second subject)))
+    (list 'decide-quantifier (= callee 'for_all) (list 'quote name)
+      (if (is-symbol subject) (name-variable 'reals) (translate (get-third subject)))
+      (list 'function (list (name-variable name)) (translate (get-second arguments))))))
 
 (define translate-condition
   (function (tree)
@@ -121,6 +159,7 @@
                        probe sine square diode led npn pnp nmos pmos schematic scope transfer constellation random_bits add_noise
                        sum product mean min max range bode filter butter pzmap zeros
                        fzero integral ode plot_points
+                       limit minimize maximize
                        circle polygon centroid collinear concyclic convex_hull))
 
 (define translate-call
@@ -128,6 +167,10 @@
     ; derive(1/x) and integrate(1/x) leave out the variable when there is only one.
     (if (and (or (= callee 'derive) (= callee 'integrate) (= callee 'partfrac)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
+    (if (or (= callee 'for_all) (= callee 'there_exists)) (translate-quantifier callee arguments)
+    ; integrate(x^2, x, 0, 1) has bounds.
+    (if (and (= callee 'integrate) (= (count-items arguments) 4))
+        (prepend 'integrate-between (map-items translate arguments))
     ; solve(x^2 == 4) finds the unknown itself.
     (if (and (= callee 'solve) (= (count-items arguments) 1))
         (list (translate callee) (translate (first arguments)) nothing)
@@ -151,7 +194,7 @@
     (if (contains-item variadic-names callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee)
-          (map-items translate (add-default-arguments callee arguments)))))))))))))
+          (map-items translate (add-default-arguments callee arguments)))))))))))))))
 
 (define translate-drawn-argument
   (function (argument)
@@ -160,11 +203,14 @@
         (translate argument))))
 
 ; leaky_relu(x) means leaky_relu(x, 1/100). approx(x) means approx(x, 10).
-(define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10)))
+(define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10) (log 10) (karnaugh (items))))
 
 (define add-default-arguments
   (function (callee arguments)
     (define found (keep-items (function (pair) (= (first pair) callee)) default-second-arguments))
+    ; from_minterms(cases, unknowns) has no free cases.
+    (if (and (= callee 'from_minterms) (= (count-items arguments) 2))
+        (return (join-lists arguments (list '(items)))))
     (if (and (not (is-empty found)) (= (count-items arguments) 1))
         (join-lists arguments (list (get-second (first found))))
         arguments)))

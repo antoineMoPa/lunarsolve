@@ -1,0 +1,12 @@
+; gradient, jacobian, hessian, divergence, curl, laplacian.
+(group "fields")
+(math "unknown x, y, z, r, a")
+(math "gradient(x^2*y, [x, y])" "[2*x*y, x^2]")
+(math "det(jacobian([r*cos(a), r*sin(a)], [r, a]))" "r")
+(math "hessian(x^3 + x*y^2, [x, y])" "[[6*x, 2*y], [2*y, 2*x]]")
+(math "divergence([x^2, x*y, z], [x, y, z])" "3*x + 1")
+(math "curl([-y, x, 0], [x, y, z])" "[0, 0, 2]")
+(math "curl(gradient(x^2*y*z, [x, y, z]), [x, y, z])" "[0, 0, 0]")
+(math "curl([-y, x], [x, y])" "2")
+(math "laplacian(ln(x^2 + y^2), [x, y])" "0")
+(math-contains "gradient(x, x)" "needs a list of unknowns")

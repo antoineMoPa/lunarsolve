@@ -5,7 +5,7 @@
 (define list-variadic-items
   (function (name arguments)
     (define values
-      (if (and (= (count-items arguments) 1) (is-call-to '[] (first arguments)))
+      (if (and (= (count-items arguments) 1) (or (is-call-to '[] (first arguments)) (is-call-to 'set (first arguments))))
           (get-list-items (first arguments))
           arguments))
     (if (is-empty values) (fail name "needs at least 1 item"))
@@ -30,21 +30,23 @@
 
 ; ---- Sums ----
 
-(document 'sum "Lists" "sum(list)" "The sum of the items. Also sum(a, b, ...)."
+(document 'sum "Lists" "sum(list)" "The sum of the items. Also sum(a, b, ...), and sum(k^2, k, 1, n) for k from 1 to n, where n can be an unknown or infinity."
   '(("list" "a list of numbers, formulas or vectors"))
   "sum([1, 2, 3, 4])")
 
 (define math:sum
   (function (arguments)
+    (if (has-sum-bounds arguments) (return (sum-between arguments)))
     (define values (list-variadic-items "sum" arguments))
     (fold-items add (first values) (rest values))))
 
-(document 'product "Lists" "product(list)" "The product of the items. Also product(a, b, ...)."
+(document 'product "Lists" "product(list)" "The product of the items. Also product(a, b, ...), and product(k, k, 1, 5) for k from 1 to 5."
   '(("list" "a list of numbers or formulas"))
   "product([1, 2, 3, 4])")
 
 (define math:product
   (function (arguments)
+    (if (has-sum-bounds arguments) (return (multiply-between arguments)))
     (define values (list-variadic-items "product" arguments))
     (fold-items multiply (first values) (rest values))))
 

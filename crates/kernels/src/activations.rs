@@ -4,7 +4,7 @@
 use crate::numeric::FloatFunction;
 
 /// What `register_float_functions` takes, so plots and approx know these names.
-pub static FLOAT_FUNCTIONS: [FloatFunction; 9] = [
+pub static FLOAT_FUNCTIONS: [FloatFunction; 11] = [
     FloatFunction::One("relu", relu),
     FloatFunction::One("step", step),
     FloatFunction::One("sigmoid", sigmoid),
@@ -12,6 +12,8 @@ pub static FLOAT_FUNCTIONS: [FloatFunction; 9] = [
     FloatFunction::One("gelu", gelu),
     FloatFunction::One("silu", silu),
     FloatFunction::One("erf", erf),
+    FloatFunction::One("asin", f64::asin),
+    FloatFunction::One("gamma", gamma),
     FloatFunction::Two("leaky_relu", leaky_relu),
     FloatFunction::Two("elu", elu),
 ];
@@ -95,9 +97,45 @@ pub fn erf(x: f64) -> f64 {
     value.copysign(x)
 }
 
+/// The gamma function, by Lanczos' formula: about 14 digits. NaN at 0, -1, -2...
+pub fn gamma(x: f64) -> f64 {
+    const COEFFICIENTS: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.5203681218851,
+        -1259.1392167224028,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507343278686905,
+        -0.13857109526572012,
+        9.984_369_578_019_572e-6,
+        1.5056327351493116e-7,
+    ];
+    if x <= 0.0 && x.fract() == 0.0 {
+        return f64::NAN;
+    }
+    if x < 0.5 {
+        let pi = std::f64::consts::PI;
+        return pi / ((pi * x).sin() * gamma(1.0 - x));
+    }
+    let shifted = x - 1.0;
+    let sum: f64 = COEFFICIENTS[1..]
+        .iter()
+        .enumerate()
+        .fold(COEFFICIENTS[0], |sum, (index, c)| sum + c / (shifted + index as f64 + 1.0));
+    let t = shifted + 7.5;
+    (2.0 * std::f64::consts::PI).sqrt() * t.powf(shifted + 0.5) * (-t).exp() * sum
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn computes_the_gamma_function() {
+        for (x, expected) in [(5.0, 24.0), (0.5, 1.772453850905516), (-0.5, -3.544907701811032)] {
+            assert!((gamma(x) - expected).abs() < 1e-12 * expected.abs() * 10.0, "{x}");
+        }
+    }
 
     #[test]
     fn computes_the_error_function() {

@@ -1,7 +1,7 @@
 ; Turns math text into a tree.
 ;
 ; Expressions, from the loosest to the tightest:
-; a or b | a and b | not a | a == b | a..b | a + b | a * b, a / b, a // b | -a | a ^ b | f(a) list[1]
+; a iff b | a implies b | a or b | a and b | not a | a == b, a in b | a..b | a + b | a * b, a / b, a // b | -a | a ^ b | f(a) list[1]
 ;   So -x^2 is -(x^2), and 2^3^2 is 2^(3^2).
 ;   A number multiplies what follows it: 2x^2 is 2*(x^2), and 2(x + 1) is 2*(x + 1).
 ;
@@ -11,6 +11,8 @@
 ;   (call f arguments...)  (items a...)  (index list position)
 ;   (unknown declarations...)  (assign x value)  (function f (parameters...) body)
 ;   (return value)  (if condition then else)  (while condition body)
+;   (set-items a...)                      {a, b}
+;   (collect value x source condition braces)   [k^2 for k in 1..5 if k != 3], or with { }
 ;   (range first last)                    1..5, the list [1, 2, 3, 4, 5]
 ;   (for x source body)                   source is an expression. A range counts without a list
 ;   (match value (pattern condition body)...)
@@ -240,6 +242,15 @@
     left))
 
 (define parse-expression
+  (function () (parse-operations 'keyword '(iff) parse-implication)))
+
+; p implies q implies r is p implies (q implies r).
+(define parse-implication
+  (function ()
+    (define left (parse-or))
+    (if (accept-token 'keyword 'implies) (list 'implies left (parse-implication)) left)))
+
+(define parse-or
   (function () (parse-operations 'keyword '(or) parse-and)))
 
 (define parse-and
@@ -259,7 +270,8 @@
              (contains-item comparison-signs (get-second (peek-token))))
         (do (define operator (make-symbol (get-second (take-token))))
             (list operator left (parse-range)))
-        left)))
+    (if (accept-token 'keyword 'in) (list 'in left (parse-range))
+        left))))
 
 ; 1..n + 1 is 1..(n + 1).
 (define parse-range
@@ -333,5 +345,24 @@
         (do (define inside (parse-expression))
             (expect-token 'sign ")")
             inside)
-    (if (accept-token 'sign "[") (prepend 'items (parse-enclosed parse-expression "]"))
-        (reject-token "a value, a name or ("))))))
+    (if (accept-token 'sign "[") (parse-collection 'items "]")
+    (if (accept-token 'sign "{") (parse-collection 'set-items "}")
+        (reject-token "a value, a name or (")))))))
+
+; [a, b], or [k^2 for k in 1..5 if k != 3]. The opening sign is already taken.
+(define parse-collection
+  (function (kind closing-sign)
+    (if (accept-token 'sign closing-sign) (return (list kind)))
+    (define value (parse-expression))
+    (if (accept-token 'keyword 'for)
+        (do
+          (define name (expect-name))
+          (expect-token 'keyword 'in)
+          (define source (parse-expression))
+          (define condition (parse-condition))
+          (expect-token 'sign closing-sign)
+          (return (list 'collect value name source condition (= kind 'set-items)))))
+    (define items (list value))
+    (while (accept-token 'sign ",") (set items (prepend (parse-expression) items)))
+    (expect-token 'sign closing-sign)
+    (prepend kind (reverse-items items))))

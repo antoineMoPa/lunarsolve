@@ -1,5 +1,7 @@
 // Every sample runs alone: it declares its own unknowns and functions.
 
+import { CALCULUS_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
+
 export interface Sample {
   group: string;
   title: string;
@@ -105,6 +107,9 @@ draw(k, tangents(p, k), p, c)`,
   { group: "Calculus", title: "Derivative", source: "unknown x\nderive(sin(x)/x)" },
   { group: "Calculus", title: "Integral", source: "unknown x\nintegrate(x*exp(x))" },
   { group: "Calculus", title: "Partial derivative", source: "unknown x, y\nderive(x^2*y, y)" },
+  ...CALCULUS_SAMPLES,
+
+  ...STRUCTURE_SAMPLES,
 
   { group: "Plots", title: "Two curves", source: "unknown x\nplot(sin(x), x/3)" },
   { group: "Plots", title: "Circle", source: "unknown x, y\nplot(x^2 + y^2 == 4)" },

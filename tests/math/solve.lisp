@@ -59,4 +59,4 @@
 (group "shows roots in LaTeX")
 (math "unknown x")
 (latex "solve(x^2 == 2)" "\\left[-\\sqrt{2},\\; \\sqrt{2}\\right]")
-(math-contains "solve(x < 1)" "written with ==")
+(math "solve(x < 1)" "(-infinity, 1)")

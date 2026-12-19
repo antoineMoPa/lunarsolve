@@ -13,10 +13,10 @@
 (load "docs.lisp")
 
 (define keywords
-  '(unknown function return if elseif else while for in match rule end and or not))
+  '(unknown function return if elseif else while for in match rule end and or not implies iff))
 
 ; The keywords that start something. The others (end, in, else, elseif) belong to them.
-(define documented-keywords '(unknown function return if while for match rule and or not))
+(define documented-keywords '(unknown function return if while for match rule and or not implies iff in))
 
 (document 'unknown "Language" "unknown x, y" "Declares names to calculate with, like x in x + x."
   '(("x, y" "the names"))
@@ -53,24 +53,37 @@
    ("result" "what the call becomes"))
   "")
 
-(document 'and "Language" "a and b" "True when both conditions hold. b is not checked when a is false."
-  '(("a, b" "comparisons, true or false"))
+(document 'and "Language" "a and b" "True when both conditions hold. b is not checked when a is false. Unknowns stay: p and q."
+  '(("a, b" "comparisons, true, false, or unknowns"))
   "1 < 2 and 2 < 3")
 
-(document 'or "Language" "a or b" "True when one of the conditions holds. b is not checked when a is true."
-  '(("a, b" "comparisons, true or false"))
+(document 'or "Language" "a or b" "True when one of the conditions holds. b is not checked when a is true. Unknowns stay: p or q."
+  '(("a, b" "comparisons, true, false, or unknowns"))
   "1 > 2 or 2 < 3")
 
 (document 'not "Language" "not a" "True when the condition does not hold."
   '(("a" "a comparison, true or false"))
   "not 1 > 2")
 
+(document 'implies "Logic" "a implies b" "False only when a is true and b is false."
+  '(("a, b" "conditions, or unknowns that stand for true or false"))
+  "unknown p, q; truth_table(p implies q)")
+
+(document 'iff "Logic" "a iff b" "True when a and b are both true or both false."
+  '(("a, b" "conditions, or unknowns that stand for true or false"))
+  "unknown p, q; truth_table(p iff q)")
+
+(document 'in "Sets" "x in set" "True when the set or the list holds x. Also the second word of a for loop."
+  '(("x" "any value")
+   ("set" "a set, a list or an interval"))
+  "2 in {1, 2, 3}")
+
 
 ; ** is another way to write ^
 ; // is the whole-number division
 (define two-character-signs '("**" "==" "!=" "<=" ">=" "=>" ".." "//"))
 
-(define one-character-signs '("+" "-" "*" "/" "^" "=" "<" ">" "(" ")" "[" "]" ","))
+(define one-character-signs '("+" "-" "*" "/" "^" "=" "<" ">" "(" ")" "[" "]" "{" "}" ","))
 
 (define is-digit
   (function (character) (and (>= character "0") (<= character "9"))))
@@ -199,9 +212,9 @@
                 (set end (+ position 2))
             (if (not (contains-item one-character-signs character))
                 (fail-at-line line (join-texts "unexpected character " character))))
-            (if (or (= character "(") (= character "["))
+            (if (contains-item '("(" "[" "{") character)
                 (set open-brackets (+ open-brackets 1)))
-            (if (or (= character ")") (= character "]"))
+            (if (contains-item '(")" "]" "}") character)
                 (set open-brackets (- open-brackets 1)))
             (define sign (slice-text text position end))
             (set tokens
@@ -213,6 +226,8 @@
 (define needs-more-lines
   (function (text)
     (define open-items 0)
+    ; The for of [k^2 for k in 1..5] opens no block.
+    (define open-brackets 0)
     ; An if that does not start a statement is a condition on a match case or a rule.
     (define starts-statement true)
     ; help for names the keyword, so it opens no block.
@@ -225,16 +240,16 @@
           (do
             (if (or (contains-item '(function while for match) value)
                     (and (= value 'if) starts-statement))
-                (set open-items (+ open-items 1)))
+                (if (= open-brackets 0) (set open-items (+ open-items 1))))
             (if (= value 'end) (set open-items (- open-items 1)))))
       (if (= kind 'sign)
           (do
-            (if (or (= value "(") (= value "[")) (set open-items (+ open-items 1)))
-            (if (or (= value ")") (= value "]")) (set open-items (- open-items 1)))))
+            (if (contains-item '("(" "[" "{") value) (set open-brackets (+ open-brackets 1)))
+            (if (contains-item '(")" "]" "}") value) (set open-brackets (- open-brackets 1)))))
       (set follows-help (and starts-statement (= kind 'name) (= value 'help)))
       (set starts-statement
         (or (= kind 'newline)
             (and (= kind 'sign) (= value "=>"))
             (and (= kind 'keyword) (= value 'else))))
       (set tokens (rest tokens)))
-    (> open-items 0)))
+    (or (> open-items 0) (> open-brackets 0))))

@@ -3,7 +3,7 @@
 # find_integral returns nothing when it finds no answer, so callers can try something else.
 # The attempts argument limits how deep substitutions and parts can nest.
 
-## An antiderivative of formula, without the + C.
+## An antiderivative of formula, without the + C. integrate(formula, x, a, b) is the exact integral from a to b.
 ## formula: what to integrate
 ## x: the variable. Optional when formula has only one unknown
 ## example: unknown x; integrate(x*exp(x))
@@ -86,6 +86,24 @@ function is_linear(formula, x)
 end
 
 ## internal
+## True for a*x^2 + b*x + c with numbers, when a is below 0
+function is_bell(formula, x)
+  list = coefficients(expand(formula), x)
+  if list == nothing
+    return false
+  end
+  return length(list) == 3 and list[1] < 0
+end
+
+## internal
+## Integrates exp(a*x^2 + b*x + c) with erf, for the list [a, b, c].
+function integrate_bell(list, x)
+  root = sqrt(-list[1])
+  top = exp(list[3] - list[2]^2/(4*list[1]))
+  return top*sqrt(π)/(2*root)*erf(root*x - list[2]/(2*root))
+end
+
+## internal
 ## x^n and n^x assume the usual case: n is not -1, and n is not 1.
 function find_basic_integral(formula, x)
   match formula
@@ -96,9 +114,12 @@ function find_basic_integral(formula, x)
     sin(u) if is_linear(u, x) => -cos(u)/derive(u, x)
     cos(u) if is_linear(u, x) => sin(u)/derive(u, x)
     exp(u) if is_linear(u, x) => exp(u)/derive(u, x)
+    exp(u) if is_bell(u, x) => integrate_bell(coefficients(expand(u), x), x)
+    erf(u) if is_linear(u, x) => (u*erf(u) + exp(-u^2)/sqrt(π))/derive(u, x)
     ln(u) if is_linear(u, x) => (u*ln(u) - u)/derive(u, x)
     ln(abs(u)) if is_linear(u, x) => (u*ln(abs(u)) - u)/derive(u, x)
     atan(u) if is_linear(u, x) => (u*atan(u) - ln(u^2 + 1)/2)/derive(u, x)
+    asin(u) if is_linear(u, x) => (u*asin(u) + sqrt(1 - u^2))/derive(u, x)
     abs(u) if is_linear(u, x) => u*abs(u)/(2*derive(u, x))
     sin(u)^2 if is_linear(u, x) => (u/2 - sin(2*u)/4)/derive(u, x)
     cos(u)^2 if is_linear(u, x) => (u/2 + sin(2*u)/4)/derive(u, x)

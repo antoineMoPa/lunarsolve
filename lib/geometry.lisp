@@ -396,12 +396,13 @@
 
 ; ---- Intersections ----
 
-(document 'intersect "Geometry" "intersect(left, right)" "Where two shapes meet. Two lines, segments or rays give a point, or [] when they do not meet. With a circle or a polygon, a list of points."
-  '(("left, right" "lines, segments, rays, circles or polygons"))
+(document 'intersect "Geometry" "intersect(left, right)" "What two sets share, or where two shapes meet. Two lines, segments or rays give a point, or [] when they do not meet. With a circle or a polygon, a list of points."
+  '(("left, right" "sets, or lines, segments, rays, circles and polygons"))
   "intersect(line([0, 0], [1, 1]), circle([0, 0], 2))")
 
 (define math:intersect
   (function (left right)
+    (if (or (is-set left) (is-set right)) (return (intersect-sets left right)))
     (if (not (is-shape left)) (fail "intersect expects two shapes, got" (format-math left)))
     (if (not (is-shape right)) (fail "intersect expects two shapes, got" (format-math right)))
     (if (and (is-straight left) (is-straight right)) (intersect-straights left right)

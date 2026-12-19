@@ -28,7 +28,7 @@
 ; ⅈ is the imaginary unit, see complex.lisp.
 (define is-unknown
   (function (expression)
-    (and (is-symbol expression) (not (is-pi expression)) (not (= expression 'ⅈ)))))
+    (and (is-symbol expression) (not (is-pi expression)) (not (= expression 'ⅈ)) (not (= expression '∞)))))
 
 ; 2*pi -> 2, and 0 -> 0. Returns nothing for other formulas.
 (define count-pis
@@ -316,13 +316,28 @@
 
 ; ---- Calls ----
 
-; sin, cos, exp, ln, sqrt, abs or atan
+; sin, cos, exp, ln, sqrt, abs, atan, or one of functions.lisp
 (define build-function-call
   (function (name arguments)
     (define argument (first arguments))
+    (if (contains-item special-function-names name) (return (build-special-call name argument)))
+    ; sin(asin(u)) is u, and cos(asin(u)) is sqrt(1 - u^2)
+    (if (and (contains-item '(sin cos) name) (is-call-to 'asin argument))
+        (return (if (= name 'sin) (get-second argument) (build-cosine-of-arcsine (get-second argument)))))
+    ; cos(pi/2 - asin(u)) is u, which is cos(acos(u))
+    (if (and (= name 'cos) (is-call-to '+ argument) (= (count-items argument) 3) (= (get-third argument) '(* 1/2 π)))
+        (do (define left (split-term (get-second argument)))
+            (if (and (is-call-to 'asin (first left)) (= (get-second left) -1)) (return (get-second (first left))))))
+    ; exp(2*ln(u)) is u^2
+    (if (and (= name 'exp) (is-call-to '* argument) (= (count-items argument) 3)
+             (is-number (get-second argument)) (is-call-to 'ln (get-third argument)))
+        (return (build-power (get-second (get-third argument)) (get-second argument))))
     (if (= name 'sqrt) (build-power argument 1/2)
     (if (and (= name 'ln) (= argument 0)) (fail "ln(0) is undefined")
     (if (and (= name 'ln) (= argument 1)) 0
+    ; ln(1/2) is -ln(2)
+    (if (and (= name 'ln) (is-number argument) (= (get-numerator argument) 1) (not (is-approximate argument)))
+        (list '* -1 (list 'ln (get-denominator argument)))
     (if (and (= name 'sin) (= argument 0)) 0
     (if (and (or (= name 'cos) (= name 'exp)) (= argument 0)) 1
     (if (and (= name 'exp) (is-call-to 'ln argument)) (get-second argument)
@@ -341,7 +356,7 @@
         ; sin(-u) is -sin(u), and cos(-u) is cos(u)
         (build-product
           (list (if (= name 'cos) 1 -1) (list name (build-product (list -1 argument)))))
-        (list name argument))))))))))))))))
+        (list name argument)))))))))))))))))
 
 ; sin(count*pi). Every cosine is a sine too: cos(u) is sin(u + pi/2).
 (define build-sine-of-pis

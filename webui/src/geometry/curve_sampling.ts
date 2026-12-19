@@ -6,7 +6,7 @@ export type PlaneFunction = (x: number, y: number) => number;
 
 const FUNCTIONS = new Map<string, (value: number) => number>([
   ["sin", Math.sin], ["cos", Math.cos], ["tan", Math.tan], ["exp", Math.exp], ["ln", Math.log], ["abs", Math.abs], ["atan", Math.atan],
-  ["sqrt", Math.sqrt],
+  ["sqrt", Math.sqrt], ["asin", Math.asin],
 ]);
 
 /** How often the search for a crossing cuts an edge in two. */
