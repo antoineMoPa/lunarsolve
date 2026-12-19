@@ -4,6 +4,8 @@ A small language for exact math and algebra.
 
 Lunarsolve runs on a lisp VM in Rust, with a plotting notebook.
 
+![The lunarsolve notebook: exact roots, an integral and a Julia set](assets/screenshot.png)
+
 ## Install
 
 You need [Rust](https://rustup.rs) and [Node](https://nodejs.org) 22.18 or later. From this folder:
