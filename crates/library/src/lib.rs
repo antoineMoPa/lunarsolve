@@ -12,7 +12,7 @@ macro_rules! include_library {
     };
 }
 
-const FILES: [(&str, &str); 38] = include_library![
+const FILES: [(&str, &str); 45] = include_library![
     "activations.lisp",
     "automata.lisp",
     "bode.lisp",
@@ -25,8 +25,13 @@ const FILES: [(&str, &str); 38] = include_library![
     "discrete.lisp",
     "docs.lisp",
     "eigen.lisp",
+    "elimination.lisp",
     "filter_design.lisp",
     "formatter.lisp",
+    "geometry.lisp",
+    "geometry_measures.lisp",
+    "geometry_pictures.lisp",
+    "geometry_proofs.lisp",
     "integrals.math",
     "latex.lisp",
     "library.lisp",
@@ -38,12 +43,14 @@ const FILES: [(&str, &str); 38] = include_library![
     "numeric.lisp",
     "parser.lisp",
     "plots.lisp",
+    "point_sets.lisp",
     "quantum.lisp",
     "quantum_pictures.lisp",
     "simplify.lisp",
     "solve.lisp",
     "semiconductors.lisp",
     "series.math",
+    "shapes.lisp",
     "signal.lisp",
     "simplify.math",
     "steady_state.lisp",

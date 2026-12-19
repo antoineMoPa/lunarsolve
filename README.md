@@ -115,6 +115,24 @@ plot(sin(x + t), x, -5, 5, t, 0, 3)    # t has a range like any axis
 plot(x^2 + y^2 == 2 + sin(t))          # also contours, surfaces and heights
 fractal(z^2 + 0.7885*exp(i*t))         # a Julia set that moves. plot_complex too
 
+# Geometry, exact. draw shows it in lunarsolve --web
+a = [0, 0]; b = [4, 0]; c = [1, 3]
+circumcenter(a, b, c)      # [2, 1]. Also centroid, orthocenter, incenter, midpoint, foot
+equation(circle(a, b, c))  # (x - 2)^2 + (y - 1)^2 == 5. circle([0, 0], 2) has a center and a radius
+intersect(circle(a, 2), line(a, [1, 1]))   # [[sqrt(2), sqrt(2)], [-sqrt(2), -sqrt(2)]]
+area(polygon(a, b, c))     # 6. Also perimeter, distance, angle
+tangents([2, 1], circle(a, 1))             # [line(y == 1), line(y == 4*x/3 - 5/3)]
+rotate([2, 0], pi/3, a)    # [1, sqrt(3)]. Also reflect, translate, scale, on any shape
+draw(polygon(a, b, c), circle(a, b, c), a, b, c)   # drag a, b or c: the notebook follows
+points = [[0, 0], [4, 0], [5, 3], [1, 4], [2, 1]]
+convex_hull(points)        # a polygon. inside([2, 2], convex_hull(points)) is true
+draw(voronoi(points), points)              # also delaunay(points): a list of triangles
+unknown a, b, c, d, e, f, u
+p = [a, b]; q = [c, d]; r = [e, f]         # any triangle
+prove(collinear(circumcenter(p, q, r), centroid(p, q, r), orthocenter(p, q, r)))
+                           # true, when [a, b], [c, d], [e, f] are not on one line
+locus([u, u^2/4], u)       # x^2 - 4*y == 0: the path of a point. Also eliminate and resultant
+
 # Automata and bits, in lunarsolve --web
 automaton(30)                           # a Wolfram rule from one cell, as an image.
                                         # Also automaton(110, 201, 100)
@@ -172,7 +190,8 @@ filter(f, signal)          # runs it.
 # Lists
 sum([1, 2, 3])             # 6, also product, mean, median, min, max, cumsum, differences
 sort([3, 1, 2])            # [1, 2, 3], also reverse
-linspace(0, 1, 5)          # [0, 1/4, 1/2, 3/4, 1]. range(1, 10, 3) is [1, 4, 7, 10]
+1..5                       # [1, 2, 3, 4, 5]. range(1, 10, 3) is [1, 4, 7, 10]
+linspace(0, 1, 5)          # [0, 1/4, 1/2, 3/4, 1]
 
 # Numeric methods: decimals when exact math gives up
 fzero(cos(x) == x, 0, 1)   # 0.7390851332, where it changes sign.

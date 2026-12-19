@@ -6,6 +6,7 @@ import "./automata/automata.css";
 import "./docs/docs.css";
 import "./quantum/quantum.css";
 import "./circuits/circuits.css";
+import "./geometry/geometry.css";
 import "./assistant/assistant.css";
 
 import { AssistantConnection } from "./assistant/assistant_connection.ts";

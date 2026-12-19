@@ -47,10 +47,11 @@
         (join-texts (format-operand 5 (get-second expression))
                     "^"
                     (format-operand 4 (get-third expression)))
+    (if (is-shape expression) (format-shape expression)
         (join-texts (format-value (first expression))
                     "("
                     (join-with ", " (map-items format-math (rest expression)))
-                    ")")))))))))))))))
+                    ")"))))))))))))))))
 
 ; Adds parentheses around an expression that binds less tightly than its surroundings.
 (define format-operand

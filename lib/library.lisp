@@ -52,6 +52,12 @@
           (define found (keep-items (function (entry) (= (first entry) (first value))) picture-makers))
           ((get-second (first found)) value)))))
 
+; What the terminal shows. A shape with unknowns has no picture, and gives (formula text latex).
+(define describe-media-text
+  (function (value)
+    (define shown (convert-data-to-picture value))
+    (if (is-call-to 'formula shown) (get-second shown) (signal-describe-media shown))))
+
 (define expect-formula
   (function (value)
     (if (not (is-formula value)) (fail "cannot calculate with" (format-math value)))
@@ -536,7 +542,7 @@
     (if collects-outputs
         (set cell-outputs (prepend (describe-output (math:simplify value)) cell-outputs))
         (if (is-media value)
-            (print (signal-describe-media (convert-data-to-picture value)))
+            (print (describe-media-text value))
             (print (show-value value))))))
 
 (define describe-output

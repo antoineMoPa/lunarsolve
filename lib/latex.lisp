@@ -28,8 +28,9 @@
             (and (is-call-to '^ value) (is-negative-number (get-third value))))
         (format-latex-fraction value)
     (if (is-call-to '^ value) (format-latex-power (get-second value) (get-third value))
+    (if (is-shape value) (format-latex-shape value)
     (if (is-list value) (format-latex-call (first value) (rest value))
-        (format-latex-text (format-value value)))))))))))))))))
+        (format-latex-text (format-value value))))))))))))))))))
 
 ; A matrix is shown with round brackets: \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}
 (define format-latex-matrix

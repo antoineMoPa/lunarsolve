@@ -48,7 +48,7 @@
 (define operator-functions
   '((+ add) (- subtract) (* multiply) (/ divide) (// divide-whole) (^ raise)
     (== equate) (!= differ) (< is-below) (<= is-at-most) (> is-above) (>= is-at-least)
-    (index get-list-item)))
+    (index get-list-item) (range build-range)))
 
 (define find-operator-function
   (function (operator)
@@ -120,7 +120,8 @@
                        ket tensor controlled circuit circuit_state
                        probe sine square diode led npn pnp nmos pmos schematic scope transfer constellation random_bits add_noise
                        sum product mean min max range bode filter butter pzmap zeros
-                       fzero integral ode plot_points))
+                       fzero integral ode plot_points
+                       circle polygon centroid collinear concyclic convex_hull))
 
 (define translate-call
   (function (callee arguments)
@@ -141,10 +142,22 @@
         (list 'describe-symbol (list 'quote (first arguments)))
     (if (= callee 'clear)
         (if (is-empty arguments) (list (name-variable 'clear)) (fail "write clear alone, without arguments"))
+    ; prove(left == right) gets both sides, because a bare true would lose their conditions.
+    (if (and (= callee 'prove) (= (count-items arguments) 1) (is-call-to '== (first arguments)))
+        (list (translate callee) (prepend 'build-statement (map-items translate (rest (first arguments)))))
+    ; draw(a, b) writes the names a and b next to the points.
+    (if (= callee 'draw)
+        (list (translate callee) (prepend 'list (map-items translate-drawn-argument arguments)))
     (if (contains-item variadic-names callee)
         (list (translate callee) (prepend 'list (map-items translate arguments)))
         (prepend (translate callee)
-          (map-items translate (add-default-arguments callee arguments)))))))))))
+          (map-items translate (add-default-arguments callee arguments)))))))))))))
+
+(define translate-drawn-argument
+  (function (argument)
+    (if (is-symbol argument)
+        (list 'list (list 'quote 'named) (list 'quote argument) (translate argument))
+        (translate argument))))
 
 ; leaky_relu(x) means leaky_relu(x, 1/100). approx(x) means approx(x, 10).
 (define default-second-arguments '((leaky_relu 1/100) (elu 1) (approx 10)))

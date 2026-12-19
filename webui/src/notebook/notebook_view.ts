@@ -3,6 +3,7 @@
 
 import { CellView } from "./cell_view.ts";
 import type { SymbolDoc } from "../engine/engine_client.ts";
+import { findPointLiteral, type PointLiteral, type PointMove } from "../geometry/point_literal.ts";
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import { SessionEndedError, type Engine, type EngineSession } from "../engine/engine_client.ts";
 import { createEngine } from "../engine/engine_choice.ts";
@@ -13,6 +14,9 @@ import { buildSheetLink, decodeSheetHash, isSheetHash } from "./sheet_link.ts";
 import { SourceInput } from "./source_input.ts";
 
 const REPOSITORY_URL = "https://github.com/antoineMoPa/lunarsolve";
+
+/** How long a moved point rests before the notebook runs in a new session. */
+const POINT_REST_MS = 300;
 
 /** help derive or help(derive): the Docs pane shows the name too. */
 const HELP_COMMAND = /^help[\s(]+([\p{L}_][\p{L}\p{N}_]*)\s*\)?$/u;
@@ -39,6 +43,11 @@ export class NotebookView implements AssistantNotebook {
   private runNumber = 0;
   private runningJobCount = 0;
   private recalledIndex: number | null = null;
+  /** The latest place of the point that the person moves, until a run takes it. */
+  private nextPointMove: { cell: CellView; name: string; move: PointMove } | null = null;
+  /** Runs the moves one after the other. Null when none is left. */
+  private pointRuns: Promise<void> | null = null;
+  private cleanRunTimer = 0;
   private draft = "";
 
   /** `openSymbolDoc` gets the names that a click in a cell lands on. */
@@ -134,7 +143,50 @@ export class NotebookView implements AssistantNotebook {
       removeCell: (cell) => this.removeCell(cell),
       addCell: (source) => this.addCell(source),
       openSymbolDoc: this.openSymbolDoc,
+      canMovePoint: (cell, name, at) => {
+        const value = this.findCellPoint(cell, name)?.value;
+        return value !== undefined && value.every((number, axis) => Math.abs(number - at[axis]!) <= 1e-9 * Math.max(1, Math.abs(number)));
+      },
+      movePoint: (cell, name, move) => this.movePoint(cell, name, move),
     });
+  }
+
+  /** Where a cell up to this one, the last first, gives a point as two plain numbers. */
+  private findCellPoint(cell: CellView, name: string): PointLiteral | null {
+    return findPointLiteral(this.listSources().slice(0, this.cells.indexOf(cell) + 1), name);
+  }
+
+  /** Moves that arrive during a run merge into one. The promise ends with the last run. */
+  private movePoint(cell: CellView, name: string, move: PointMove): Promise<void> {
+    const waiting = this.nextPointMove;
+    // Left then up, with the arrow keys: the second move must not undo the first.
+    const isSamePoint = waiting?.cell === cell && waiting.name === name;
+    this.nextPointMove = { cell, name, move: isSamePoint ? { x: move.x ?? waiting.move.x, y: move.y ?? waiting.move.y } : move };
+    this.pointRuns ??= this.runPointMoves().finally(() => (this.pointRuns = null));
+    return this.pointRuns;
+  }
+
+  /**
+   * A new session takes ten times longer than a small notebook, so the moves run in the current one. What an earlier run
+   * left there could change a result, like a rule of a later cell: a run in a new session follows when the point rests.
+   */
+  private async runPointMoves(): Promise<void> {
+    clearTimeout(this.cleanRunTimer);
+    let movedCell: CellView | null = null;
+    await this.waitForJobs();
+    while (this.nextPointMove) {
+      const { cell, name, move } = this.nextPointMove;
+      this.nextPointMove = null;
+      const literal = this.findCellPoint(cell, name);
+      // The person changed or removed the cell meanwhile.
+      if (!literal) continue;
+      this.cells[literal.sourceIndex]?.movePointLiteral(literal, move);
+      this.runWholeNotebook(cell, true);
+      movedCell = cell;
+      await this.waitForJobs();
+    }
+    this.scroller.style.overflowAnchor = "";
+    if (movedCell) this.cleanRunTimer = window.setTimeout(() => this.runWholeNotebook(movedCell), POINT_REST_MS);
   }
 
   private startNewNotebook(): void {
@@ -277,26 +329,43 @@ export class NotebookView implements AssistantNotebook {
     return this.session;
   }
 
-  private runWholeNotebook(): void {
+  /** `movedCell` has the picture where a point moves: it stays still on the screen, and nothing blinks. */
+  private runWholeNotebook(movedCell: CellView | null = null, keepsSession = false): void {
+    clearTimeout(this.cleanRunTimer);
     this.saveCells();
     const run = ++this.runNumber;
     // A program that still runs belongs to the older version of the notebook.
-    const oldSession = this.session;
-    this.session = null;
-    void oldSession?.closeSession().catch(() => undefined);
+    if (!keepsSession) {
+      const oldSession = this.session;
+      this.session = null;
+      void oldSession?.closeSession().catch(() => undefined);
+    }
     const waiting = [...this.cells];
-    for (const cell of waiting) cell.markWaiting(true);
+    for (const cell of waiting) cell.markWaiting(true, movedCell !== null);
     this.startJob(async () => {
       for (const cell of waiting) {
         if (run !== this.runNumber) return;
         const session = await this.prepareSession();
         const result = await session.runCell(cell.source, false);
         if (run !== this.runNumber || result === null) return;
-        cell.showResult(result, session);
+        if (movedCell) this.keepCellInPlace(movedCell, () => cell.showResult(result, session, true));
+        else cell.showResult(result, session);
         if (result.error?.message === "stopped") break;
       }
       for (const cell of waiting) cell.markWaiting(false);
-    });
+      // Only a kept session can have ended, for example after a restart of the server.
+    }, keepsSession ? () => this.runWholeNotebook(movedCell) : undefined);
+  }
+
+  /** Results above the picture can change their height. */
+  private keepCellInPlace(cell: CellView, change: () => void): void {
+    const oldTop = cell.measureMovingPictureTop();
+    if (oldTop === null) return change();
+    // The browser would correct the same shift again.
+    this.scroller.style.overflowAnchor = "none";
+    change();
+    const newTop = cell.measureMovingPictureTop();
+    if (newTop !== null) this.scroller.scrollTop += newTop - oldTop;
   }
 
   private startJob(work: () => Promise<void>, recover?: () => void): void {

@@ -484,7 +484,12 @@
   (function (formulas unknowns)
     (set formulas (keep-items (function (f) (not (is-zero (math:simplify f)))) formulas))
     (if (has-item is-clearly-nonzero (map-items math:simplify formulas)) (return '()))
-    (define choice (choose-equation-and-unknown formulas unknowns))
+    (define choice (find-linear-unknown formulas unknowns))
+    (if (= choice nothing)
+        (do
+          (define replaced (replace-with-linear-difference formulas unknowns))
+          (if (not (= replaced nothing)) (return (solve-system replaced unknowns)))
+          (set choice (find-any-unknown formulas unknowns))))
     (if (= choice nothing) (return (list '())))
     (define chosen (first choice))
     (define x (get-second choice))
@@ -502,23 +507,84 @@
       '()
       (solve-formula chosen x))))
 
-; The first equation and unknown where the unknown appears linearly, or else the first
-; equation with an unknown. nothing when no equation has one.
-(define choose-equation-and-unknown
+; The first equation and unknown where the unknown appears linearly, or nothing.
+(define find-linear-unknown
   (function (formulas unknowns)
-    (define fallback nothing)
-    (define tried formulas)
-    (while (not (is-empty tried))
-      (define formula (first tried))
-      (define present (keep-items (function (u) (contains-variable formula u)) unknowns))
+    (while (not (is-empty formulas))
+      (define present unknowns)
       (while (not (is-empty present))
-        (define coefficients (list-polynomial-coefficients formula (first present)))
-        (if (and (not (= coefficients nothing)) (= (count-items (drop-high-zeros coefficients)) 2))
-            (return (list formula (first present))))
-        (if (= fallback nothing) (set fallback (list formula (first present))))
+        (if (is-linear-in (first formulas) (first present))
+            (return (list (first formulas) (first present))))
         (set present (rest present)))
-      (set tried (rest tried)))
-    fallback))
+      (set formulas (rest formulas)))
+    nothing))
+
+(define is-linear-in
+  (function (formula x)
+    (if (not (contains-variable formula x)) false
+        (do
+          (define coefficients (list-polynomial-coefficients formula x))
+          (and (not (= coefficients nothing)) (= (count-items (drop-high-zeros coefficients)) 2))))))
+
+; The first equation with an unknown, and this unknown. nothing when no equation has one.
+(define find-any-unknown
+  (function (formulas unknowns)
+    (while (not (is-empty formulas))
+      (define formula (first formulas))
+      (define present (keep-items (function (u) (contains-variable formula u)) unknowns))
+      (if (not (is-empty present)) (return (list formula (first present))))
+      (set formulas (rest formulas)))
+    nothing))
+
+(define contains-any-variable
+  (function (formula names) (has-item (function (name) (contains-variable formula name)) names)))
+
+; Two circles meet on a line: x^2 + y^2 == 4 minus (x - 1)^2 + y^2 == 4 is 2x - 1 == 0.
+; Replaces one equation by its difference with another one, scaled so that their highest
+; powers of an unknown cancel, when that leaves an unknown linear. nothing when none does.
+(define replace-with-linear-difference
+  (function (formulas unknowns)
+    (define left formulas)
+    (while (not (is-empty left))
+      (define formula (first left))
+      (define others (keep-items (function (other) (not (= other formula))) formulas))
+      (define tried others)
+      (while (not (is-empty tried))
+        (define names unknowns)
+        (while (not (is-empty names))
+          (define difference (cancel-highest-power formula (first tried) (first names) unknowns))
+          (if (not (= difference nothing)) (return (prepend difference others)))
+          (set names (rest names)))
+        (set tried (rest tried)))
+      (set left (rest left)))
+    nothing))
+
+; left and right, scaled and subtracted, when some unknown is then linear with a coefficient
+; that holds no unknown: dividing by one that can be 0 would lose solutions. Else nothing.
+(define cancel-highest-power
+  (function (left right x unknowns)
+    (define find-lead
+      (function (formula)
+        (define coefficients (list-polynomial-coefficients formula x))
+        (if (= coefficients nothing) (list 0 0)
+            (do
+              (define high-first (reverse-items (drop-high-zeros coefficients)))
+              (if (is-empty high-first) (list 0 0) (list (- (count-items high-first) 1) (first high-first)))))))
+    (define left-lead (find-lead left))
+    (define right-lead (find-lead right))
+    (if (or (< (first left-lead) 2) (not (= (first left-lead) (first right-lead)))
+            (contains-any-variable (get-second left-lead) unknowns)
+            (contains-any-variable (get-second right-lead) unknowns))
+        (return nothing))
+    (define difference
+      (math:simplify (math:expand
+        (subtract (multiply (get-second right-lead) left) (multiply (get-second left-lead) right)))))
+    (if (has-item
+          (function (u)
+            (and (is-linear-in difference u)
+                 (not (contains-any-variable (get-second (list-polynomial-coefficients difference u)) unknowns))))
+          unknowns)
+        difference nothing)))
 
 (define assign-values
   (function (formula assignments)

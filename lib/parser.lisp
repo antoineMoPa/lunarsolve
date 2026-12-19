@@ -1,7 +1,7 @@
 ; Turns math text into a tree.
 ;
 ; Expressions, from the loosest to the tightest:
-; a or b | a and b | not a | a == b | a + b | a * b, a / b, a // b | -a | a ^ b | f(a) list[1]
+; a or b | a and b | not a | a == b | a..b | a + b | a * b, a / b, a // b | -a | a ^ b | f(a) list[1]
 ;   So -x^2 is -(x^2), and 2^3^2 is 2^(3^2).
 ;   A number multiplies what follows it: 2x^2 is 2*(x^2), and 2(x + 1) is 2*(x + 1).
 ;
@@ -11,7 +11,8 @@
 ;   (call f arguments...)  (items a...)  (index list position)
 ;   (unknown declarations...)  (assign x value)  (function f (parameters...) body)
 ;   (return value)  (if condition then else)  (while condition body)
-;   (for x source body)                   source is (range first last) or an expression
+;   (range first last)                    1..5, the list [1, 2, 3, 4, 5]
+;   (for x source body)                   source is an expression. A range counts without a list
 ;   (match value (pattern condition body)...)
 ;   (rule (call f patterns...) condition result)
 ;   (block statements...)
@@ -181,7 +182,6 @@
     (define name (expect-name))
     (expect-token 'keyword 'in)
     (define source (parse-expression))
-    (if (accept-token 'sign "..") (set source (list 'range source (parse-expression))))
     (list 'for name source (parse-closed-block))))
 
 (define parse-condition
@@ -254,12 +254,18 @@
 ; Only one comparison: a < b < c is an error.
 (define parse-comparison
   (function ()
-    (define left (parse-sum))
+    (define left (parse-range))
     (if (and (= (first (peek-token)) 'sign)
              (contains-item comparison-signs (get-second (peek-token))))
         (do (define operator (make-symbol (get-second (take-token))))
-            (list operator left (parse-sum)))
+            (list operator left (parse-range)))
         left)))
+
+; 1..n + 1 is 1..(n + 1).
+(define parse-range
+  (function ()
+    (define start (parse-sum))
+    (if (accept-token 'sign "..") (list 'range start (parse-sum)) start)))
 
 (define parse-sum (function () (parse-operations 'sign '("+" "-") parse-product)))
 

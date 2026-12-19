@@ -106,6 +106,28 @@ export interface BodeSystem {
 /** bode(...): circuits and digital filters on one log frequency axis, with the schematic of the first circuit. */
 export interface BodeDescription { kind: "bode"; view: "bode" | "pz"; schematic: SchematicDescription | null; systems: BodeSystem[] }
 
+export type PlanePoint = [x: number, y: number];
+
+/** A number, "x", "y", "π", or a lisp prefix form like ["+", ["^", "x", 2], -1]. */
+export type CurveFormula = number | string | CurveFormula[];
+
+export type GeometryShape =
+  | { shape: "point"; at: PlanePoint }
+  | { shape: "segment"; from: PlanePoint; to: PlanePoint }
+  | { shape: "ray"; from: PlanePoint; through: PlanePoint }
+  /** a*x + b*y + c = 0 */
+  | { shape: "line"; a: number; b: number; c: number }
+  | { shape: "circle"; center: PlanePoint; radius: number }
+  | { shape: "polygon"; points: PlanePoint[] }
+  /** Where the formula is 0. */
+  | { shape: "curve"; formula: CurveFormula };
+
+/** `group` is the argument of draw that the item comes from, `label` the variable written there. Points have an empty legend text. */
+export type GeometryItem = GeometryShape & FormulaText & { group: number; label: string | null };
+
+/** draw(...) */
+export interface GeometryDescription { kind: "geometry"; text: string; items: GeometryItem[] }
+
 export type Output =
   | { kind: "text"; text: string }
   | ({ kind: "formula" } & FormulaText)
@@ -117,7 +139,8 @@ export type Output =
   | QuantumDescription
   | SchematicDescription
   | ScopeDescription
-  | BodeDescription;
+  | BodeDescription
+  | GeometryDescription;
 
 export interface CellError { message: string; undefinedName: string | null }
 

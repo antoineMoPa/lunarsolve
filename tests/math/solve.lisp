@@ -36,6 +36,19 @@
 (math "solve([x^2 + y^2 == 25, y == x + 1])" "[[x == -4, y == -3], [x == 3, y == 4]]")
 (math "solve([[1, 2], [3, 4]], [5, 6])" "[-4, 9/2]")
 
+(group "solves two circles through the line where they meet")
+(math "unknown x, y, z, a, r")
+(math "solve([x^2 + y^2 == 4, (x - 1)^2 + (y - 2)^2 == 4], [x, y])"
+  "[[x == sqrt(55)/5 + 1/2, y == -sqrt(55)/10 + 1], [x == -sqrt(55)/5 + 1/2, y == sqrt(55)/10 + 1]]")
+(math "solve([2x^2 + 2y^2 == 8, 3(x - 1)^2 + 3(y - 1)^2 == 12], [x, y])"
+  "[[x == sqrt(7)/2 + 1/2, y == -sqrt(7)/2 + 1/2], [x == -sqrt(7)/2 + 1/2, y == sqrt(7)/2 + 1/2]]")
+(math "solve([x^2 + y^2 == 1, (x - 2)^2 + y^2 == 1], [x, y])" "[[x == 1, y == 0]]")
+(math "solve([x^2 + y^2 == 1, x^2 + y^2 == 4], [x, y])" "[]")
+(math "solve([x^2 + y^2 == r^2, (x - a)^2 + y^2 == r^2], [x, y])"
+  "[[x == a/2, y == -sqrt(-a^2/4 + r^2)], [x == a/2, y == sqrt(-a^2/4 + r^2)]]")
+(math "solve([x^2 + y^2 + z^2 == 3, (x - 1)^2 + y^2 + z^2 == 2, x^2 + (y - 1)^2 + z^2 == 2], [x, y, z])"
+  "[[x == 1, y == 1, z == -1], [x == 1, y == 1, z == 1]]")
+
 (group "explains what it cannot solve")
 (math "unknown x, y, a, b, c")
 (math "solve(sin(x) == 0)" "solve cannot isolate x in sin(x) == 0")

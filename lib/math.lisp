@@ -13,6 +13,11 @@
 (load "solve.lisp")
 (load "numeric.lisp")
 (load "eigen.lisp")
+(load "geometry.lisp")
+(load "geometry_pictures.lisp")
+(load "point_sets.lisp")
+(load "elimination.lisp")
+(load "geometry_proofs.lisp")
 (load "quantum.lisp")
 (load "circuits.lisp")
 (load "transfer.lisp")
@@ -57,7 +62,7 @@
   (function (text)
     (define value (run-program text))
     (if (= value nothing) nothing
-    (if (is-media value) (signal-describe-media (convert-data-to-picture value)) (show-value value)))))
+    (if (is-media value) (describe-media-text value) (show-value value)))))
 
 ; The library defines its own names here, and programs cannot replace them later.
 (set is-loading-library true)
@@ -77,7 +82,7 @@
 ; library that a program changed, like i or e, get their first value back.
 (define math:clear
   (function ()
-    (restore-globals "math:" '(rule-table symbol-docs))
+    (restore-globals "math:" '(rule-table symbol-docs shape-conditions))
     "Cleared: variables, functions, unknowns and rules are forgotten"))
 (set protected-names (prepend 'clear protected-names))
 (remember-globals)

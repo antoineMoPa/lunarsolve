@@ -40,7 +40,7 @@
 
 (document 'for "Language" "for k in first..last ... end" "Repeats the lines for each number, or each item of a list."
   '(("k" "the name that takes each value")
-   ("first..last" "a range of integers, or a list"))
+   ("first..last" "a range like 1..5, or a list"))
   "")
 
 (document 'match "Language" "match value ... end" "Picks the first pattern that fits value."

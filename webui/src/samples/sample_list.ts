@@ -63,6 +63,45 @@ sum_even(10)`,
   { group: "Algebra", title: "System of equations", source: "unknown x, y\nsolve([x + y == 3, x^2 + y^2 == 5])" },
   { group: "Algebra", title: "Numeric roots", source: "unknown x\nsolve(x^5 - x - 1 == 0)" },
 
+  {
+    group: "Geometry", title: "Circumcircle and Euler line",
+    source: `# Drag a, b or c in the picture
+a = [0, 0]; b = [4, 0]; c = [1, 3]
+o = circumcenter(a, b, c)
+g = centroid(a, b, c)
+h = orthocenter(a, b, c)
+draw(polygon(a, b, c), circle(a, b, c), line(o, h), a, b, c, o, g, h)`,
+  },
+  {
+    group: "Geometry", title: "Prove the Euler line",
+    source: `unknown a, b, c, d, e, f
+p = [a, b]; q = [c, d]; r = [e, f]
+prove(collinear(circumcenter(p, q, r), centroid(p, q, r), orthocenter(p, q, r)))`,
+  },
+  {
+    group: "Geometry", title: "Parabola as a locus",
+    source: `# q is as far from f as from the line. p moves along the line
+unknown u, x, y
+f = [0, 1]; p = [u, -1]
+directrix = line([0, -1], [1, -1])
+q = intersect(perpendicular_bisector(f, p), perpendicular(directrix, p))
+curve = locus(q, u)
+curve
+draw(curve, directrix, f)`,
+  },
+  {
+    group: "Geometry", title: "Voronoi cells and convex hull",
+    source: `points = [[-2, 1], [0, 2], [2, 2.4], [3, 0], [1, -1], [-1, -0.6], [0.8, 0.7]]
+draw(voronoi(points), convex_hull(points), points)`,
+  },
+  {
+    group: "Geometry", title: "Tangents from a point to a circle",
+    source: `# Drag p, or the center c
+c = [0, 0]; p = [5, 0]
+k = circle(c, 3)
+draw(k, tangents(p, k), p, c)`,
+  },
+
   { group: "Calculus", title: "Derivative", source: "unknown x\nderive(sin(x)/x)" },
   { group: "Calculus", title: "Integral", source: "unknown x\nintegrate(x*exp(x))" },
   { group: "Calculus", title: "Partial derivative", source: "unknown x, y\nderive(x^2*y, y)" },

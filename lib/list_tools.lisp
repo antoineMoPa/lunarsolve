@@ -152,11 +152,25 @@
       (set k (- k 1)))
     (build-list result)))
 
-(document 'range "Lists" "range(first, last, step)" "The numbers first, first + step, ... up to last. Like first..last in a for loop."
+(document 'range "Lists" "range(first, last, step)" "The numbers first, first + step, ... up to last. first..last is the short form with a step of 1."
   '(("first" "the first number")
    ("last" "the bound, included when reached")
    ("step" "optional, 1 by default. Negative to count down"))
   "range(1, 10, 3)")
+
+; first..last
+(define build-range
+  (function (start stop)
+    (build-stepped-range (check-loop-bound start) (check-loop-bound stop) 1)))
+
+(define build-stepped-range
+  (function (start stop step)
+    (define result '())
+    (define value start)
+    (while (if (> step 0) (<= value stop) (>= value stop))
+      (set result (prepend value result))
+      (set value (+ value step)))
+    (build-list (reverse-items result))))
 
 (define math:range
   (function (arguments)
@@ -169,9 +183,4 @@
     (if (not (and (is-number start) (is-number stop) (is-number step)))
         (fail "range needs numbers, like range(1, 10, 2)"))
     (if (= step 0) (fail "range needs a step that is not 0"))
-    (define result '())
-    (define value start)
-    (while (if (> step 0) (<= value stop) (>= value stop))
-      (set result (prepend value result))
-      (set value (+ value step)))
-    (build-list (reverse-items result))))
+    (build-stepped-range start stop step)))

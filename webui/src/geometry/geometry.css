@@ -1,0 +1,10 @@
+/* The legend wraps beside the buttons, which stay in their corner. */
+.geometry-head { flex-wrap: nowrap; align-items: flex-start; }
+.geometry-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; flex: 1; min-width: 0; min-height: 22px; }
+.geometry-stage { overflow: hidden; }
+.geometry-stage.outdated .plot-canvas { opacity: .45; }
+/* Larger than the point, so that it is easy to catch. */
+.geometry-handle { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%; cursor: move; touch-action: none; }
+.geometry-handle::after { content: ""; position: absolute; inset: 3px; border: 2px solid var(--accent); border-radius: 50%; opacity: 0; transition: opacity .1s; }
+.geometry-handle:hover::after, .geometry-handle:active::after, .geometry-handle:focus-visible::after { opacity: 1; }
+.geometry-handle:focus-visible { outline: none; }
