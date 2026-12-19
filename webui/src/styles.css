@@ -13,7 +13,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 [hidden] { display: none !important; }
 
 .top-bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.app-name { font-weight: 600; margin-right: auto; }
+.app-name { font-weight: 600; margin-right: auto; color: inherit; text-decoration: none; }
+.app-name:hover { text-decoration: underline; }
 .button { border: 1px solid var(--line); background: var(--panel-2); padding: 3px 10px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
 .button:hover { border-color: var(--accent); }
 .stop-button { color: var(--red); }

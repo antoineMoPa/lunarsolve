@@ -9,6 +9,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { SAMPLES } from "../src/samples/sample_list.ts";
+import { writeSheetPages } from "./sheet_pages.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const [firstArgument, secondArgument] = process.argv.slice(2);
@@ -47,6 +48,10 @@ await build({
   absWorkingDir: root,
 });
 copyFileSync(`${root}/src/index.html`, `${output}/index.html`);
-if (isStatic) buildWasmEngine(output);
-// The MCP server of lunarsolve --web gives the samples to assistants.
-else writeFileSync(`${output}/samples.json`, JSON.stringify(SAMPLES));
+if (isStatic) {
+  buildWasmEngine(output);
+  writeSheetPages(`${root}/sheets`, output);
+} else {
+  // The MCP server of lunarsolve --web gives the samples to assistants.
+  writeFileSync(`${output}/samples.json`, JSON.stringify(SAMPLES));
+}

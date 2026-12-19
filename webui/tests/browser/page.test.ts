@@ -64,6 +64,16 @@ const countCanvasColors = (cell: Locator) => cell.locator("canvas").evaluate((ca
   return new Set(new Uint32Array(data.buffer)).size;
 });
 
+test("the app title opens the GitHub repository in a new tab", async () => {
+  const repository = "https://github.com/antoineMoPa/lunarsolve";
+  await page.context().route(`${repository}**`, (route) => route.fulfill({ contentType: "text/html", body: "repository" }));
+  const [tab] = await Promise.all([page.waitForEvent("popup"), page.locator(".app-name").click()]);
+  await tab.waitForURL(repository);
+  await tab.close();
+  await page.locator(".app-name").hover();
+  await takeScreenshot("title-link");
+});
+
 test("shows formulas with KaTeX", async () => {
   assert.ok(await page.locator(".input-hint").isVisible());
   await takeScreenshot("empty");

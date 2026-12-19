@@ -1,0 +1,47 @@
+unknown z, c, t
+fractal(z^2 + 0.7885*exp(i*t), 200)
+
+# Solve formulas exactly, for any letter
+unknown x, y, a, b, v, G, M, r
+solve(a*x^2 + b*x + c == 0, x)
+solve([x + y == 3, x^2 + y^2 == 5], [x, y])
+solve(x^3 == 8)
+# How fast must you go to escape the Moon? Solve for v, then put the numbers in (m/s)
+escape = solve(v^2/2 == G*M/r, v)[2]
+escape
+approx(replace(replace(replace(escape, G, 6.6743e-11), M, 7.342e22), r, 1737400))
+# Calculus and big integers stay exact too
+derive(x^x)
+integrate(x^2*exp(x))
+factor(2^64 + 1)
+
+# A circuit: draw it, scope it, get its exact transfer function
+rlc = schematic(voltage_source("in", 0, square(5, 100)), resistor("in", "a", 20), inductor("a", "out", 10e-3), capacitor("out", 0, 1e-6), probe("in"), probe("out"))
+scope(rlc)
+gain = transfer(rlc, "out")
+gain
+bode(gain)
+
+# Send "Hello HN" as a QAM-16 radio wave through a simulated circuit, then read it back
+symbols = qam(text_to_bits("Hello HN"), 16)
+wave = modulate(symbols, 32, 4)
+channel = schematic(voltage_source("tx", 0, samples(wave, 32000)), resistor("tx", "a", 10), inductor("a", "b", 5e-3), capacitor("b", "rx", 317e-9), resistor("rx", 0, 100), probe("tx"), probe("rx"))
+scope(channel)
+received = demodulate(simulate(channel, length(wave)/32000, 32000)[2], 32, 4) * 11/10
+constellation(received, symbols)
+bits_to_text(qam_bits(received, 16))
+
+# Quantum: Grover's search finds |101> among 8 states. Click through the steps
+o = oracle("101")
+d = diffusion(3)
+circuit(3, [H, 1], [H, 2], [H, 3], ["Oracle", o, 1, 2, 3], ["Diffuse", d, 1, 2, 3], ["Oracle", o, 1, 2, 3], ["Diffuse", d, 1, 2, 3])
+
+# A fractal made of bits: each pixel is one integer formula. Drag and zoom
+bitplot(xor(i, j) // (i + j) < 1)
+
+# Thanks for reading! The Game of Life started from the letters HN: press ↺ to see them
+H1 = [1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1]
+H2 = [1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1]
+H3 = [1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1]
+H4 = [1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1]
+life([H1, H1, H2, H3, H4, H1, H1])

@@ -36,6 +36,8 @@ npm run build:static     # writes webui/dist-static/
 npx http-server dist-static   # or any static server, under any sub-path
 ```
 
+Each sheet in `webui/sheets/` gets a short address: `hn.math` opens at `/hn`.
+
 ## Language
 
 ```julia

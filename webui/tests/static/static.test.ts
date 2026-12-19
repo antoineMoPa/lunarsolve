@@ -7,6 +7,7 @@ import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { readSheetCells } from "../../scripts/sheet_pages.ts";
 import { chromium, type Browser, type Locator, type Page } from "playwright-core";
 
 const site = fileURLToPath(new URL("../../dist-static/", import.meta.url));
@@ -25,7 +26,7 @@ before(async () => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     requestedUrls.push(path);
     if (!path.startsWith(SUB_PATH)) return void response.writeHead(404).end("outside of the sub-path");
-    const name = normalize(path.slice(SUB_PATH.length) || "index.html");
+    const name = normalize(path.slice(SUB_PATH.length).replace(/(^|\/)$/, "$1index.html"));
     try {
       const body = await readFile(join(site, name));
       response.writeHead(200, { "content-type": TYPES[extname(name)] ?? "application/octet-stream" }).end(body);
@@ -153,6 +154,13 @@ test("draws a circuit and measures, in the wasm engine", async () => {
   assert.match((await counts.locator(".katex-mathml").textContent()) ?? "", /5/);
 });
 
+test("draws a schematic, with netlistsvg loaded from its own file", async () => {
+  const cell = await runSource('scope(schematic(voltage_source("in", 0, square(5, 100)), resistor("in", "out", 1e3), capacitor("out", 0, 1e-6), probe("out")))');
+  await cell.locator(".schematic svg").waitFor();
+  assert.equal(await cell.locator(".schematic-parts").count(), 0);
+  await takeScreenshot("schematic");
+});
+
 test("stops a long program and says that the variables were reset", async () => {
   await newInput().fill("while true\nend");
   await newInput().press("Enter");
@@ -174,6 +182,21 @@ test("shares a link to this same page", async () => {
   await visitor.goto(link);
   await visitor.locator(".cell .katex").first().waitFor({ state: "attached" });
   assert.equal(await visitor.locator(".cell").count(), await cells().count());
+  await visitor.context().close();
+});
+
+test("opens the Show HN sheet at its short address, with no error", async () => {
+  const expected = readSheetCells(fileURLToPath(new URL("../../sheets/hn.math", import.meta.url)));
+  const visitor = await (await browser!.newContext()).newPage();
+  visitor.on("pageerror", (error) => problems.push(String(error)));
+  visitor.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  await visitor.goto(new URL("hn/", page.url()).href);
+  await visitor.getByText("life · B3/S23").waitFor();
+  await visitor.waitForFunction(() => document.querySelectorAll(".schematic svg").length === 2);
+  const sources = await visitor.locator(".cell textarea").evaluateAll((inputs) => inputs.map((input) => (input as HTMLTextAreaElement).value));
+  assert.deepEqual(sources, expected);
+  assert.equal(await visitor.locator(".cell .error").count(), 0);
+  assert.equal(new URL(visitor.url()).pathname, SUB_PATH);
   await visitor.context().close();
 });
 

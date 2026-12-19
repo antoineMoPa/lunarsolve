@@ -16,7 +16,9 @@ const PROBE_FOOT = { x: 10, y: 30 };
 
 /** Loads netlistsvg only when a schematic is shown: it carries ELK, which is large. */
 async function loadNetlistRenderer(): Promise<typeof import("netlistsvg/built/index.js")> {
-  return import("netlistsvg/built/index.js");
+  const module = await import("netlistsvg/built/index.js");
+  // In the static site netlistsvg is a file of its own, where esbuild puts all its exports under default.
+  return module.default ?? module;
 }
 
 /** Waits until the element is in the page, since SVG text has no size before. */

@@ -12,6 +12,8 @@ import { finishDrawings } from "../assistant/drawing_frames.ts";
 import { buildSheetLink, decodeSheetHash, isSheetHash } from "./sheet_link.ts";
 import { SourceInput } from "./source_input.ts";
 
+const REPOSITORY_URL = "https://github.com/antoineMoPa/lunarsolve";
+
 /** help derive or help(derive): the Docs pane shows the name too. */
 const HELP_COMMAND = /^help[\s(]+([\p{L}_][\p{L}\p{N}_]*)\s*\)?$/u;
 
@@ -47,7 +49,7 @@ export class NotebookView implements AssistantNotebook {
       openSymbolDoc,
     });
     this.topBar = createElement("header", { class: "top-bar" },
-      createElement("span", { class: "app-name" }, "lunarsolve"),
+      createElement("a", { class: "app-name", href: REPOSITORY_URL, target: "_blank", rel: "noopener", title: "Open the GitHub repository" }, "lunarsolve"),
       this.stopButton,
       createButton("Clear", "button", () => this.startNewNotebook(), "Remove every cell and forget everything"),
       createButton("Open", "button", () => void this.openFile(), "Open a .math file"),
