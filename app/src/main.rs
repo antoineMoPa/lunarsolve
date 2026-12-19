@@ -14,12 +14,13 @@ use lunarsolve::value::Value;
 
 use notebook::{parse_save_request, Notebook};
 use prompt::{run_prompt, Interpreter};
-use web::run_web_server;
+use web::{run_web_server, USUAL_PORT};
 
 const USAGE: &str = "usage:
   lunarsolve                        start the math prompt
   lunarsolve file.math              run a math program
   lunarsolve --web                  open the notebook in a browser, with plots
+  lunarsolve --web --port 8000      the same, on another port than 31416
   lunarsolve --lisp [file.lisp]     the same for our lisp
   lunarsolve --bytecode file.lisp   show the compiled code";
 
@@ -29,7 +30,8 @@ fn main() -> ExitCode {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match arguments[..] {
         [] => run_math_prompt(),
-        ["--web"] => run_web_server(),
+        ["--web"] => run_web_server(USUAL_PORT),
+        ["--web", "--port", port] => parse_port(port).and_then(run_web_server),
         ["--lisp"] => run_prompt(
             "lisp> ",
             ".lunarsolve_lisp_history",
@@ -51,6 +53,10 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn parse_port(text: &str) -> Result<u16, String> {
+    text.parse().map_err(|_| format!("{text} is not a port: choose a number up to 65535"))
 }
 
 fn print_bytecode(path: &str) -> Result<(), Error> {

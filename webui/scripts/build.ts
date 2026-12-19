@@ -5,8 +5,10 @@
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+import { SAMPLES } from "../src/samples/sample_list.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const [firstArgument, secondArgument] = process.argv.slice(2);
@@ -46,3 +48,5 @@ await build({
 });
 copyFileSync(`${root}/src/index.html`, `${output}/index.html`);
 if (isStatic) buildWasmEngine(output);
+// The MCP server of lunarsolve --web gives the samples to assistants.
+else writeFileSync(`${output}/samples.json`, JSON.stringify(SAMPLES));

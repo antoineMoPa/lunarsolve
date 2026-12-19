@@ -55,10 +55,11 @@ export interface QuantumDescription {
   steps: CircuitStep[]; states: QuantumState[]; time?: Range;
 }
 
-/** A part of a circuit, between two nodes ("gnd" is the ground). `value` is for people: "1 kΩ", "sine 5 V 50 Hz". */
+/** A part of a circuit, between two nodes ("gnd" is the ground). Diodes go from anode to cathode, transistors from collector or drain to emitter or source, with the base or gate as `control`. `value` is for people: "1 kΩ", "sine 5 V 50 Hz". */
 export interface CircuitPart {
-  kind: "resistor" | "capacitor" | "inductor" | "voltage_source" | "current_source";
-  label: string; value: string; nodes: [plus: string, minus: string];
+  kind: "resistor" | "capacitor" | "inductor" | "voltage_source" | "current_source"
+    | "diode" | "led" | "zener" | "npn" | "pnp" | "nmos" | "pmos";
+  label: string; value: string; nodes: [plus: string, minus: string, ...control: string[]];
 }
 
 /** A scope probe: the voltage of `plus` minus `minus`. `channel` counts from 0 and picks the color. */

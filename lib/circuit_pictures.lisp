@@ -8,7 +8,8 @@
         (list (/ 1 1000000000000) "p") (list (/ 1 1000000000000000) "f")))
 
 (define part-units
-  '((resistor "Ω") (capacitor "F") (inductor "H") (voltage_source "V") (current_source "A")))
+  '((resistor "Ω") (capacitor "F") (inductor "H") (voltage_source "V") (current_source "A")
+    (diode "V") (led "V") (zener "V") (npn "") (pnp "") (nmos "V") (pmos "V")))
 
 (define raise-ten-to
   (function (exponent)
@@ -66,7 +67,11 @@
     (define unit (find-table-entry part-units (first part)))
     (if (is-source-kind (first part))
         (describe-wave (get-item-at part 4) unit)
-        (format-engineering (get-item-at part 4) unit))))
+    (if (or (= (first part) 'npn) (= (first part) 'pnp))
+        (join-texts "gain " (format-engineering (get-item-at part 4) unit))
+    (if (or (= (first part) 'nmos) (= (first part) 'pmos))
+        (join-texts "Vt " (format-engineering (first (get-item-at part 4)) unit))
+        (format-engineering (get-item-at part 4) unit))))))
 
 (define find-node-name
   (function (netlist node) (get-item-at (netlist-nodes netlist) node)))
@@ -80,7 +85,7 @@
       (map-items
         (function (part)
           (list 'json-object "kind" (first part) "label" (get-second part) "value" (describe-part-value part)
-                "nodes" (list (find-node-name netlist (get-third part)) (find-node-name netlist (get-item-at part 3)))))
+                "nodes" (map-items (function (node) (find-node-name netlist node)) (list-part-nodes part))))
         (netlist-parts netlist))
       "probes"
       (map-items
@@ -98,7 +103,7 @@
         (map-items
           (function (part)
             (join-texts (get-second part) " " (describe-part-value part) " "
-                        (find-node-name netlist (get-third part)) "-" (find-node-name netlist (get-item-at part 3))))
+                        (join-with "-" (map-items (function (node) (find-node-name netlist node)) (list-part-nodes part)))))
           (netlist-parts netlist))))))
 
 (define build-schematic-picture
@@ -180,7 +185,8 @@
       (map-items (function (probe) (list (first probe) "V")) probes)
       step transient steady
       (list (describe-schematic-data netlist probes)
-            (if (= (first common) 'note) (get-second common) nothing)
+            (if (= (first common) 'note) (get-second common)
+            (if (= steady nothing) "this circuit has no steady state: it oscillates, or it never repeats" nothing))
             "yt" period nothing))))
 
 ; scope(signals..., rate): the samples as they are. labels name the channels, CH1... otherwise.

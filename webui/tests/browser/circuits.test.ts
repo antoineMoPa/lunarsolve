@@ -8,6 +8,8 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Locator, type Page } from "playwright-core";
 
+import { SAMPLES } from "../../src/samples/sample_list.ts";
+
 const program = fileURLToPath(new URL("../../../target/release/lunarsolve", import.meta.url));
 let server: ChildProcess | undefined;
 let browser: Browser | undefined;
@@ -15,7 +17,7 @@ let page: Page;
 const problems: string[] = [];
 
 before(async () => {
-  const started = spawn(program, ["--web"], { stdio: ["ignore", "pipe", "inherit"] });
+  const started = spawn(program, ["--web", "--port", "0"], { stdio: ["ignore", "pipe", "inherit"] });
   server = started;
   const url = await new Promise<string>((resolve, reject) => {
     started.once("exit", () => reject(new Error("the server ended")));
@@ -64,6 +66,33 @@ test("draws a circuit with its probe flags", async () => {
   const text = (await drawing.textContent()) ?? "";
   for (const part of ["R1", "1 kΩ", "C1", "2 µF", "CH1", "CH2"]) assert.ok(text.includes(part), `the schematic shows ${part}`);
   await takeScreenshot(cell, "circuit_schematic");
+});
+
+test("draws diodes and transistors", async () => {
+  const examples: [name: string, source: string, texts: string[]][] = [
+    ["bridge", 'schematic(voltage_source("a", "b", sine(10, 50)), diode("a", "out"), diode("b", "out"), diode(0, "a"), diode(0, "b"), resistor("out", 0, 1e3), probe("out"))', ["D4", "700 mV"]],
+    ["zener_led", 'schematic(voltage_source("in", 0, 9), resistor("in", "out", 220), zener(0, "out", 5.1), resistor("out", "a", 330), led("a", 0), led("out", "b"), zener("b", 0, 3), probe("out"))', ["D1", "5.1 V", "2 V"]],
+    ["npn_amplifier", 'schematic(voltage_source("vcc", 0, 12), voltage_source("in", 0, sine(0.1, 1e3)), capacitor("in", "b", 1e-6), resistor("vcc", "b", 47e3), resistor("b", 0, 10e3), resistor("vcc", "c", 4.7e3), npn("c", "b", "e"), resistor("e", 0, 1e3), probe("c"))', ["Q1", "gain 100"]],
+    ["pnp_switch", 'schematic(voltage_source("vcc", 0, 5), pnp("out", "b", "vcc"), resistor("b", 0, 10e3), resistor("out", 0, 1e3), probe("out"))', ["Q1"]],
+    ["cmos", 'schematic(voltage_source("vdd", 0, 5), voltage_source("in", 0, triangle(5, 100)), pmos("out", "in", "vdd"), nmos("out", "in", 0), probe("out"))', ["M1", "M2", "Vt 2 V"]],
+  ];
+  for (const [name, source, texts] of examples) {
+    const cell = await runSource(source);
+    const drawing = cell.locator(".schematic svg");
+    await drawing.waitFor();
+    const text = (await drawing.textContent()) ?? "";
+    for (const part of texts) assert.ok(text.includes(part), `${name} shows ${part}`);
+    await takeScreenshot(cell, `semiconductors_${name}`);
+  }
+});
+
+test("runs every diode and transistor sample on the scope", async () => {
+  for (const sample of SAMPLES.filter((sample) => sample.group === "Diodes and transistors")) {
+    const cell = await runSource(sample.source);
+    await cell.locator("canvas.scope-canvas").waitFor();
+    await cell.locator(".schematic svg").waitFor();
+    await takeScreenshot(cell, `sample_${sample.title.replaceAll(" ", "_")}`);
+  }
 });
 
 test("switches a scope between switch-on and steady state", async () => {

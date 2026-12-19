@@ -17,14 +17,15 @@ cargo install --path app
 ```
 lunarsolve              # start the prompt
 lunarsolve file.math    # run a file
-lunarsolve --web        # open the notebook with plots, at http://localhost:4747
+lunarsolve --web        # open the notebook with plots, at http://localhost:31416 (the digits of pi)
 ```
+
+While the notebook runs, AI assistants can connect to it over MCP (HTTP),
+at http://localhost:31416/mcp.
 
 ## Run in the browser
 
-The whole engine also runs as WebAssembly, so the notebook works as a static page, with no server. Deploying it to GitHub Pages needs a one-time setting: Settings > Pages > Source: GitHub Actions. `.github/workflows/pages.yml` then publishes it on every push to `main`.
-
-To build it yourself, you need Rust with the wasm target, `wasm-bindgen-cli` (the version in `wasm/Cargo.lock`) and Node 22.18 or later:
+The whole engine also runs as WebAssembly, so the notebook works as a static page.
 
 ```
 rustup target add wasm32-unknown-unknown
@@ -34,8 +35,6 @@ npm ci
 npm run build:static     # writes webui/dist-static/
 npx http-server dist-static   # or any static server, under any sub-path
 ```
-
-In the browser, the program runs in a Web Worker. Stop ends that worker, so it also forgets the variables. Files (`load`, images, sounds) are not available there. `npm run test:static` builds the page and tests it in Chrome.
 
 ## Language
 
@@ -77,7 +76,8 @@ gcd(12, 18, 30)            # 6, also pgcd. lcm and ppcm too
 factor(360)                # [[2, 3], [3, 2], [5, 1]]
 is_prime(2^61 - 1)         # true
 power_mod(4, 13, 497)      # 445
-text_to_number("Hi")       # 18537, number_to_text undoes it. power_mod("Hi", e, n) encrypts a text (RSA)
+text_to_number("Hi")       # 18537, number_to_text undoes it.
+                           # power_mod("Hi", e, n) encrypts a text (RSA)
 bezout(240, 46)            # [2, -9, 47], u*a + v*b = g
 7 // 2, -7 // 2             # 3, -4: whole-number division, rounds down. / stays exact
 xor(12, 10)                # 6, also bitand and bitor, on integers of any size
@@ -114,20 +114,26 @@ plot(x^2 + y^2 == 2 + sin(t))          # also contours, surfaces and heights
 fractal(z^2 + 0.7885*exp(i*t))         # a Julia set that moves. plot_complex too
 
 # Automata and bits, in lunarsolve --web
-automaton(30)                           # a Wolfram rule from one cell, as an image. Also automaton(110, 201, 100)
-life("glider")                          # Game of Life on the GPU, with play and pause. Also "random"
+automaton(30)                           # a Wolfram rule from one cell, as an image.
+                                        # Also automaton(110, 201, 100)
+life("glider")                          # Game of Life on the GPU, with play and pause.
+                                        # Also "random"
 life([[0, 1, 1], [1, 1, 0], [0, 1, 0]], "B36/S23")   # your own start (0 and 1) and rule
-bitplot(mod(xor(i, j), j // i) < 1)     # xor-explorer: a condition on the pixel (i, j) and the time t
+bitplot(mod(xor(i, j), j // i) < 1)     # xor-explorer: a condition on the pixel (i, j)
+                                        # and the time t
 bitplot(xor(i, j) < mod(t, 256), 0, 0, 512)   # start at (0, 0), 512 pixels high. Drag, Ctrl + wheel
 
 # Quantum computing (qubit 1 is the leftmost, amplitudes stay exact)
 ket("0+")                  # [sqrt(2)/2, sqrt(2)/2, 0, 0]. Characters 0, 1, +, - and i
-H * ket("0")               # gates are matrices: H X Y Z S T CNOT CZ SWAP CCX, Rx(a) Ry(a) Rz(a) phase(a)
-tensor(H, X)               # also on(H, 1, 2), controlled(X, 1, 2, 2), dagger(m), qft(n), oracle("101"), diffusion(n)
+H * ket("0")               # gates are matrices: H X Y Z S T CNOT CZ SWAP CCX,
+                           # Rx(a) Ry(a) Rz(a) phase(a)
+tensor(H, X)               # also on(H, 1, 2), controlled(X, 1, 2, 2), dagger(m),
+                           # qft(n), oracle("101"), diffusion(n)
 bell = circuit_state(2, [H, 1], [CNOT, 1, 2])   # [sqrt(2)/2, 0, 0, sqrt(2)/2]
 probabilities(bell)        # [1/2, 0, 0, 1/2]. measure(bell, 1000) samples, collapse(bell, 1, 0)
 circuit(2, [H, 1], [CNOT, 1, 2])   # in --web: the circuit, a click per step, bars and Bloch spheres
-bloch(Ry(t) * ket("0"))    # Bloch spheres, animated with t. show_state(state): bars colored by phase
+bloch(Ry(t) * ket("0"))    # Bloch spheres, animated with t.
+                           # show_state(state): bars colored by phase
 
 # Circuits: parts between named nodes, "gnd" or 0 is the ground. 1e-6 is exact
 rc = schematic(voltage_source("in", 0, square(5, 100)), resistor("in", "out", 1e3),
@@ -135,6 +141,10 @@ rc = schematic(voltage_source("in", 0, square(5, 100)), resistor("in", "out", 1e
 scope(rc)                  # an oscilloscope: from switch-on, or in steady state. YT, XY
 transfer(rc, "out")        # 500/(s + 500), exact. Also inductor, current_source, sine, triangle
 simulate(rc, 0.05, 1e3)    # the probes as lists, 1000 samples per second
+diode("in", "out")         # anode, cathode. Also led("a", 0)
+                           # and zener(0, "out", 5.1), which holds 5.1 V
+npn("c", "b", "e", 100)    # collector, base, emitter, gain. Also pnp
+nmos("d", "g", "s", 2)     # drain, gate, source, threshold in volts. Also pmos
 
 # Digital modulation (symbols stay exact)
 qam(text_to_bits("Hi"), 16)          # [-1 - 3*i, 3 - 3*i, -1 + 3*i, 3 - i]. Also psk(bits, 4)
@@ -145,7 +155,8 @@ voltage_source("tx", 0, samples(wave, 32000))     # feeds a wave into a circuit
 
 # Series and transforms
 taylor(sin(x), x, 0, 5)    # x^5/120 - x^3/6 + x
-partfrac(1/(x^3 + 1))      # [1/(3*(x + 1)), (-x/3 + 2/3)/(x^2 - x + 1)]: a list, its sum is the fraction
+partfrac(1/(x^3 + 1))      # [1/(3*(x + 1)), (-x/3 + 2/3)/(x^2 - x + 1)]:
+                           # a list, its sum is the fraction
 laplace(sin(3t), t, s)     # 3/(s^2 + 9). ilaplace(1/(s^2 + 3s + 2), s, t) is exp(-t) - exp(-2*t)
 desolve([1, 3, 2], 1, [0, 0], t)   # y'' + 3y' + 2y = 1 from y(0) = y'(0) = 0
 poles(1/(s^2 + 3s + 2))    # [-2, -1]. zeros(H) too, and pzmap(H) draws them
@@ -153,7 +164,8 @@ poles(1/(s^2 + 3s + 2))    # [-2, -1]. zeros(H) too, and pzmap(H) draws them
 # Bode plots and digital filters, in lunarsolve --web (frequencies in Hz)
 bode(rc, "out")            # gain in dB and phase against a log frequency axis, beside the circuit
 f = butter(2, 100, 8000)   # [b, a, 8000]: a Butterworth low-pass, -3 dB at 100 Hz. Also "high"
-filter(f, signal)          # runs it. bode(500/(s + 500), f) draws the circuit and the filter together
+filter(f, signal)          # runs it.
+                           # bode(500/(s + 500), f) draws the circuit and the filter together
 
 # Lists
 sum([1, 2, 3])             # 6, also product, mean, median, min, max, cumsum, differences
@@ -161,10 +173,12 @@ sort([3, 1, 2])            # [1, 2, 3], also reverse
 linspace(0, 1, 5)          # [0, 1/4, 1/2, 3/4, 1]. range(1, 10, 3) is [1, 4, 7, 10]
 
 # Numeric methods: decimals when exact math gives up
-fzero(cos(x) == x, 0, 1)   # 0.7390851332, where it changes sign. fzero(x^5 - x - 1, 1): Newton from 1
+fzero(cos(x) == x, 0, 1)   # 0.7390851332, where it changes sign.
+                           # fzero(x^5 - x - 1, 1): Newton from 1
 integral(exp(-x^2), 0, 1)  # 0.7468241328
 unknown t, y
-ode(-2y + sin(t), 1, 0, 5) # 101 rows [t, y], y' = -2y + sin(t) from y(0) = 1. plot_points draws them
+ode(-2y + sin(t), 1, 0, 5) # 101 rows [t, y], y' = -2y + sin(t) from y(0) = 1.
+                           # plot_points draws them
 ode([v, -sin(x)], [2, 0], 0, 20, [x, v])   # a pendulum: rows [t, x, v] (with unknown v)
 
 # Activation functions (exact on numbers, item by item on lists)
@@ -204,6 +218,7 @@ moving_average([1, 2, 3, 4], 2)              # [1/2, 3/2, 5/2, 7/2]
 filter([1], [1, -1/2], [1, 0, 0, 0])         # [1, 1/2, 1/4, 1/8]
 m = load_image("photo.png")     # gray 0..255, longest side at most 256
 show_image(convolve2d(m, blur_kernel(5)))    # shown in the web page
+show_image([[[255, 0]], [[0, 255]], [[0, 0]]])    # color: [red, green, blue] matrices
 v = load_sound("a.wav")         # [sample rate, samples], first 65536 samples
 play_sound(v[2], v[1])
 
@@ -215,13 +230,28 @@ approx(exp(i*pi/3))        # 0.5 + 0.8660254038*i
 approx(sqrt(2)*x)          # 1.414213562*x. Lists and matrices: item by item
 ```
 
-The web page shows a "≈" button on each result that is not already a decimal. It runs `approx(...)` in a new cell.
+The web page shows a "≈" button on each result that is not already a decimal.
+It runs `approx(...)` in a new cell.
 
-`help derive` shows the parameters of a function, with an example. In the web page, a click on a function in a cell opens the same help in the Docs pane, on the right. In the prompt, `help` shows more, `clear` forgets every variable, function, unknown and rule, and `save("play.math")` writes your session to a file.
+`help derive` shows the parameters of a function, with an example.
+In the web page, a click on a function in a cell opens the same help in the Docs pane,
+on the right.
+In the prompt, `help` shows more, `clear` forgets every variable, function, unknown and rule,
+and `save("play.math")` writes your session to a file.
 
 ## Add a function to the library
 
-Document it where you define it, or the library refuses to load. In lisp, put `(document 'name "Group" "name(a, b)" "What it does." '(("a" "...") ("b" "...")) "an example")` right above `(define math:name ...)`. In a `.math` file, write `##` lines above the function:
+Document it where you define it, or the library refuses to load.
+
+In lisp, put `(document ...)` right above `(define math:name ...)`:
+
+```lisp
+(document 'name "Group" "name(a, b)" "What it does."
+  '(("a" "...") ("b" "..."))
+  "an example")
+```
+
+In a `.math` file, write `##` lines above the function:
 
 ```julia
 ## Multiplies out products and integer powers.
@@ -231,7 +261,9 @@ Document it where you define it, or the library refuses to load. In lisp, put `(
 function expand(formula)
 ```
 
-Each parameter needs a line. A helper writes `## internal` and a summary: the Docs pane leaves it out. Your own programs can use `##` too, and `help` then shows your functions.
+Each parameter needs a line.
+A helper writes `## internal` and a summary: the Docs pane leaves it out.
+Your own programs can use `##` too, and `help` then shows your functions.
 
 ## Change the web page
 
@@ -242,6 +274,10 @@ cd webui
 npm test                 # types and unit tests
 npm run test:browser     # the page in Chrome, against lunarsolve --web
 ```
+
+## Connect an agent
+
+claude mcp add --transport http lunarsolve http://localhost:31416/mcp
 
 ## License
 

@@ -21,13 +21,20 @@ export interface YosysNetlist {
   modules: Record<string, { ports: Record<string, never>; cells: Record<string, NetlistCell> }>;
 }
 
-const SKIN_TYPES: Record<CircuitPart["kind"], [horizontal: string, vertical: string]> = {
+type TransistorKind = "npn" | "pnp" | "nmos" | "pmos";
+type SourceKind = "voltage_source" | "current_source";
+
+const SKIN_TYPES: Record<Exclude<CircuitPart["kind"], TransistorKind | SourceKind>, [horizontal: string, vertical: string]> = {
   resistor: ["r_h", "r_v"],
   capacitor: ["c_h", "c_v"],
   inductor: ["l_h", "l_v"],
-  voltage_source: ["v", "v"],
-  current_source: ["i", "i"],
+  diode: ["diode_h", "diode_v"],
+  led: ["led_h", "led_v"],
+  zener: ["zener_h", "zener_v"],
 };
+
+/** The parts whose symbol has a direction: it has a mirrored drawing, named with _r. */
+const DIRECTED_KINDS: CircuitPart["kind"][] = ["diode", "led", "zener"];
 
 /** Picks the drawing of a source from its value: a sine wave, a square wave, or a plain battery-like source. */
 export function chooseSourceSymbol(part: CircuitPart): string {
@@ -94,14 +101,24 @@ function buildGroundCell(net: number): NetlistCell {
 /** Builds the cell of one part, and a ground cell when one of its ends is on the ground. */
 function buildPartCells(part: CircuitPart, nets: NetNumbering, distances: Map<string, number>): [NetlistCell, NetlistCell | null] {
   const [plus, minus] = part.nodes;
-  const isSource = part.kind === "voltage_source" || part.kind === "current_source";
-  const touchesGround = plus === GROUND || minus === GROUND;
+  const touchesGround = part.nodes.includes(GROUND);
   const groundNet = touchesGround ? nets.takeNewNetId() : null;
   const netOf = (node: string): number => (node === GROUND && groundNet !== null ? groundNet : nets.findNetId(node));
   const ground = groundNet === null ? null : buildGroundCell(groundNet);
   const attributes = { value: part.value };
 
-  if (isSource) {
+  if (part.kind === "npn" || part.kind === "pnp" || part.kind === "nmos" || part.kind === "pmos") {
+    // The emitter of a PNP and the source of a PMOS are on the positive side, so on top.
+    const [top, bottom] = part.kind === "pnp" || part.kind === "pmos" ? [minus, plus] : [plus, minus];
+    const cell: NetlistCell = {
+      type: part.kind,
+      port_directions: { T: "input", K: "input", M: "output" },
+      connections: { T: [netOf(top)], K: [netOf(part.nodes[2] ?? GROUND)], M: [netOf(bottom)] },
+      attributes,
+    };
+    return [cell, ground];
+  }
+  if (part.kind === "voltage_source" || part.kind === "current_source") {
     const cell: NetlistCell = {
       type: chooseSourceSymbol(part),
       port_directions: { "+": "output", "-": "input" },
@@ -113,9 +130,11 @@ function buildPartCells(part: CircuitPart, nets: NetNumbering, distances: Map<st
   const [horizontal, vertical] = SKIN_TYPES[part.kind];
   // A is the end nearer to a source (or the end that is not on the ground).
   const distanceOf = (node: string): number => (node === GROUND ? Infinity : distances.get(node) ?? Infinity);
-  const [first, second] = distanceOf(minus) < distanceOf(plus) ? [minus, plus] : [plus, minus];
+  const isTurned = distanceOf(minus) < distanceOf(plus);
+  const [first, second] = isTurned ? [minus, plus] : [plus, minus];
+  const mirror = isTurned && DIRECTED_KINDS.includes(part.kind) ? "_r" : "";
   const cell: NetlistCell = {
-    type: touchesGround ? vertical : horizontal,
+    type: (touchesGround ? vertical : horizontal) + mirror,
     port_directions: { A: "input", B: "output" },
     connections: { A: [netOf(first)], B: [netOf(second)] },
     attributes,

@@ -20,7 +20,7 @@ let url: string;
 const problems: string[] = [];
 
 before(async () => {
-  const started = spawn(program, ["--web"], { stdio: ["ignore", "pipe", "inherit"] });
+  const started = spawn(program, ["--web", "--port", "0"], { stdio: ["ignore", "pipe", "inherit"] });
   server = started;
   url = await new Promise<string>((resolve, reject) => {
     started.once("exit", () => reject(new Error("the server ended")));

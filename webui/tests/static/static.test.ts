@@ -164,6 +164,19 @@ test("stops a long program and says that the variables were reset", async () => 
   assert.equal(await after.locator(".katex").count(), 1);
 });
 
+test("shares a link to this same page", async () => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy a link that holds this notebook" }).click();
+  await page.getByText("Link copied").waitFor();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  assert.ok(link.startsWith(`${page.url()}#sheet=`), link);
+  const visitor = await (await browser!.newContext()).newPage();
+  await visitor.goto(link);
+  await visitor.locator(".cell .katex").first().waitFor({ state: "attached" });
+  assert.equal(await visitor.locator(".cell").count(), await cells().count());
+  await visitor.context().close();
+});
+
 test("loads only relative URLs and has no errors", () => {
   assert.ok(requestedUrls.every((path) => path.startsWith(SUB_PATH)), requestedUrls.join(", "));
   assert.ok(requestedUrls.some((path) => path.endsWith(".wasm")));

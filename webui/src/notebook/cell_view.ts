@@ -6,6 +6,8 @@ import { createBitplotView } from "../automata/bitplot_view.ts";
 import { createLifeView } from "../automata/life_view.ts";
 import { createQuantumView } from "../quantum/quantum_view.ts";
 import { createCircuitView } from "../circuits/circuit_view.ts";
+import type { CellReport } from "../assistant/assistant_connection.ts";
+import { takeElementPicture } from "../assistant/element_picture.ts";
 import { createImageView, createSoundView } from "./media_view.ts";
 import { SourceInput } from "./source_input.ts";
 
@@ -23,6 +25,10 @@ export class CellView {
   private readonly input: SourceInput;
   private readonly outputs = createElement("div", { class: "outputs", "aria-live": "polite" });
   private plotViews: PlotView[] = [];
+  private lastResult: CellResult | null = null;
+  private readonly assistantMark = createElement("span", { class: "assistant-mark", title: "An AI assistant wrote this cell", hidden: "" }, "AI");
+  /** The assistant names cells by id: a position would change when a cell above goes away. */
+  readonly id = Math.random().toString(36).slice(2, 8);
 
   constructor(public source: string, private readonly actions: CellActions) {
     this.input = new SourceInput(source, "Code of this cell", {
@@ -30,13 +36,25 @@ export class CellView {
       leaveInput: () => this.input.setSource(this.source),
       openSymbolDoc: (name) => actions.openSymbolDoc(name),
     });
-    this.input.element.append(createButton("×", "cell-remove", () => actions.removeCell(this), "Remove this cell"));
+    this.input.element.append(this.assistantMark, createButton("×", "cell-remove", () => actions.removeCell(this), "Remove this cell"));
     this.element = createElement("div", { class: "cell" }, this.input.element, this.outputs);
   }
 
   changeSource(source: string): void {
     this.source = source;
     this.input.setSource(source);
+  }
+
+  markFromAssistant(): void {
+    this.assistantMark.hidden = false;
+  }
+
+  reportCell(): CellReport {
+    return { id: this.id, source: this.source, result: this.lastResult };
+  }
+
+  takePicture(): Promise<string> {
+    return takeElementPicture(this.outputs);
   }
 
   insertNewLine(): void {
@@ -46,6 +64,7 @@ export class CellView {
   /** Keeps the old results, dimmed, until the new ones arrive. */
   markWaiting(isWaiting: boolean): void {
     // The session of the old results has ended, so an animation could not ask for points.
+    if (isWaiting) this.lastResult = null;
     if (isWaiting) for (const plot of this.plotViews) plot.freezePlot();
     this.element.classList.toggle("waiting", isWaiting);
   }
@@ -55,6 +74,7 @@ export class CellView {
     this.outputs.append(...result.outputs.map((output) => this.createOutputView(output, session)));
     if (result.error) this.outputs.append(this.createErrorView(result.error));
     this.markWaiting(false);
+    this.lastResult = result;
   }
 
   clearOutputs(): void {

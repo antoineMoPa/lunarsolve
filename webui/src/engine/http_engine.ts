@@ -1,5 +1,6 @@
 // The engine of `lunarsolve --web`: a server on this computer, spoken to with JSON.
 
+import { trackDrawingWork } from "../assistant/drawing_frames.ts";
 import {
   createPlotSourceFrom, SessionEndedError,
   type CellResult, type Engine, type SymbolDoc, type EngineSession, type PlotSource, type SampleRequest,
@@ -46,7 +47,7 @@ class HttpSession implements EngineSession {
       const response = await postRequest("sample", { session: this.id, ...request });
       return response.arrayBuffer();
     };
-    return createPlotSourceFrom(sampleBytes, plot);
+    return createPlotSourceFrom((request) => trackDrawingWork(sampleBytes(request)), plot);
   }
 }
 

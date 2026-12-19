@@ -2,6 +2,7 @@
 
 import { createElement } from "../shared/dom_helpers.ts";
 import type { CircuitPart, SchematicDescription } from "../engine/engine_client.ts";
+import { trackDrawingWork } from "../assistant/drawing_frames.ts";
 import { buildSchematicNetlist, MINUS_MARK } from "./schematic_netlist.ts";
 import skin from "./schematic_skin.svg";
 
@@ -139,7 +140,7 @@ export function createSchematicView(schematic: SchematicDescription): HTMLElemen
   const element = createElement("div", { class: "schematic", role: "img", "aria-label": `circuit: ${describeParts(schematic.parts)}` });
   const placeholder = createElement("div", { class: "schematic-note" }, "Drawing the circuit…");
   element.append(placeholder);
-  void drawSchematic(schematic, element, placeholder);
+  void trackDrawingWork(drawSchematic(schematic, element, placeholder));
   return element;
 }
 

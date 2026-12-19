@@ -10,9 +10,10 @@
 ;
 ;
 ; Nodes are texts. "gnd" (or 0) is the ground. circuit_equations.lisp writes the node equations,
-; which the generic linear system kernel solves; circuit_pictures.lisp draws schematics and scopes.
+; which the generic system kernels solve; circuit_pictures.lisp draws schematics and scopes.
 ;
 ;   (part kind plus minus value)       kind: resistor capacitor inductor voltage_source current_source
+;   (part kind plus minus value control)   transistors; semiconductors.lisp has them, and the diodes
 ;   (probe plus minus label)
 ;   (wave kind ...)                    a source that changes with time
 ;   (schematic item ...)               parts and probes
@@ -205,7 +206,7 @@
       arguments)))
 
 (document 'schematic "Circuits" "schematic(parts...)" "Draws a circuit. Give it to scope to see its probes, or to transfer."
-  '(("parts..." "resistors, capacitors, inductors, sources and probes, or lists of them"))
+  '(("parts..." "resistors, capacitors, inductors, diodes, transistors, sources and probes, or lists of them"))
   "schematic(voltage_source(\"in\", 0, 5), resistor(\"in\", \"out\", 1e3), resistor(\"out\", 0, 2e3), probe(\"out\"))")
 
 (define math:schematic
@@ -304,5 +305,7 @@
       nodes)
     found))
 
+(load "semiconductors.lisp")
+(load "steady_state.lisp")
 (load "circuit_equations.lisp")
 (load "circuit_pictures.lisp")

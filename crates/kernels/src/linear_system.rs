@@ -32,19 +32,19 @@ pub const MAXIMUM_STEPS: usize = 2_000_000;
 const NO_SINGLE_SOLUTION: &str = "the linear system has no single solution";
 
 /// A square matrix, row by row.
-struct Matrix {
-    rows: usize,
-    columns: usize,
-    cells: Vec<f64>,
+pub(crate) struct Matrix {
+    pub rows: usize,
+    pub columns: usize,
+    pub cells: Vec<f64>,
 }
 
 impl Matrix {
-    fn get(&self, row: usize, column: usize) -> f64 {
+    pub fn get(&self, row: usize, column: usize) -> f64 {
         self.cells[row * self.columns + column]
     }
 
     /// self·vector, into `result`.
-    fn multiply_into(&self, vector: &[f64], result: &mut [f64]) {
+    pub fn multiply_into(&self, vector: &[f64], result: &mut [f64]) {
         for (row, slot) in result.iter_mut().enumerate() {
             let cells = &self.cells[row * self.columns..(row + 1) * self.columns];
             *slot = cells.iter().zip(vector).map(|(a, b)| a * b).sum();
@@ -64,7 +64,7 @@ fn read_matrix(value: &Value, name: &str, what: &str) -> Result<Matrix, String> 
 }
 
 /// The items of a plain list, or of a math list ([] ...).
-fn read_list_items(value: &Value) -> Option<Vec<Value>> {
+pub(crate) fn read_list_items(value: &Value) -> Option<Vec<Value>> {
     let Value::List(list) = value else { return None };
     let items = list.copy_to_vec();
     match items.first() {
@@ -78,14 +78,14 @@ fn read_vectors(value: &Value, name: &str, what: &str) -> Result<Vec<Rc<[f64]>>,
     items.iter().map(read_floats).collect::<Result<_, _>>().map_err(|e| format!("{name}: {what}: {e}"))
 }
 
-fn read_positive_number(value: &Value, name: &str, what: &str) -> Result<f64, String> {
+pub(crate) fn read_positive_number(value: &Value, name: &str, what: &str) -> Result<f64, String> {
     match value {
         Value::Number(number) if number.to_float() > 0.0 => Ok(number.to_float()),
         other => Err(format!("{name}: {what} is a number above 0, got {other}")),
     }
 }
 
-fn read_count(value: &Value, name: &str, what: &str) -> Result<usize, String> {
+pub(crate) fn read_count(value: &Value, name: &str, what: &str) -> Result<usize, String> {
     match value {
         Value::Number(number) => number.to_index().ok_or_else(|| format!("{name}: {what} is a whole number, got {value}")),
         other => Err(format!("{name}: {what} is a whole number, got {other}")),
@@ -211,15 +211,15 @@ fn solve_linear_system(arguments: &[Value]) -> Result<Value, String> {
 }
 
 /// G, C, B, the inputs and O, checked against each other.
-struct System {
-    g: Matrix,
-    c: Matrix,
-    b: Matrix,
-    inputs: Vec<Rc<[f64]>>,
-    observe: Matrix,
+pub(crate) struct System {
+    pub g: Matrix,
+    pub c: Matrix,
+    pub b: Matrix,
+    pub inputs: Vec<Rc<[f64]>>,
+    pub observe: Matrix,
 }
 
-fn read_system(name: &str, g: &Value, c: &Value, b: &Value, inputs: &Value, observe: &Value) -> Result<System, String> {
+pub(crate) fn read_system(name: &str, g: &Value, c: &Value, b: &Value, inputs: &Value, observe: &Value) -> Result<System, String> {
     let g = read_matrix(g, name, "G")?;
     let size = g.rows;
     expect_square(&g, size, name, "G")?;

@@ -31,7 +31,7 @@ fn run_json(source: &str) -> serde_json::Value {
 #[test]
 fn measures_only_possible_outcomes() {
     let shown = run_one("measure(circuit_state(2, [H, 1], [CNOT, 1, 2]), 400)");
-    assert!(shown.starts_with("[[00, ") && shown.contains("[11, ") && !shown.contains("01"), "{shown}");
+    assert!(shown.starts_with("[[00, ") && shown.contains("[11, ") && !shown.contains("[01"), "{shown}");
 }
 
 #[test]

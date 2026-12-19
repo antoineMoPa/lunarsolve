@@ -211,6 +211,8 @@
     (define count (count-items arguments))
     (if (or (< count 2) (> count 3)) (fail "transfer expects a circuit and a node, like transfer(rc, \"out\")"))
     (define circuit (expect-circuit "transfer" (first arguments)))
+    (if (has-item (function (part) (is-semiconductor-kind (get-second part))) (circuit-parts circuit))
+        (fail "transfer works on linear circuits: diodes and transistors have no H(s). Use scope or simulate"))
     (define output (read-node-name "transfer" (get-second arguments)))
     (define reference (if (= count 3) (read-node-name "transfer" (get-third arguments)) ground-name))
     (define nodes (list-circuit-nodes circuit))

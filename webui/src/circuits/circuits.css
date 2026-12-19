@@ -13,6 +13,7 @@
 .schematic-svg .symbol { stroke: var(--text); stroke-width: 1.8; }
 .schematic-svg .detail { stroke-width: 1.4; }
 .schematic-svg .body { fill: var(--panel); }
+.schematic-svg .arrow { fill: var(--text); stroke-width: .8; }
 .schematic-svg .ground { stroke: #8f98aa; stroke-width: 1.4; }
 .schematic-svg text { fill: var(--text); stroke: none; font: 600 10px var(--mono); }
 .schematic-svg text.value { fill: var(--dim); font-weight: 400; }

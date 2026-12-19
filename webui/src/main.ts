@@ -6,7 +6,10 @@ import "./automata/automata.css";
 import "./docs/docs.css";
 import "./quantum/quantum.css";
 import "./circuits/circuits.css";
+import "./assistant/assistant.css";
 
+import { AssistantConnection } from "./assistant/assistant_connection.ts";
+import { trackDrawingFrames } from "./assistant/drawing_frames.ts";
 import { FramesLayout, type Id } from "./frames/frames_layout.ts";
 import { FramesView, type FramePane } from "./frames/frames_view.ts";
 import { DocsPane } from "./docs/docs_pane.ts";
@@ -14,7 +17,12 @@ import { NotebookView } from "./notebook/notebook_view.ts";
 import { createSamplesPane } from "./samples/samples_pane.ts";
 import { createButton, createElement } from "./shared/dom_helpers.ts";
 
+declare const ENGINE_KIND: "http" | "wasm";
+
 const SAMPLES_PANE_WIDTH_PX = 400;
+
+// Before any plot draws.
+trackDrawingFrames();
 
 const docsPane = new DocsPane((source) => notebook.addCell(source));
 const notebook = new NotebookView((name) => {
@@ -68,3 +76,8 @@ notebook.topBar.append(createButton("Samples", "button", () => showSidePane(samp
 notebook.topBar.append(createButton("Docs", "button", () => showSidePane(docsTab), "Show the documentation of the functions"));
 notebook.loadDocs((docs) => docsPane.setDocs(docs), (message) => docsPane.showLoadFailure(message));
 notebook.startNotebook();
+
+// The static page has no server, so nothing can relay the assistant there.
+if (ENGINE_KIND === "http") {
+  new AssistantConnection(notebook).startConnection();
+}

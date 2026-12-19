@@ -79,6 +79,24 @@ test("builds a netlist with a ground symbol per ground end and a flag per probe"
   assert.equal(cells["probe 2"]?.attributes.value, "CH2 out");
 });
 
+test("points diodes along their current, and puts the positive side of a transistor on top", () => {
+  const cells = buildSchematicNetlist({
+    kind: "schematic",
+    parts: [
+      { kind: "voltage_source", label: "V1", value: "5 V", nodes: ["in", "gnd"] },
+      { kind: "diode", label: "D1", value: "0.7 V", nodes: ["in", "out"] },
+      { kind: "diode", label: "D2", value: "0.7 V", nodes: ["out", "in"] },
+      { kind: "zener", label: "D3", value: "5.1 V", nodes: ["gnd", "out"] },
+      { kind: "pnp", label: "Q1", value: "gain 100", nodes: ["gnd", "in", "out"] },
+    ],
+    probes: [],
+  }).modules.schematic?.cells ?? {};
+  assert.deepEqual(["D1", "D2", "D3", "Q1"].map((label) => cells[label]?.type), ["diode_h", "diode_h_r", "zener_v_r", "pnp"]);
+  // A pnp lists its collector, emitter and base.
+  assert.deepEqual(cells.Q1?.connections.T, cells.V1?.connections["+"]);
+  assert.deepEqual(cells.Q1?.connections.K, cells.D1?.connections.B);
+});
+
 test("labels a probe that is not against the ground with + and −", () => {
   assert.deepEqual(labelProbeFlags({ channel: 1, label: "R1", plus: "a", minus: "b" }), ["CH2 R1 +", "CH2 R1 −"]);
   assert.equal(chooseSourceSymbol({ kind: "voltage_source", label: "V", value: "sine 5 V 50 Hz", nodes: ["a", "gnd"] }), "v_sine");

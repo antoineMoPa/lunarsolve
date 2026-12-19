@@ -1,9 +1,13 @@
 //! `lunarsolve --web`: serves the page of /webui, which build.rs bundles, and the small API
-//! that the page uses to run programs.
+//! that the page uses to run programs. The assistant connects to /mcp.
 
+mod describe_cells;
+mod describe_docs;
+mod mcp;
+mod page_relay;
 mod sessions;
 
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 
@@ -11,36 +15,44 @@ use serde_json::{json, Value as Json};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use lunarsolve::api::read_ranges;
+use mcp::{McpServer, PrivateNotebook};
+use page_relay::PageRelay;
 use sessions::SessionPool;
 
-/// The browser keeps the notebook per address, so the port should not change between runs.
-const USUAL_PORT: u16 = 4747;
+/// The browser keeps the notebook per address, and assistants save the address of /mcp, so the
+/// port never changes on its own. The digits are those of pi.
+pub const USUAL_PORT: u16 = 31416;
 /// A running program occupies its thread, and stopping it needs another one.
 const THREAD_COUNT: usize = 16;
 const MAXIMUM_BODY_SIZE: u64 = 1 << 20;
+/// The pictures and the results of a whole notebook, from our own page.
+const MAXIMUM_ANSWER_SIZE: u64 = 64 << 20;
 
 use lunarsolve_page::{PAGE, SCRIPT, STYLES};
 
-/// Serves until the program ends. Only this computer can connect.
-pub fn run_web_server() -> Result<(), String> {
-    let listen_on = |port: u16| Server::http((Ipv4Addr::LOCALHOST, port));
-    let server = listen_on(USUAL_PORT)
-        .or_else(|_| listen_on(0))
-        .map_err(|error| format!("cannot start the web server: {error}"))?;
-    let port = server
-        .server_addr()
-        .to_ip()
-        .map_or(USUAL_PORT, |address| address.port());
+#[derive(Default)]
+struct Services {
+    sessions: SessionPool,
+    relay: PageRelay,
+    private: PrivateNotebook,
+}
+
+/// Serves until the program ends. Only this computer can connect. Port 0 takes any free port.
+pub fn run_web_server(port: u16) -> Result<(), String> {
+    let server = Server::http((Ipv4Addr::LOCALHOST, port))
+        .map_err(|error| explain_start_failure(port, error.as_ref()))?;
+    let port = server.server_addr().to_ip().map_or(port, |address| address.port());
     println!("Lunarsolve runs at http://localhost:{port}\nCtrl-C to quit.");
+    println!("To connect an AI assistant, add this MCP server to it (HTTP): http://localhost:{port}/mcp");
 
     let server = Arc::new(server);
-    let sessions = Arc::new(SessionPool::default());
+    let services = Arc::new(Services::default());
     let threads: Vec<_> = (0..THREAD_COUNT)
         .map(|_| {
-            let (server, sessions) = (server.clone(), sessions.clone());
+            let (server, services) = (server.clone(), services.clone());
             std::thread::spawn(move || {
                 while let Ok(request) = server.recv() {
-                    handle_request(request, &sessions, port);
+                    handle_request(request, &services, port);
                 }
             })
         })
@@ -49,6 +61,18 @@ pub fn run_web_server() -> Result<(), String> {
         let _ = thread.join();
     }
     Ok(())
+}
+
+fn explain_start_failure(port: u16, error: &(dyn std::error::Error + 'static)) -> String {
+    let kind = error.downcast_ref::<std::io::Error>().map(std::io::Error::kind);
+    if kind != Some(ErrorKind::AddrInUse) {
+        return format!("cannot start the web server on port {port}: {error}");
+    }
+    format!(
+        "Port {port} is busy. Lunarsolve may run already: open http://localhost:{port}\n\
+         Or stop that program, or choose another port: lunarsolve --web --port {}",
+        port.checked_add(1).unwrap_or(USUAL_PORT)
+    )
 }
 
 struct Reply {
@@ -79,8 +103,8 @@ impl Reply {
     }
 }
 
-fn handle_request(mut request: Request, sessions: &SessionPool, port: u16) {
-    let reply = choose_reply(&mut request, sessions, port);
+fn handle_request(mut request: Request, services: &Services, port: u16) {
+    let reply = choose_reply(&mut request, services, port);
     let build_header = |name: &str, value: &str| {
         Header::from_bytes(name, value).expect("the headers are valid ASCII")
     };
@@ -92,7 +116,7 @@ fn handle_request(mut request: Request, sessions: &SessionPool, port: u16) {
     let _ = request.respond(response);
 }
 
-fn choose_reply(request: &mut Request, sessions: &SessionPool, port: u16) -> Reply {
+fn choose_reply(request: &mut Request, services: &Services, port: u16) -> Reply {
     if !comes_from_this_computer(request, port) {
         return Reply::build_error(403, "open the page from this computer");
     }
@@ -106,10 +130,21 @@ fn choose_reply(request: &mut Request, sessions: &SessionPool, port: u16) -> Rep
         (Method::Get, "/") => Reply::build_file("text/html; charset=utf-8", PAGE),
         (Method::Get, "/app.js") => Reply::build_file("text/javascript; charset=utf-8", SCRIPT),
         (Method::Get, "/app.css") => Reply::build_file("text/css; charset=utf-8", STYLES),
-        (Method::Post, path) => match (path.strip_prefix("/api/"), read_json(request)) {
-            (Some(action), Some(body)) => answer_action(action, &body, sessions),
-            _ => Reply::build_error(400, "expected a JSON request"),
+        (Method::Post, "/mcp") => match read_json(request, MAXIMUM_BODY_SIZE) {
+            Some(message) => answer_mcp(&message, services, port),
+            None => Reply::build_error(400, "expected a JSON request"),
         },
+        // This server never sends messages on its own, so there is no stream to open.
+        (_, "/mcp") => Reply::build_error(405, "send MCP messages with POST"),
+        (Method::Post, path) => {
+            let is_answer = path == "/api/assistant_answer";
+            let maximum = if is_answer { MAXIMUM_ANSWER_SIZE } else { MAXIMUM_BODY_SIZE };
+            match (path.strip_prefix("/api/"), read_json(request, maximum)) {
+                (Some(action), Some(body)) => answer_relay_action(action, &body, &services.relay)
+                    .unwrap_or_else(|| answer_action(action, &body, &services.sessions)),
+                _ => Reply::build_error(400, "expected a JSON request"),
+            }
+        }
         _ => Reply::build_error(404, "there is nothing here"),
     }
 }
@@ -129,17 +164,52 @@ fn read_header(request: &Request, name: &'static str) -> Option<String> {
     Some(header.value.to_string())
 }
 
-fn read_json(request: &mut Request) -> Option<Json> {
+fn read_json(request: &mut Request, maximum_size: u64) -> Option<Json> {
     if !read_header(request, "Content-Type")?.starts_with("application/json") {
         return None;
     }
     let mut body = Vec::new();
     request
         .as_reader()
-        .take(MAXIMUM_BODY_SIZE)
+        .take(maximum_size)
         .read_to_end(&mut body)
         .ok()?;
     serde_json::from_slice(&body).ok()
+}
+
+fn answer_mcp(message: &Json, services: &Services, port: u16) -> Reply {
+    let server = McpServer {
+        relay: &services.relay,
+        sessions: &services.sessions,
+        private: &services.private,
+        port,
+    };
+    match server.answer_message(message) {
+        Some(answer) => Reply::build_json(200, answer),
+        None => Reply {
+            status: 202,
+            content_type: "application/json",
+            body: Vec::new(),
+        },
+    }
+}
+
+/// What the page says to the assistant's side. None for the other actions.
+fn answer_relay_action(action: &str, body: &Json, relay: &PageRelay) -> Option<Reply> {
+    let page = body["page"].as_str().unwrap_or_default();
+    let reply = match action {
+        "assistant_wait" => relay.wait_for_request(page, body["takesOver"] == true),
+        "assistant_answer" => {
+            relay.receive_answer(body["id"].as_u64().unwrap_or_default(), body["answer"].clone());
+            json!({})
+        }
+        "assistant_leave" => {
+            relay.forget_page(page);
+            json!({})
+        }
+        _ => return None,
+    };
+    Some(Reply::build_json(200, reply))
 }
 
 fn answer_action(action: &str, body: &Json, sessions: &SessionPool) -> Reply {

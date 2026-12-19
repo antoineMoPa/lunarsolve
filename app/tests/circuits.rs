@@ -96,3 +96,33 @@ fn draws_constellations_as_dots() {
     assert_eq!(read_numbers(&json["transient"]["values"][0]), vec![-3.0, 1.0]);
     assert_eq!(json["channels"].as_array().unwrap().len(), 4);
 }
+
+#[test]
+fn smooths_a_rectified_sine_the_same_in_both_runs() {
+    let json = run_json(
+        "r = schematic(voltage_source(\"in\", 0, sine(10, 50)), diode(\"in\", \"out\"), resistor(\"out\", 0, 1e3), capacitor(\"out\", 0, 47e-6), probe(\"out\"))\nscope(r, 0.4)",
+    );
+    // Twenty periods are 8 RC, so the switch-on run has settled: its last period is the steady one.
+    let transient = read_numbers(&json["transient"]["values"][0]);
+    let steady = read_numbers(&json["steady"]["values"][0]);
+    let gap = transient[1900..].iter().zip(&steady[1900..]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+    assert!(gap < 0.02, "{gap}");
+    let high = steady.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    assert!(high > 9.1 && high < 9.4, "{high}");
+}
+
+#[test]
+fn lets_two_transistors_oscillate() {
+    let json = run_json(
+        "osc = schematic(voltage_source(\"vcc\", 0, 5), resistor(\"vcc\", \"c1\", 1e3), resistor(\"vcc\", \"c2\", 1.1e3), resistor(\"vcc\", \"b1\", 47e3), resistor(\"vcc\", \"b2\", 47e3), capacitor(\"c1\", \"b2\", 1e-6), capacitor(\"c2\", \"b1\", 1e-6), npn(\"c1\", \"b1\", 0), npn(\"c2\", \"b2\", 0), probe(\"c1\"))\nscope(osc, 0.4)",
+    );
+    let values = read_numbers(&json["transient"]["values"][0]);
+    let step = json["transient"]["step"].as_f64().unwrap();
+    let rises: Vec<usize> = (1..values.len()).filter(|k| values[k - 1] < 2.5 && values[*k] >= 2.5).collect();
+    assert!(rises.len() >= 4, "{rises:?}");
+    // Each half lasts RC·ln((2·5 - 0.7 - 0.6)/(5 - 0.6)), a bit under the ln(2) of textbooks.
+    let period = (rises[rises.len() - 1] - rises[1]) as f64 * step / (rises.len() - 2) as f64;
+    assert!((0.050..0.068).contains(&period), "{period}");
+    assert!(json["steady"].is_null());
+    assert!(json["steadyNote"].as_str().unwrap().contains("oscillates"));
+}

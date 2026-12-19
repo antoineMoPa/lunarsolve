@@ -126,6 +126,178 @@
   <g s:x="17" s:y="56" s:pid="-" s:position="bottom"/>
 </g>
 
+<!-- Diodes. In a _r symbol the current flows from B to A: A stays the end nearer to the source. -->
+<g s:type="diode_h" s:width="48" s:height="16" transform="translate(10,470)">
+  <s:alias val="diode_h"/>
+  <text x="24" y="-6" s:attribute="ref" class="ref middle $cell_id">D1</text>
+  <text x="24" y="29" s:attribute="value" class="value middle $cell_id">XV</text>
+  <path d="M16,0 L16,16 L32,8 Z" class="symbol body $cell_id"/>
+  <path d="M32,0 L32,16" class="symbol $cell_id"/>
+  <path d="M0,8 L16,8 M32,8 L48,8" class="connect $cell_id"/>
+  <g s:x="0" s:y="8" s:pid="A" s:position="left"/>
+  <g s:x="48" s:y="8" s:pid="B" s:position="right"/>
+</g>
+<g s:type="diode_v" s:width="16" s:height="48" transform="translate(90,470)">
+  <s:alias val="diode_v"/>
+  <text x="24" y="21" s:attribute="ref" class="ref $cell_id">D1</text>
+  <text x="24" y="35" s:attribute="value" class="value $cell_id">XV</text>
+  <path d="M0,16 L16,16 L8,32 Z" class="symbol body $cell_id"/>
+  <path d="M0,32 L16,32" class="symbol $cell_id"/>
+  <path d="M8,0 L8,16 M8,32 L8,48" class="connect $cell_id"/>
+  <g s:x="8" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="8" s:y="48" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="diode_h_r" s:width="48" s:height="16" transform="translate(10,530)">
+  <s:alias val="diode_h_r"/>
+  <text x="24" y="-6" s:attribute="ref" class="ref middle $cell_id">D1</text>
+  <text x="24" y="29" s:attribute="value" class="value middle $cell_id">XV</text>
+  <path d="M32,0 L32,16 L16,8 Z" class="symbol body $cell_id"/>
+  <path d="M16,0 L16,16" class="symbol $cell_id"/>
+  <path d="M0,8 L16,8 M32,8 L48,8" class="connect $cell_id"/>
+  <g s:x="0" s:y="8" s:pid="A" s:position="left"/>
+  <g s:x="48" s:y="8" s:pid="B" s:position="right"/>
+</g>
+<g s:type="diode_v_r" s:width="16" s:height="48" transform="translate(90,530)">
+  <s:alias val="diode_v_r"/>
+  <text x="24" y="21" s:attribute="ref" class="ref $cell_id">D1</text>
+  <text x="24" y="35" s:attribute="value" class="value $cell_id">XV</text>
+  <path d="M0,32 L16,32 L8,16 Z" class="symbol body $cell_id"/>
+  <path d="M0,16 L16,16" class="symbol $cell_id"/>
+  <path d="M8,0 L8,16 M8,32 L8,48" class="connect $cell_id"/>
+  <g s:x="8" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="8" s:y="48" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="led_h" s:width="48" s:height="16" transform="translate(10,590)">
+  <s:alias val="led_h"/>
+  <text x="24" y="-14" s:attribute="ref" class="ref middle $cell_id">D1</text>
+  <text x="24" y="29" s:attribute="value" class="value middle $cell_id">XV</text>
+  <path d="M16,0 L16,16 L32,8 Z" class="symbol body $cell_id"/>
+  <path d="M32,0 L32,16" class="symbol $cell_id"/>
+  <path d="M22,-3 L27,-10 M27,-10 L23,-8.5 M27,-10 L27,-6 M29,-3 L34,-10 M34,-10 L30,-8.5 M34,-10 L34,-6" class="symbol detail $cell_id"/>
+  <path d="M0,8 L16,8 M32,8 L48,8" class="connect $cell_id"/>
+  <g s:x="0" s:y="8" s:pid="A" s:position="left"/>
+  <g s:x="48" s:y="8" s:pid="B" s:position="right"/>
+</g>
+<g s:type="led_v" s:width="16" s:height="48" transform="translate(90,590)">
+  <s:alias val="led_v"/>
+  <text x="32" y="21" s:attribute="ref" class="ref $cell_id">D1</text>
+  <text x="32" y="35" s:attribute="value" class="value $cell_id">XV</text>
+  <path d="M0,16 L16,16 L8,32 Z" class="symbol body $cell_id"/>
+  <path d="M0,32 L16,32" class="symbol $cell_id"/>
+  <path d="M19,20 L26,15 M26,15 L22,15 M26,15 L24.5,19 M19,27 L26,22 M26,22 L22,22 M26,22 L24.5,26" class="symbol detail $cell_id"/>
+  <path d="M8,0 L8,16 M8,32 L8,48" class="connect $cell_id"/>
+  <g s:x="8" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="8" s:y="48" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="led_h_r" s:width="48" s:height="16" transform="translate(10,650)">
+  <s:alias val="led_h_r"/>
+  <text x="24" y="-14" s:attribute="ref" class="ref middle $cell_id">D1</text>
+  <text x="24" y="29" s:attribute="value" class="value middle $cell_id">XV</text>
+  <path d="M32,0 L32,16 L16,8 Z" class="symbol body $cell_id"/>
+  <path d="M16,0 L16,16" class="symbol $cell_id"/>
+  <path d="M22,-3 L27,-10 M27,-10 L23,-8.5 M27,-10 L27,-6 M29,-3 L34,-10 M34,-10 L30,-8.5 M34,-10 L34,-6" class="symbol detail $cell_id"/>
+  <path d="M0,8 L16,8 M32,8 L48,8" class="connect $cell_id"/>
+  <g s:x="0" s:y="8" s:pid="A" s:position="left"/>
+  <g s:x="48" s:y="8" s:pid="B" s:position="right"/>
+</g>
+<g s:type="led_v_r" s:width="16" s:height="48" transform="translate(90,650)">
+  <s:alias val="led_v_r"/>
+  <text x="32" y="21" s:attribute="ref" class="ref $cell_id">D1</text>
+  <text x="32" y="35" s:attribute="value" class="value $cell_id">XV</text>
+  <path d="M0,32 L16,32 L8,16 Z" class="symbol body $cell_id"/>
+  <path d="M0,16 L16,16" class="symbol $cell_id"/>
+  <path d="M19,20 L26,15 M26,15 L22,15 M26,15 L24.5,19 M19,27 L26,22 M26,22 L22,22 M26,22 L24.5,26" class="symbol detail $cell_id"/>
+  <path d="M8,0 L8,16 M8,32 L8,48" class="connect $cell_id"/>
+  <g s:x="8" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="8" s:y="48" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="zener_h" s:width="48" s:height="16" transform="translate(10,710)">
+  <s:alias val="zener_h"/>
+  <text x="24" y="-6" s:attribute="ref" class="ref middle $cell_id">D1</text>
+  <text x="24" y="29" s:attribute="value" class="value middle $cell_id">XV</text>
+  <path d="M16,0 L16,16 L32,8 Z" class="symbol body $cell_id"/>
+  <path d="M36,-2 L32,0 L32,16 L28,18" class="symbol $cell_id"/>
+  <path d="M0,8 L16,8 M32,8 L48,8" class="connect $cell_id"/>
+  <g s:x="0" s:y="8" s:pid="A" s:position="left"/>
+  <g s:x="48" s:y="8" s:pid="B" s:position="right"/>
+</g>
+<g s:type="zener_v" s:width="16" s:height="48" transform="translate(90,710)">
+  <s:alias val="zener_v"/>
+  <text x="24" y="21" s:attribute="ref" class="ref $cell_id">D1</text>
+  <text x="24" y="35" s:attribute="value" class="value $cell_id">XV</text>
+  <path d="M0,16 L16,16 L8,32 Z" class="symbol body $cell_id"/>
+  <path d="M-2,36 L0,32 L16,32 L18,28" class="symbol $cell_id"/>
+  <path d="M8,0 L8,16 M8,32 L8,48" class="connect $cell_id"/>
+  <g s:x="8" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="8" s:y="48" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="zener_h_r" s:width="48" s:height="16" transform="translate(10,770)">
+  <s:alias val="zener_h_r"/>
+  <text x="24" y="-6" s:attribute="ref" class="ref middle $cell_id">D1</text>
+  <text x="24" y="29" s:attribute="value" class="value middle $cell_id">XV</text>
+  <path d="M32,0 L32,16 L16,8 Z" class="symbol body $cell_id"/>
+  <path d="M12,-2 L16,0 L16,16 L20,18" class="symbol $cell_id"/>
+  <path d="M0,8 L16,8 M32,8 L48,8" class="connect $cell_id"/>
+  <g s:x="0" s:y="8" s:pid="A" s:position="left"/>
+  <g s:x="48" s:y="8" s:pid="B" s:position="right"/>
+</g>
+<g s:type="zener_v_r" s:width="16" s:height="48" transform="translate(90,770)">
+  <s:alias val="zener_v_r"/>
+  <text x="24" y="21" s:attribute="ref" class="ref $cell_id">D1</text>
+  <text x="24" y="35" s:attribute="value" class="value $cell_id">XV</text>
+  <path d="M0,32 L16,32 L8,16 Z" class="symbol body $cell_id"/>
+  <path d="M-2,12 L0,16 L16,16 L18,20" class="symbol $cell_id"/>
+  <path d="M8,0 L8,16 M8,32 L8,48" class="connect $cell_id"/>
+  <g s:x="8" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="8" s:y="48" s:pid="B" s:position="bottom"/>
+</g>
+
+<!-- Transistors: T is the top end, K the control (base or gate), M the bottom end. The positive side is on top. -->
+<g s:type="npn" s:width="28" s:height="48" transform="translate(10,830)">
+  <s:alias val="npn"/>
+  <text x="36" y="21" s:attribute="ref" class="ref $cell_id">Q1</text>
+  <text x="36" y="35" s:attribute="value" class="value $cell_id">X</text>
+  <path d="M14,11 V37 M14,19 L28,10 M14,29 L28,38" class="symbol $cell_id"/>
+  <path d="M27,37.4 L19.4,36.3 L22.8,30.9 Z" class="symbol arrow $cell_id"/>
+  <path d="M28,10 V0 M28,38 V48 M0,24 H14" class="connect $cell_id"/>
+  <g s:x="28" s:y="0" s:pid="T" s:position="top"/>
+  <g s:x="0" s:y="24" s:pid="K" s:position="left"/>
+  <g s:x="28" s:y="48" s:pid="M" s:position="bottom"/>
+</g>
+<g s:type="pnp" s:width="28" s:height="48" transform="translate(10,890)">
+  <s:alias val="pnp"/>
+  <text x="36" y="21" s:attribute="ref" class="ref $cell_id">Q1</text>
+  <text x="36" y="35" s:attribute="value" class="value $cell_id">X</text>
+  <path d="M14,11 V37 M14,19 L28,10 M14,29 L28,38" class="symbol $cell_id"/>
+  <path d="M15.5,18 L23.1,16.9 L19.7,11.5 Z" class="symbol arrow $cell_id"/>
+  <path d="M28,10 V0 M28,38 V48 M0,24 H14" class="connect $cell_id"/>
+  <g s:x="28" s:y="0" s:pid="T" s:position="top"/>
+  <g s:x="0" s:y="24" s:pid="K" s:position="left"/>
+  <g s:x="28" s:y="48" s:pid="M" s:position="bottom"/>
+</g>
+<g s:type="nmos" s:width="28" s:height="48" transform="translate(10,950)">
+  <s:alias val="nmos"/>
+  <text x="36" y="21" s:attribute="ref" class="ref $cell_id">Q1</text>
+  <text x="36" y="35" s:attribute="value" class="value $cell_id">X</text>
+  <path d="M10,13 V35 M15,11 V18 M15,21 V27 M15,30 V37 M15,14.5 H28 M15,33.5 H28 M15,24 H28 V33.5" class="symbol $cell_id"/>
+  <path d="M16,24 L22,21 V27 Z" class="symbol arrow $cell_id"/>
+  <path d="M28,14.5 V0 M28,33.5 V48 M0,24 H10" class="connect $cell_id"/>
+  <g s:x="28" s:y="0" s:pid="T" s:position="top"/>
+  <g s:x="0" s:y="24" s:pid="K" s:position="left"/>
+  <g s:x="28" s:y="48" s:pid="M" s:position="bottom"/>
+</g>
+<g s:type="pmos" s:width="28" s:height="48" transform="translate(10,1010)">
+  <s:alias val="pmos"/>
+  <text x="36" y="21" s:attribute="ref" class="ref $cell_id">Q1</text>
+  <text x="36" y="35" s:attribute="value" class="value $cell_id">X</text>
+  <path d="M10,13 V35 M15,11 V18 M15,21 V27 M15,30 V37 M15,14.5 H28 M15,33.5 H28 M15,24 H28 V14.5" class="symbol $cell_id"/>
+  <path d="M27,24 L21,21 V27 Z" class="symbol arrow $cell_id"/>
+  <path d="M28,14.5 V0 M28,33.5 V48 M0,24 H10" class="connect $cell_id"/>
+  <g s:x="28" s:y="0" s:pid="T" s:position="top"/>
+  <g s:x="0" s:y="24" s:pid="K" s:position="left"/>
+  <g s:x="28" s:y="48" s:pid="M" s:position="bottom"/>
+</g>
+
 <!-- Probe flags: where the scope is connected. The flag width follows its text once drawn. -->
 <g s:type="probe_0" s:width="64" s:height="30" transform="translate(150,180)">
   <s:alias val="probe_0"/>

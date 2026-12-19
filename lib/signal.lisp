@@ -136,8 +136,8 @@
 ; [sample rate, samples]: mono, from -1 to 1, the first 65536 samples.
 (define math:load_sound (function (path) (signal-load-sound path)))
 
-(document 'show_image "Signal" "show_image(matrix)" "Shows a matrix as a gray image, in the web page."
-  '(("matrix" "0 is black, 255 is white"))
+(document 'show_image "Signal" "show_image(matrix)" "Shows a matrix as a gray image, or three matrices [red, green, blue] as a color image, in the web page."
+  '(("matrix" "levels from 0 (black) to 255 (white). For color: a list of 3 matrices of the same size, like load_image_rgb gives"))
   "show_image([[0, 255], [255, 0]])")
 
 (define math:show_image

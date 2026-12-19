@@ -7,12 +7,15 @@ import { createButton, createElement } from "../shared/dom_helpers.ts";
 import { SessionEndedError, type Engine, type EngineSession } from "../engine/engine_client.ts";
 import { createEngine } from "../engine/engine_choice.ts";
 import { chooseProgramFile, downloadCells, readStoredCells, storeCells } from "./notebook_files.ts";
+import type { CellReport, AssistantNotebook } from "../assistant/assistant_connection.ts";
+import { finishDrawings } from "../assistant/drawing_frames.ts";
+import { buildSheetLink, decodeSheetHash, isSheetHash } from "./sheet_link.ts";
 import { SourceInput } from "./source_input.ts";
 
 /** help derive or help(derive): the Docs pane shows the name too. */
 const HELP_COMMAND = /^help[\s(]+([\p{L}_][\p{L}\p{N}_]*)\s*\)?$/u;
 
-export class NotebookView {
+export class NotebookView implements AssistantNotebook {
   /** The scrolling notebook pane. */
   readonly element: HTMLElement;
   readonly topBar: HTMLElement;
@@ -20,6 +23,7 @@ export class NotebookView {
   private readonly hint = createElement("div", { class: "input-hint" }, "Enter runs, Shift+Enter adds a line. Write help to see what exists.");
   private readonly notice = createElement("div", { class: "notice", role: "alert", hidden: "" });
   private readonly stopButton = createButton("Stop", "button stop-button", () => this.stopRunning());
+  private readonly shareButton = createButton("Share", "button", () => void this.copySheetLink(), "Copy a link that holds this notebook");
   private readonly input: SourceInput;
   private readonly scroller: HTMLElement;
   private cells: CellView[] = [];
@@ -47,7 +51,8 @@ export class NotebookView {
       this.stopButton,
       createButton("Clear", "button", () => this.startNewNotebook(), "Remove every cell and forget everything"),
       createButton("Open", "button", () => void this.openFile(), "Open a .math file"),
-      createButton("Save", "button", () => downloadCells(this.listSources()), "Save as a .math file"));
+      createButton("Save", "button", () => downloadCells(this.listSources()), "Save as a .math file"),
+      this.shareButton);
     this.scroller = createElement("main", { class: "notebook" },
       this.notice, this.cellList,
       createElement("div", { class: "new-input" }, this.input.element),
@@ -68,8 +73,46 @@ export class NotebookView {
   }
 
   startNotebook(): void {
-    this.replaceCells(readStoredCells());
+    const stored = readStoredCells();
+    this.replaceCells(this.takeLinkedCells(stored) ?? stored);
     this.input.focusEnd();
+    // A link pasted in a tab that already shows the page only changes the hash.
+    window.addEventListener("hashchange", () => {
+      const linked = this.takeLinkedCells(this.listSources());
+      if (linked !== null) this.replaceCells(linked);
+    });
+  }
+
+  /** The cells of the link in the address bar. Null if there is none, or if the person keeps their own cells. */
+  private takeLinkedCells(current: string[]): string[] | null {
+    if (!isSheetHash(location.hash)) return null;
+    const linked = decodeSheetHash(location.hash);
+    // A reload must show the later edits, not the link again.
+    history.replaceState(null, "", location.pathname + location.search);
+    if (linked === null) {
+      // Waits for the caller to start the run of the cells, which hides the notice when it ends.
+      setTimeout(() => this.startJob(async () => {
+        this.noticeAfterJob = "This link is damaged: it may be cut short. Ask for a new one.";
+      }));
+      return null;
+    }
+    const isSame = JSON.stringify(linked) === JSON.stringify(current);
+    if (current.length > 0 && !isSame && !confirm("Replace your notebook with the one of this link?")) return null;
+    return linked;
+  }
+
+  private async copySheetLink(): Promise<void> {
+    if (this.cells.length === 0) return this.showNotice("The notebook is empty: there is nothing to share.");
+    const link = buildSheetLink(this.listSources());
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      // The browser refused the clipboard.
+      prompt("Copy this link:", link);
+      return;
+    }
+    this.shareButton.textContent = "Link copied";
+    setTimeout(() => (this.shareButton.textContent = "Share"), 2000);
   }
 
   private listSources(): string[] {
@@ -149,6 +192,64 @@ export class NotebookView {
     this.recalledIndex = null;
     this.saveCells();
     this.scroller.scrollTo({ top: this.scroller.scrollHeight });
+  }
+
+  listCellReports(): CellReport[] {
+    return this.cells.map((cell) => cell.reportCell());
+  }
+
+  /** Unlike addCell, it leaves the input of the person alone. */
+  async addAssistantCell(source: string): Promise<CellReport> {
+    const cell = this.createCell(source.trimEnd());
+    cell.markFromAssistant();
+    cell.markWaiting(true);
+    this.cells.push(cell);
+    this.cellList.append(cell.element);
+    this.saveCells();
+    this.scroller.scrollTo({ top: this.scroller.scrollHeight });
+    const run = this.runNumber;
+    this.startJob(async () => {
+      // A newer run of the notebook runs this cell too.
+      if (run !== this.runNumber) return;
+      const session = await this.prepareSession();
+      const result = await session.runCell(cell.source, false);
+      if (run !== this.runNumber || result === null) return;
+      cell.showResult(result, session);
+      this.scroller.scrollTo({ top: this.scroller.scrollHeight });
+    }, () => this.runWholeNotebook());
+    await this.waitForJobs();
+    return cell.reportCell();
+  }
+
+  async editAssistantCell(id: string, source: string): Promise<CellReport> {
+    const cell = this.findCell(id);
+    cell.markFromAssistant();
+    cell.changeSource(source.trimEnd());
+    this.runWholeNotebook();
+    await this.waitForJobs();
+    return cell.reportCell();
+  }
+
+  async takeCellPicture(id: string): Promise<string> {
+    const cell = this.findCell(id);
+    await this.waitForJobs();
+    await finishDrawings();
+    return cell.takePicture();
+  }
+
+  private findCell(id: string): CellView {
+    const cell = this.cells.find((cell) => cell.id === id);
+    if (!cell) throw new Error(`there is no cell ${id}: read_notebook lists them`);
+    return cell;
+  }
+
+  /** A job can start another one. */
+  private async waitForJobs(): Promise<void> {
+    let job;
+    do {
+      job = this.lastJob;
+      await job;
+    } while (job !== this.lastJob);
   }
 
   private async changeCell(cell: CellView, source: string): Promise<void> {

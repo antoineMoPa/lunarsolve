@@ -45,3 +45,4 @@
 
 (group "describes images")
 (math "show_image([[1, 2]])" "image 2x1 (gray)")
+(math "show_image([[[255, 0]], [[0, 255]], [[0, 0]]])" "image 2x1 (color)")

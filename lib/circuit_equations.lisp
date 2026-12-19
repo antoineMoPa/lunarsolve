@@ -6,11 +6,14 @@
 ;   - C: the capacitances, and -L on the current of each inductor
 ;   - B: where each source pushes: its current into the nodes, or its voltage on its branch
 ; O picks the probes: O·x is the voltage of each probe. crates/kernels/src/linear_system.rs
-; solves the equations; it knows nothing of circuits.
+; solves the equations; it knows nothing of circuits. With diodes or transistors, their currents
+; come as branches (semiconductors.lisp): nonlinear_system.rs steps the equations, and
+; steady_state.lisp finds where they settle.
 ;
 ; A netlist is (netlist nodes parts probes):
 ;   nodes   texts, the ground first: a node is its position in this list
-;   parts   (kind label plus minus amount): amount is a number, or the wave of a source
+;   parts   (kind label plus minus amount): amount is a number, or the wave of a source.
+;           Transistors have their base or gate after it; the amount of a MOSFET is two numbers
 ;   probes  (label plus minus)
 
 ; A conductance from each node to the ground, so a node with only capacitors has a voltage.
@@ -20,11 +23,14 @@
 ; Steps per screen point, at most: 400000 steps over the screen.
 (define maximum-substeps 199)
 (define maximum-period-samples 65536)
+; With diodes or transistors each sample costs far more.
+(define maximum-nonlinear-period-samples 16384)
 ; The longest common period, in shortest periods of the sources, that steady state accepts.
 (define maximum-period-ratio 4096)
 
 (define part-label-letters
-  '((resistor "R") (capacitor "C") (inductor "L") (voltage_source "V") (current_source "I")))
+  '((resistor "R") (capacitor "C") (inductor "L") (voltage_source "V") (current_source "I")
+    (diode "D") (led "D") (zener "D") (npn "Q") (pnp "Q") (nmos "M") (pmos "M")))
 
 (define find-table-entry
   (function (table key)
@@ -64,7 +70,7 @@
         (floats values))))
 
 ; (schematic (part kind plus minus value) ... (probe plus minus label) ...) -> a netlist.
-; Labels count each kind: R1, R2, C1...
+; Labels count each letter: R1, R2, C1...
 (define read-circuit-netlist
   (function (circuit)
     (define nodes (list ground-name))
@@ -77,9 +83,10 @@
     (define counts '())
     (define label-part
       (function (kind)
-        (define count (+ 1 (count-items (keep-items (function (known) (= known kind)) counts))))
-        (set counts (prepend kind counts))
-        (join-texts (find-table-entry part-label-letters kind) (format-value count))))
+        (define letter (find-table-entry part-label-letters kind))
+        (define count (+ 1 (count-items (keep-items (function (known) (= known letter)) counts))))
+        (set counts (prepend letter counts))
+        (join-texts letter (format-value count))))
     (define parts '())
     (define probes '())
     (map-items
@@ -90,14 +97,25 @@
               (define label (label-part kind))
               (define plus (find-node (get-third item)))
               (define minus (find-node (get-item-at item 3)))
-              (define amount (if (is-source-kind kind) (get-item-at item 4) (evaluate-to-number (get-item-at item 4))))
-              (set parts (prepend (list kind label plus minus amount) parts)))
+              (define value (get-item-at item 4))
+              (define amount
+                (if (is-source-kind kind) value
+                (if (or (= kind 'nmos) (= kind 'pmos)) (map-items evaluate-to-number value)
+                    (evaluate-to-number value))))
+              (define control (if (> (count-items item) 5) (list (find-node (get-item-at item 5))) '()))
+              (set parts (prepend (join-lists (list kind label plus minus amount) control) parts)))
             (do
               (define plus (find-node (get-second item)))
               (define minus (find-node (get-third item)))
               (set probes (prepend (list (get-item-at item 3) plus minus) probes)))))
       (rest circuit))
     (list 'netlist nodes (reverse-items parts) (reverse-items probes))))
+
+; The nodes a part of a netlist touches.
+(define list-part-nodes
+  (function (part)
+    (join-lists (list (get-third part) (get-item-at part 3))
+                (if (> (count-items part) 5) (list (get-item-at part 5)) '()))))
 
 ; The mistakes schematic(...) reports at once.
 (define check-circuit-netlist
@@ -106,8 +124,7 @@
         (fail "a circuit has up to" (format-value maximum-circuit-nodes) "nodes"))
     (map-items
       (function (probe)
-        (if (not (has-item (function (part) (or (= (get-third part) (get-second probe)) (= (get-item-at part 3) (get-second probe))))
-                           (netlist-parts netlist)))
+        (if (not (has-item (function (part) (contains-item (list-part-nodes part) (get-second probe))) (netlist-parts netlist)))
             (fail (join-texts "probe " (first probe) ": no part touches the node "
                               (get-item-at (netlist-nodes netlist) (get-second probe))))))
       (netlist-probes netlist))
@@ -349,8 +366,12 @@
     (define h (/ step substeps))
     (define times (floats-range h h (* (- count 1) substeps)))
     (define inputs (map-items (function (part) (sample-wave (get-item-at part 4) times)) (netlist-sources netlist)))
-    (step-linear-system (first equations) (get-second equations) (get-third equations) inputs
-                        h count substeps (get-item-at equations 3))))
+    (define branches (list-netlist-branches netlist))
+    (if (is-empty branches)
+        (step-linear-system (first equations) (get-second equations) (get-third equations) inputs
+                            h count substeps (get-item-at equations 3))
+        (step-nonlinear-system (first equations) (get-second equations) (get-third equations) inputs
+                               h count substeps (get-item-at equations 3) branches))))
 
 (define raise-two-above
   (function (number)
@@ -358,20 +379,27 @@
     (while (< power number) (set power (* 2 power)))
     power))
 
-; The steady state over one period, read at points times step apart. One floats per probe.
+; The steady state over one period, read at points times step apart. One floats per probe. nothing
+; when diodes or transistors keep the circuit from settling, like in an oscillator.
 (define run-circuit-steady-state
   (function (netlist probes period step points)
     (define detail (find-shortest-detail netlist))
     (set detail (if (= detail nothing) period (pick-smaller detail period)))
-    (define count (pick-smaller maximum-period-samples (raise-two-above (floor (pick-larger 1024 (* 128 (/ period detail)))))))
+    (define branches (list-netlist-branches netlist))
+    (define most-samples (if (is-empty branches) maximum-period-samples maximum-nonlinear-period-samples))
+    (define count (pick-smaller most-samples (raise-two-above (floor (pick-larger 1024 (* 128 (/ period detail)))))))
     (define times (floats-range 0 (/ period count) count))
     (define inputs (map-items (function (part) (sample-wave (get-item-at part 4) times)) (netlist-sources netlist)))
     (define equations (build-node-equations netlist probes))
     (define tables
-      (solve-periodic-linear-system (first equations) (get-second equations) (get-third equations) inputs
-                                    period (get-item-at equations 3)))
+      (if (is-empty branches)
+          (solve-periodic-linear-system (first equations) (get-second equations) (get-third equations) inputs
+                                        period (get-item-at equations 3))
+          (solve-periodic-nonlinear-system (first equations) (get-second equations) (get-third equations) inputs
+                                           period (get-item-at equations 3) branches)))
     (define positions (floats-range 0 (/ (* step count) period) points))
-    (map-items (function (table) (floats-interpolate table positions)) tables)))
+    (if (= tables nothing) nothing
+        (map-items (function (table) (floats-interpolate table positions)) tables))))
 
 ; simulate(circuit, duration, rate): one list per probe from switch-on, or the list alone for one.
 (define simulate-circuit-samples
