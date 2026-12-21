@@ -466,12 +466,16 @@
     (define size (count-items rows))
     (if (not (are-all-numbers rows))
         (build-matrix (invert-symbolic-rows rows))
-        (do
-          (define augmented
-            (combine-items join-lists rows (make-identity-rows size)))
-          (define reduced (reduce-rows augmented size))
-          (if (< (count-items reduced) size) (fail "the matrix has no inverse"))
-          (build-matrix (map-items (function (row) (rest-items row size)) reduced))))))
+        (build-matrix (invert-number-rows rows)))))
+
+; Gauss-Jordan on [rows | identity], for square matrices of numbers.
+(define invert-number-rows
+  (function (rows)
+    (define size (count-items rows))
+    (define reduced
+      (reduce-rows (combine-items join-lists rows (make-identity-rows size)) size))
+    (if (< (count-items reduced) size) (fail "the matrix has no inverse"))
+    (map-items (function (row) (rest-items row size)) reduced)))
 
 ; Drops the first count items.
 (define rest-items
@@ -480,6 +484,47 @@
       (set items (rest items))
       (set count (- count 1)))
     items))
+
+; ---- Pseudo-inverse ----
+
+; The column of the leading 1 in a row from reduce-rows.
+(define find-pivot-column
+  (function (row)
+    (define column 0)
+    (while (= (first row) 0)
+      (set row (rest row))
+      (set column (+ column 1)))
+    column))
+
+(document 'pinv "Matrices" "pinv(matrix)"
+  "The Moore-Penrose pseudo-inverse, exact. It gives the least-squares solution x = pinv(A)*b, the shortest one when there are many."
+  '(("matrix" "a matrix of numbers, of any shape and rank"))
+  "pinv([[1, 2], [2, 4], [3, 6]])")
+
+; A = C*F, with F the pivot rows of rref(A) and C the pivot columns of A.
+; Then pinv(A) = F^T (F F^T)^-1 (C^T C)^-1 C^T.
+(define math:pinv
+  (function (matrix)
+    (expect-matrix "pinv" matrix)
+    (expect-number-rows "pinv" matrix)
+    (define rows (get-matrix-rows matrix))
+    (define reduced (reduce-rows rows (count-matrix-columns matrix)))
+    (if (is-empty reduced)
+        (return (build-matrix
+                  (map-items (function (index) (make-row-of (count-matrix-rows matrix) 0))
+                             (count-to (count-matrix-columns matrix))))))
+    (define columns (transpose-rows rows))
+    (define pivot-columns
+      (map-items (function (row) (get-item-at columns (find-pivot-column row))) reduced))
+    (define reduced-columns (transpose-rows reduced))
+    (define right-inverse
+      (multiply-matrix-rows reduced-columns
+        (invert-number-rows (multiply-matrix-rows reduced reduced-columns))))
+    (define left-inverse
+      (multiply-matrix-rows
+        (invert-number-rows (multiply-matrix-rows pivot-columns (transpose-rows pivot-columns)))
+        pivot-columns))
+    (build-matrix (multiply-matrix-rows right-inverse left-inverse))))
 
 ; solve(A, b) finds x with A*x = b. b is a vector, or a matrix with one column per solution.
 ; math:solve (solve.lisp) calls it for a matrix.

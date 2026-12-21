@@ -655,7 +655,7 @@ Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factor
 Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softmax
 Lists: sum product cumsum differences mean median min max sort reverse linspace range length append
 Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
-  inverse rank rref solve matmul
+  inverse pinv rank rref solve matmul
 Constants: e pi i (the imaginary unit: (1 + 2i)*(3 - i), sqrt(-4), re im conj arg abs)
 Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
 Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")
@@ -667,7 +667,7 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
     gcd pgcd lcm ppcm mod quotient is_prime next_prime primes factor divisors factorial
     binomial fibonacci totient power_mod inverse_mod bezout xor bitand bitor
     automaton life bitplot
-    dot cross norm transpose identity zeros size trace det inverse rank rref solve matmul
+    dot cross norm transpose identity zeros size trace det inverse pinv rank rref solve matmul
     fft ifft fft2 ifft2 convolve convolve2d filter moving_average blur_kernel sobel_x sobel_y
     load_image load_image_rgb load_sound show_image play_sound
     re im conj arg rationalize_imaginary plot_complex fractal))
