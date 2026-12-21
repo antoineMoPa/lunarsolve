@@ -11,7 +11,8 @@
     "test": "tsc && node --test 'tests/unit/*.test.ts'",
     "test:browser": "cargo build --release --manifest-path ../Cargo.toml -p lunarsolve && node --test 'tests/browser/*.test.ts'",
     "build:static": "tsc && node scripts/build.ts --static",
-    "test:static": "npm run build:static && node --test tests/static/*.test.ts"
+    "test:static": "npm run build:static && node --test tests/static/*.test.ts",
+    "docs:results": "node scripts/docs_site/save_example_results.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

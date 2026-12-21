@@ -30,7 +30,7 @@ before(async () => {
       if (found) resolve(found[0]);
     });
   });
-  browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  browser = await chromium.launch({ channel: "chromium-headless-shell", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 });
 
 after(async () => {

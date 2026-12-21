@@ -2,6 +2,7 @@
 
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { MapOutline, PlanePoint, SearchDescription, SearchRun } from "../engine/engine_client.ts";
+import { plotTheme } from "../plots/plot_colors.ts";
 import { paintMapCell } from "./map_literal.ts";
 
 export interface MapEditor {
@@ -18,9 +19,6 @@ const CELL_SIZE = 28;
 const PLAY_SECONDS = 5;
 const SLOWEST_STEPS_PER_SECOND = 12;
 const DISTANCE_COLORS = [[59, 47, 127], [42, 120, 142], [34, 168, 132], [189, 223, 38]] as const;
-const FREE_COLOR = "#1f2430";
-const WALL_COLOR = "#59637a";
-const LINE_COLOR = "#171a21";
 
 export class SearchView {
   readonly element: HTMLElement;
@@ -244,10 +242,10 @@ export class SearchView {
       context.fillStyle = color;
       context.fillRect((cell % width) * CELL_SIZE + 1, Math.floor(cell / width) * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
     };
-    context.fillStyle = LINE_COLOR;
+    context.fillStyle = plotTheme.mapLine;
     context.fillRect(0, 0, canvas.width, canvas.height);
     const characters = this.rows.join("");
-    for (let cell = 0; cell < characters.length; cell += 1) fillCell(cell, characters[cell] === "#" ? WALL_COLOR : FREE_COLOR);
+    for (let cell = 0; cell < characters.length; cell += 1) fillCell(cell, characters[cell] === "#" ? plotTheme.mapWall : plotTheme.mapFree);
     for (let index = 0; index < shown; index += 1) {
       const cell = run.order[index]!;
       if (characters[cell] !== "#") fillCell(cell, pickDistanceColor((run.distances[index] ?? 0) / farthest));
@@ -267,7 +265,7 @@ export class SearchView {
         context.arc(x, y, CELL_SIZE * 0.42, 0, 2 * Math.PI);
         context.fill();
       }
-      context.fillStyle = isMarker ? "#fff" : "#c9cfdb";
+      context.fillStyle = isMarker ? "#fff" : plotTheme.mapText;
       context.font = `${isMarker ? "bold 16px" : "13px"} ui-monospace, Menlo, monospace`;
       context.fillText(character, x, y + 1);
     }
@@ -275,7 +273,7 @@ export class SearchView {
 
   private drawPath(context: CanvasRenderingContext2D, path: number[]): void {
     context.lineJoin = context.lineCap = "round";
-    for (const [color, lineWidth] of [[LINE_COLOR, 9], ["#fff", 5]] as const) {
+    for (const [color, lineWidth] of [[plotTheme.mapLine, 9], [plotTheme.mapPath, 5]] as [string, number][]) {
       context.strokeStyle = color;
       context.lineWidth = lineWidth;
       context.beginPath();
@@ -288,7 +286,7 @@ export class SearchView {
     const places = points.map(([x, y]): [number, number] => [(x - 0.5) * CELL_SIZE, (this.search.height + 0.5 - y) * CELL_SIZE]);
     const [first] = places;
     if (!first) return;
-    context.strokeStyle = context.fillStyle = cost === 0 ? "#c9cfdb" : "#d28e05";
+    context.strokeStyle = context.fillStyle = cost === 0 ? plotTheme.mapText : "#d28e05";
     context.lineWidth = 2;
     context.beginPath();
     if (kind === "circle") context.arc(...first, radius * CELL_SIZE, 0, 2 * Math.PI);

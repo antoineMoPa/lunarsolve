@@ -39,7 +39,7 @@
 /* Every segment keeps a 1px border, transparent until pressed, so nothing moves. */
 .scope-segment { padding: 1px 8px; font-size: 12px; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 5px; }
 .scope-segment:hover:not(:disabled) { color: var(--text); }
-.scope-segment[aria-pressed="true"] { color: var(--text); background: #2b3446; border-color: var(--accent); }
+.scope-segment[aria-pressed="true"] { color: var(--text); background: var(--pressed-bg, #2b3446); border-color: var(--accent); }
 .scope-segment:disabled { opacity: .45; cursor: not-allowed; }
 
 .scope-screen { padding: 10px; background: linear-gradient(#20242d, #191c23); display: flex; justify-content: center; }
@@ -61,5 +61,5 @@
 /* The Bode plot: the scope screen, with a chip per system in its color. */
 .bode-canvas { cursor: crosshair; }
 .bode-system { border-color: var(--system-color); }
-.bode-system[aria-pressed="true"] { color: var(--system-color); border-color: var(--system-color); background: #1a1f29; }
+.bode-system[aria-pressed="true"] { color: var(--system-color); border-color: var(--system-color); background: var(--pressed-bg, #1a1f29); }
 .bode-system[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }

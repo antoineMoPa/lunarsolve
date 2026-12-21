@@ -1,0 +1,61 @@
+/* Results of a cell: formulas, text, media, errors, plots and their players. The notebook and the docs pages use them. */
+
+.outputs { padding: 0 8px 0 25px; transition: opacity .15s; }
+.formula { position: relative; display: flex; align-items: center; min-height: 36px; }
+.formula-body { overflow-x: auto; overflow-y: hidden; padding: 6px 0; font-size: 1.15em; }
+.formula-body .katex-display { margin: 0; text-align: left; }
+.formula-body .katex-display > .katex { text-align: left; }
+.formula-copy { margin-left: 10px; font-size: 11.5px; color: var(--dim); opacity: 0; flex: none; }
+.formula:hover .formula-copy, .formula-copy:focus-visible { opacity: 1; }
+.formula-copy:hover { color: var(--text); }
+.formula-approx { font-size: 14px; }
+.output-text { white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 0; font: 12.5px/19px var(--mono); }
+.output-media { margin: 8px 0; }
+.output-image { display: block; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; max-width: 100%; }
+.output-media audio { display: block; max-width: 100%; }
+.media-caption { color: var(--dim); font: 11.5px/18px var(--mono); padding-top: 3px; }
+.error { color: var(--red); padding: 4px 0; overflow-wrap: anywhere; }
+.error .button { margin-left: 10px; color: var(--text); }
+
+.plot { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.plot-head { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; padding: 7px 10px; border-bottom: 1px solid var(--line); min-height: 38px; }
+/* Its items wrap beside the buttons. */
+.plot-legend { display: contents; }
+.plot-item { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.plot-long-formula { font: 12px/18px var(--mono); color: var(--dim); }
+.plot-key { flex: none; width: 16px; height: 2px; border-radius: 1px; background: var(--key-color); }
+.plot-key.filled { width: 10px; height: 10px; border-radius: 2px; }
+.plot-tools { margin-left: auto; display: flex; gap: 4px; }
+.plot-tools button { min-width: 22px; height: 22px; border-radius: 4px; color: var(--dim); padding: 0 5px; font-size: 12px; }
+.plot-tools button:hover { background: var(--panel-2); color: var(--text); }
+.plot-stage { position: relative; }
+.plot-body { display: flex; }
+.plot-body .plot-stage { flex: 1; min-width: 0; }
+.color-bar { flex: none; display: flex; gap: 7px; margin: 16px 12px 16px 14px; }
+.color-bar-colors { width: 12px; border-radius: 3px; }
+.color-bar-labels { position: relative; width: 40px; font-size: 11px; line-height: 1; color: var(--dim); }
+.color-bar-labels span { position: absolute; left: 0; transform: translateY(50%); white-space: nowrap; }
+.plot-volume { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.plot-modes { display: flex; gap: 4px; }
+.plot-modes button { height: 24px; padding: 0 9px; border: 1px solid var(--line); border-radius: 5px; color: var(--dim); font-size: 12px; }
+.plot-modes button[aria-pressed="true"] { color: var(--text); background: var(--panel-2); border-color: var(--accent); }
+.plot-volume label { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.plot-volume label[hidden] { display: none; }
+.plot-volume .plot-cut { flex-basis: 120px; }
+.plot-volume .plot-cut output { width: 58px; }
+.plot-volume output { flex: none; width: 104px; font-variant-numeric: tabular-nums; }
+.plot-volume input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.plot-canvas { display: block; width: 100%; touch-action: pan-y; cursor: grab; }
+.bar-canvas { cursor: default; }
+.plot-canvas:active { cursor: grabbing; }
+.plot-canvas:focus-visible { outline-offset: -2px; }
+.plot-tooltip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; line-height: 18px; white-space: nowrap; box-shadow: 0 4px 14px #0007; font-variant-numeric: tabular-nums; }
+.plot-tooltip-row { display: flex; align-items: center; gap: 7px; }
+.plot-tooltip-name { color: var(--dim); }
+.plot-message { position: absolute; left: 12px; bottom: 10px; color: var(--red); font-size: 12px; }
+
+.player { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-top: 1px solid var(--line); }
+.player button { min-width: 24px; height: 22px; border-radius: 4px; color: var(--dim); font-size: 12px; }
+.player button:hover { background: var(--panel-2); color: var(--text); }
+.player input[type="range"] { flex: 1; min-width: 80px; accent-color: var(--dim); }
+.player-readout { color: var(--dim); font: 12px var(--mono); font-variant-numeric: tabular-nums; min-width: 70px; text-align: right; }

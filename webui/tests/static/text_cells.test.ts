@@ -38,7 +38,7 @@ before(async () => {
     }
   });
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch({ channel: "chromium-headless-shell" });
   page = await openPage({ viewport: { width: 1000, height: 700 } });
 });
 

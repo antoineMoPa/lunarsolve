@@ -30,9 +30,9 @@ class WorkerSession implements EngineSession {
   }
 
   /** Starts a worker and waits until the math library is loaded. */
-  static startSession(): Promise<WorkerSession> {
+  static startSession(engineFolder: URL): Promise<WorkerSession> {
     return new Promise((resolve, reject) => {
-      const worker = new Worker(new URL("engine_worker.js", document.baseURI), { type: "module" });
+      const worker = new Worker(new URL("engine_worker.js", engineFolder), { type: "module" });
       worker.onmessage = (event: MessageEvent<WorkerReply>) => {
         const reply = event.data;
         if (reply.id === "ready") resolve(new WorkerSession(worker));
@@ -114,9 +114,13 @@ export class WasmEngine implements Engine {
   /** Loading the library takes a moment, so the next session is prepared before it is needed. */
   private spare: Promise<WorkerSession> | null = null;
 
+  /** The folder of engine_worker.js and the wasm files: the page's own folder in the notebook. */
+  constructor(private readonly engineFolder = new URL(".", document.baseURI), private readonly keepsSpare = true) {}
+
   async openSession(): Promise<EngineSession> {
-    const session = await (this.spare ?? WorkerSession.startSession());
-    this.spare = WorkerSession.startSession();
+    const session = await (this.spare ?? WorkerSession.startSession(this.engineFolder));
+    if (!this.keepsSpare) return session;
+    this.spare = WorkerSession.startSession(this.engineFolder);
     this.spare.catch(() => (this.spare = null));
     return session;
   }

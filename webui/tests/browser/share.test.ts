@@ -26,7 +26,7 @@ before(async () => {
       if (found) resolve(found[0]);
     });
   });
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch({ channel: "chromium-headless-shell" });
 });
 
 after(async () => {

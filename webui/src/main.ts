@@ -1,5 +1,6 @@
 import "katex/dist/katex.min.css";
 import "./styles.css";
+import "./notebook/outputs.css";
 import "./frames/frames.css";
 import "./samples/samples.css";
 import "./automata/automata.css";

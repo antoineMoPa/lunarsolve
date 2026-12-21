@@ -1,6 +1,7 @@
 // One qubit on the Bloch sphere: |0> at the top, |1> at the bottom, |+> and |i> on the equator.
 // Drawn on a 2D canvas with an orthographic camera. Dragging turns the camera.
 
+import { plotTheme } from "../plots/plot_colors.ts";
 import { createElement } from "../shared/dom_helpers.ts";
 
 type Vector = [x: number, y: number, z: number];
@@ -10,9 +11,6 @@ const RADIUS = 66;
 const MAXIMUM_PITCH = 1.4;
 const ARROW_COLOR = "#7aa2ff";
 const TRAIL_COLOR = "#7aa2ff55";
-const LINE_COLOR = "#3a4152";
-const BACK_LINE_COLOR = "#262b36";
-const LABEL_COLOR = "#8b93a5";
 const AXIS_LABELS: { point: Vector; text: string }[] = [
   { point: [0, 0, 1], text: "|0⟩" },
   { point: [0, 0, -1], text: "|1⟩" },
@@ -95,7 +93,7 @@ export class BlochSphere {
     context.clearRect(0, 0, SIZE, SIZE);
     const toScreen = (point: Projected): [number, number] => [SIZE / 2 + point.u * RADIUS, SIZE / 2 - point.v * RADIUS];
 
-    context.strokeStyle = LINE_COLOR;
+    context.strokeStyle = plotTheme.sphereLine;
     context.lineWidth = 1;
     context.beginPath();
     context.arc(SIZE / 2, SIZE / 2, RADIUS, 0, Math.PI * 2);
@@ -115,7 +113,7 @@ export class BlochSphere {
       const start = this.projectPoint(pointAt((index / segments) * Math.PI * 2));
       const end = this.projectPoint(pointAt(((index + 1) / segments) * Math.PI * 2));
       const isBehind = start.depth + end.depth < 0;
-      context.strokeStyle = isBehind ? BACK_LINE_COLOR : LINE_COLOR;
+      context.strokeStyle = isBehind ? plotTheme.sphereBackLine : plotTheme.sphereLine;
       context.beginPath();
       context.moveTo(...toScreen(start));
       context.lineTo(...toScreen(end));
@@ -129,13 +127,13 @@ export class BlochSphere {
     context.textBaseline = "middle";
     for (const { point, text } of AXIS_LABELS) {
       const projected = this.projectPoint(point);
-      context.strokeStyle = projected.depth < 0 ? BACK_LINE_COLOR : LINE_COLOR;
+      context.strokeStyle = projected.depth < 0 ? plotTheme.sphereBackLine : plotTheme.sphereLine;
       context.beginPath();
       context.moveTo(SIZE / 2, SIZE / 2);
       context.lineTo(...toScreen(projected));
       context.stroke();
       const label = this.projectPoint([point[0] * 1.24, point[1] * 1.24, point[2] * 1.24]);
-      context.fillStyle = projected.depth < -0.3 ? BACK_LINE_COLOR : LABEL_COLOR;
+      context.fillStyle = projected.depth < -0.3 ? plotTheme.sphereBackLine : plotTheme.label;
       context.fillText(text, ...toScreen(label));
     }
   }

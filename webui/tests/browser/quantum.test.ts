@@ -24,7 +24,7 @@ before(async () => {
       if (found) resolve(found[0]);
     });
   });
-  browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  browser = await chromium.launch({ channel: "chromium-headless-shell", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
   page.on("dialog", (dialog) => void dialog.accept());
   page.on("pageerror", (error) => problems.push(String(error)));

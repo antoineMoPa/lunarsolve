@@ -9,6 +9,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { SAMPLES } from "../src/samples/sample_list.ts";
+import { writeDocsSite } from "./docs_site/write_docs_site.ts";
 import { writeSheetPages } from "./sheet_pages.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -28,7 +29,7 @@ function buildWasmEngine(folder: string): void {
 mkdirSync(output, { recursive: true });
 await build({
   entryPoints: isStatic
-    ? { app: `${root}/src/main.ts`, engine_worker: `${root}/src/engine/engine_worker.ts` }
+    ? { app: `${root}/src/main.ts`, engine_worker: `${root}/src/engine/engine_worker.ts`, docs: `${root}/src/embed/docs_page.ts` }
     : { app: `${root}/src/main.ts` },
   outdir: output,
   bundle: true,
@@ -51,6 +52,8 @@ copyFileSync(`${root}/src/index.html`, `${output}/index.html`);
 if (isStatic) {
   buildWasmEngine(output);
   writeSheetPages(`${root}/sheets`, output);
+  // The docs pages run the engine of this build, and the build reads the docs from it.
+  await writeDocsSite(output, `${root}/../README.md`);
 } else {
   // The MCP server of lunarsolve --web gives the samples to assistants.
   writeFileSync(`${output}/samples.json`, JSON.stringify(SAMPLES));

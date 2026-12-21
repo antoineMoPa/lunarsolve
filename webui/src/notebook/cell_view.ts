@@ -1,21 +1,14 @@
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { CellError, CellResult, EngineSession, Output, PlanePoint } from "../engine/engine_client.ts";
-import { createFormulaView } from "../formulas/formula_view.ts";
-import { BarView } from "../plots/bar_view.ts";
-import { createPlotView, type PlotView } from "../plots/plot_view.ts";
-import { createBitplotView } from "../automata/bitplot_view.ts";
-import { createLifeView } from "../automata/life_view.ts";
-import { createQuantumView } from "../quantum/quantum_view.ts";
-import { createCircuitView } from "../circuits/circuit_view.ts";
+import type { PlotView } from "../plots/plot_view.ts";
 import type { CellReport } from "../assistant/assistant_connection.ts";
 import { takeElementPicture } from "../assistant/element_picture.ts";
-import { createGeometryView, type GeometryView } from "../geometry/geometry_view.ts";
+import type { GeometryView } from "../geometry/geometry_view.ts";
 import { rewritePointLiteral, type PointLiteral, type PointMove } from "../geometry/point_literal.ts";
-import { SearchView } from "../search/search_view.ts";
 import { SliderPanel } from "../sliders/slider_panel.ts";
 import { isTextSource, readTextSource, writeTextSource } from "../text/text_source.ts";
 import { renderRichTextInto } from "../text/text_view.ts";
-import { createImageView, createSoundView } from "./media_view.ts";
+import { createOutputView, OutputViewKind, type OutputActions } from "./output_views.ts";
 import { SourceInput } from "./source_input.ts";
 
 export interface CellActions {
@@ -241,56 +234,22 @@ export class CellView {
   }
 
   private createOutputView(output: Output, index: number, session: EngineSession): HTMLElement {
-    if (output.kind === "formula") return createFormulaView(output, (source) => this.actions.addCell(source));
-    if (output.kind === "text") return createElement("div", { class: "output-text" }, output.text);
-    if (output.kind === "image") return createImageView(output);
-    if (output.kind === "sound") return createSoundView(output);
-    if (output.kind === "geometry") {
-      return this.keepGeometryView(createGeometryView(output, {
-        canMovePoint: (name, at) => this.actions.canMovePoint(this, name, at),
-        movePoint: (name, move) => this.actions.movePoint(this, name, move),
-      }), index);
-    }
-    if (output.kind === "life" || output.kind === "bitplot" || output.kind === "quantum" || output.kind === "schematic" || output.kind === "scope" || output.kind === "bode") {
-      const view = output.kind === "life" ? createLifeView(output)
-        : output.kind === "bitplot" ? createBitplotView(output)
-        : output.kind === "quantum" ? createQuantumView(output) : createCircuitView(output);
-      this.plotViews.push(view);
-      return view.element;
-    }
-    if (output.kind === "bars") {
-      const view = new BarView(output);
-      return this.keepLiveView({
-        element: view.element,
-        stopPlot: () => view.stopPlot(),
-        freezePlot: () => undefined,
-        updateOutput: (next) => {
-          if (next.kind !== "bars") return false;
-          view.updateBars(next);
-          return true;
-        },
-      }, index);
-    }
-    if (output.kind === "search") {
-      const view = new SearchView(output, {
-        canEditMap: (rows) => this.actions.canEditMap(this, rows),
-        editMap: (from, to) => this.actions.editMap(this, from, to),
-        canMoveMapPoint: (point) => this.actions.canMoveMapPoint(this, point),
-        moveMapPoint: (from, to) => this.actions.moveMapPoint(this, from, to),
-      });
-      return this.keepLiveView({
-        element: view.element,
-        stopPlot: () => view.stopPlot(),
-        freezePlot: () => view.freezePlot(),
-        updateOutput: (next) => {
-          if (next.kind !== "search") return false;
-          view.updateSearch(next);
-          return true;
-        },
-      }, index);
-    }
-    return this.keepLiveView(createPlotView(output, session.createPlotSource(output.id)), index);
+    const created = createOutputView(output, session, this.outputActions);
+    if (created.kind === OutputViewKind.Geometry) return this.keepGeometryView(created.view, index);
+    if (created.kind === OutputViewKind.Live) return this.keepLiveView(created.view, index);
+    if (created.kind === OutputViewKind.Plot) this.plotViews.push(created.view);
+    return created.element;
   }
+
+  private readonly outputActions: OutputActions = {
+    useFormula: (source) => this.actions.addCell(source),
+    canMovePoint: (name, at) => this.actions.canMovePoint(this, name, at),
+    movePoint: (name, move) => this.actions.movePoint(this, name, move),
+    canEditMap: (rows) => this.actions.canEditMap(this, rows),
+    editMap: (from, to) => this.actions.editMap(this, from, to),
+    canMoveMapPoint: (point) => this.actions.canMoveMapPoint(this, point),
+    moveMapPoint: (from, to) => this.actions.moveMapPoint(this, from, to),
+  };
 
   private createErrorView(error: CellError): HTMLElement {
     const name = error.undefinedName;
