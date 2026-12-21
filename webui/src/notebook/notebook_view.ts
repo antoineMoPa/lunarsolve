@@ -181,7 +181,8 @@ export class NotebookView implements AssistantNotebook {
       openSymbolDoc: this.openSymbolDoc,
       canMovePoint: (cell, name, at) => {
         const value = this.findCellPoint(cell, name)?.value;
-        return value !== undefined && value.every((number, axis) => Math.abs(number - at[axis]!) <= 1e-9 * Math.max(1, Math.abs(number)));
+        return value !== undefined && value.length === at.length
+          && value.every((number, axis) => Math.abs(number - at[axis]!) <= 1e-9 * Math.max(1, Math.abs(number)));
       },
       movePoint: (cell, name, move) => this.movePoint(cell, name, move),
       moveSlider: (cell, name, value) => void this.startMove({
@@ -211,7 +212,7 @@ export class NotebookView implements AssistantNotebook {
     const key = `point ${name}`;
     // Left then up, with the arrow keys: the second move must not undo the first.
     const waiting = this.findWaitingMove(cell, key)?.point;
-    const point = waiting ? { x: move.x ?? waiting.x, y: move.y ?? waiting.y } : move;
+    const point = waiting ? { x: move.x ?? waiting.x, y: move.y ?? waiting.y, z: move.z ?? waiting.z ?? null } : move;
     return this.startMove({
       cell, key, point, rewriteSource: () => {
         const literal = this.findCellPoint(cell, name);

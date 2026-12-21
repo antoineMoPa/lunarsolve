@@ -2,10 +2,11 @@
 // same views, so a change to a view shows in both.
 
 import { createElement } from "../shared/dom_helpers.ts";
-import type { EngineSession, Output, PlanePoint } from "../engine/engine_client.ts";
+import type { EngineSession, Output, PlanePoint, SpaceItem } from "../engine/engine_client.ts";
 import { createFormulaView } from "../formulas/formula_view.ts";
 import { BarView } from "../plots/bar_view.ts";
 import { createPlotView, type PlotView } from "../plots/plot_view.ts";
+import { describeShapePlot } from "../plots/space_shapes.ts";
 import { createBitplotView } from "../automata/bitplot_view.ts";
 import { createLifeView } from "../automata/life_view.ts";
 import { createQuantumView } from "../quantum/quantum_view.ts";
@@ -19,7 +20,8 @@ import { createImageView, createSoundView } from "./media_view.ts";
 export interface OutputActions {
   /** A click on a formula: the notebook adds it as a new cell. */
   useFormula(source: string): void;
-  canMovePoint(name: string, at: PlanePoint): boolean;
+  /** at has 2 numbers, or 3 for a point of space. */
+  canMovePoint(name: string, at: readonly number[]): boolean;
   movePoint(name: string, move: PointMove): Promise<void>;
   canEditMap(rows: string[]): boolean;
   editMap(from: string[], to: string[]): void;
@@ -60,6 +62,14 @@ export function createOutputView(output: Output, session: EngineSession, actions
   if (output.kind === "text") return { kind: OutputViewKind.Still, element: createElement("div", { class: "output-text" }, output.text) };
   if (output.kind === "image") return { kind: OutputViewKind.Still, element: createImageView(output) };
   if (output.kind === "sound") return { kind: OutputViewKind.Still, element: createSoundView(output) };
+  if (output.kind === "geometry" && output.space) {
+    const shapes = output.items as unknown as SpaceItem[];
+    const view = createPlotView(describeShapePlot(shapes), session.createPlotSource(-1), shapes, {
+      canMovePoint: (name, at) => actions.canMovePoint(name, at),
+      movePoint: (name, move) => actions.movePoint(name, move),
+    });
+    return { kind: OutputViewKind.Live, element: view.element, view };
+  }
   if (output.kind === "geometry") {
     const view = createGeometryView(output, {
       canMovePoint: (name, at) => actions.canMovePoint(name, at),

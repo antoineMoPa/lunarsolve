@@ -10,6 +10,13 @@
 (load "latex.lisp")
 
 (define maximum-drawn-items 5000)
+
+(define is-drawn-point (function (value) (or (is-point value) (is-space-point value))))
+
+; Points and segments of space make a 3D picture.
+(define is-in-space
+  (function (value)
+    (or (is-space-point value) (and (is-call-to 'segment value) (is-space-point (get-second value))))))
 (define drawn-digits 15)
 
 ; ---- Shapes as text ----
@@ -33,7 +40,7 @@
 ; (text latex), and empty texts for a point.
 (define describe-legend
   (function (shape)
-    (if (is-point shape) '("" "")
+    (if (is-drawn-point shape) '("" "")
     (if (is-call-to 'polygon shape)
         (do (define area (shorten-formula (math:area shape)))
             (list (join-texts "polygon, area " (format-math area))
@@ -61,7 +68,7 @@
 ; One text for a whole list: "y == 1, x == 2", or "8 rays and segments".
 (define describe-group-legend
   (function (values)
-    (define shapes (keep-items (function (value) (not (is-point value))) values))
+    (define shapes (keep-items (function (value) (not (is-drawn-point value))) values))
     (if (is-empty shapes) '("" "")
     (if (<= (count-items shapes) longest-legend-list)
         (do (define legends (remove-repeats (map-items describe-legend shapes)))
@@ -79,7 +86,7 @@
 
 (define name-drawn-kind
   (function (value)
-    (if (is-point value) "point" (if (is-comparison value) "curve" (format-value (first value))))))
+    (if (is-drawn-point value) "point" (if (is-comparison value) "curve" (format-value (first value))))))
 
 ; ---- Items ----
 
@@ -103,7 +110,7 @@
 (define describe-coordinates
   (function (value)
     (define points (function () (map-items convert-point-to-decimals (rest value))))
-    (if (is-point value) (list "at" (convert-point-to-decimals value))
+    (if (is-drawn-point value) (list "at" (convert-point-to-decimals value))
     (if (is-call-to 'line value)
         (list "a" (convert-to-decimal (get-line-a value)) "b" (convert-to-decimal (get-line-b value))
               "c" (convert-to-decimal (get-line-c value)))
@@ -121,8 +128,8 @@
     (join-lists
       (list 'json-object "shape" (name-drawn-kind value) "group" group
             "label" (if (= label nothing) nothing (format-value label))
-            "text" (if (is-point value) "" (first legend))
-            "latex" (if (is-point value) "" (get-second legend)))
+            "text" (if (is-drawn-point value) "" (first legend))
+            "latex" (if (is-drawn-point value) "" (get-second legend)))
       (describe-coordinates value))))
 
 ; ---- draw ----
@@ -130,7 +137,7 @@
 ; draw(a) arrives as (named a value), see translate-drawn-argument. Lists give all their items.
 (define list-drawn-values
   (function (value)
-    (if (or (is-point value) (is-shape value)) (list value)
+    (if (or (is-drawn-point value) (is-shape value)) (list value)
     (if (and (is-call-to '== value) (is-formula (get-second value)) (is-formula (get-third value))) (list value)
     (if (is-math-list value)
         (fold-items (function (found item) (join-lists found (list-drawn-values item))) '() (rest value))
@@ -140,14 +147,16 @@
   (function (arguments)
     (define group -1)
     (define texts '())
+    (define drawn-values '())
     (define items
       (fold-items
         (function (found argument)
           (set group (+ group 1))
           (define is-named (is-call-to 'named argument))
           (define value (if is-named (get-third argument) argument))
-          (define label (if (and is-named (is-point value)) (get-second argument) nothing))
+          (define label (if (and is-named (is-drawn-point value)) (get-second argument) nothing))
           (define drawn (list-drawn-values value))
+          (set drawn-values (join-lists drawn-values drawn))
           (map-items (function (item) (check-drawn-unknowns item (if (is-comparison item) '(x y) '()))) drawn)
           (define legend (describe-group-legend drawn))
           (set texts (prepend (describe-group-text drawn label legend) texts))
@@ -158,15 +167,19 @@
     (if (> (count-items items) maximum-drawn-items)
         (fail "draw shows up to" maximum-drawn-items "shapes at once"))
     (define filled (keep-items (function (text) (not (= text ""))) (reverse-items texts)))
+    (define in-space (count-items (keep-items is-in-space drawn-values)))
+    (if (and (> in-space 0) (< in-space (count-items drawn-values)))
+        (fail "draw shows shapes of the plane or of space, not both: give every point 3 coordinates, or 2"))
     (list 'picture
-      (list 'json-object "kind" "geometry" "text" (join-texts "geometry: " (join-with ", " filled)) "items" items))))
+      (list 'json-object "kind" "geometry" "text" (join-texts "geometry: " (join-with ", " filled)) "items" items
+            "space" (> in-space 0)))))
 
 (define longest-point-list 8)
 
 ; What the terminal and the assistant read about one argument of draw.
 (define describe-group-text
   (function (values label legend)
-    (define points (keep-items is-point values))
+    (define points (keep-items is-drawn-point values))
     (define format-drawn-point
       (function (point)
         (join-texts (if (= label nothing) "point" (format-value label)) " ("

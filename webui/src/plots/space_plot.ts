@@ -3,12 +3,16 @@
 import * as THREE from "three";
 
 import { createElement } from "../shared/dom_helpers.ts";
-import type { Mesh, PlotDescription, Range } from "../engine/engine_client.ts";
+import type { Mesh, PlotDescription, Range, SpaceItem, SpacePoint } from "../engine/engine_client.ts";
 import { formatReading, listTicks } from "./axis_ticks.ts";
 import { ColorScale } from "./color_scale.ts";
 import { PlotCanvas } from "./plot_canvas.ts";
-import { AXIS_COLOR, getItemColor, GRID_COLOR, LABEL_COLOR, LABEL_FONT, PANEL_COLOR } from "./plot_colors.ts";
+import { AXIS_COLOR, getItemColor, GRID_COLOR, LABEL_COLOR, LABEL_FONT, PANEL_COLOR, TEXT_COLOR } from "./plot_colors.ts";
 import { createReadingRow, PlotTooltip } from "./plot_tooltip.ts";
+import { listenToPointDrags, type DraggedPicture } from "./space_point_drag.ts";
+import { createSpaceShapes, measureShapeRanges } from "./space_shapes.ts";
+import type { PointMover } from "../geometry/geometry_plot.ts";
+import type { PointMove } from "../geometry/point_literal.ts";
 import type { VolumeView } from "./volume_view.ts";
 
 const HEIGHT = 460;
@@ -28,20 +32,20 @@ function getSharedRenderer(): THREE.WebGLRenderer {
   return sharedRenderer;
 }
 
-export class SpacePlot {
+export class SpacePlot implements DraggedPicture {
   readonly canvas: PlotCanvas;
   readonly element: HTMLElement;
   private readonly message = createElement("div", { class: "plot-message", hidden: "" });
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.05, 100);
+  readonly camera = new THREE.PerspectiveCamera(34, 1, 0.05, 100);
   private readonly light = new THREE.DirectionalLight("#ffffff", 2.1);
   /** From the side, so that the part away from the main light still shows its shape. */
   private readonly sideLight = new THREE.DirectionalLight("#ffffff", 0.7);
   /** Every edge of the box, with the corner signs of its ends. */
   private readonly edges: { line: THREE.LineSegments; ends: [THREE.Vector3, THREE.Vector3] }[] = [];
-  private readonly ranges: [Range, Range, Range];
+  private ranges: [Range, Range, Range];
   /** Half the size of the box along each axis. The largest is 1. */
-  private readonly halfSize: THREE.Vector3;
+  private halfSize: THREE.Vector3;
   private view = { ...FIRST_VIEW };
   private isStopped = false;
   private readonly surfaces: THREE.Mesh[] = [];
@@ -52,13 +56,21 @@ export class SpacePlot {
   /** The `t` of animated plots. */
   private time: number;
   private isLoading = false;
+  private shapeGroup: THREE.Group | null = null;
+  private floor: THREE.LineSegments;
+  /** The point that the person drags, where the pointer put it. */
+  private held: { name: string; at: SpacePoint } | null = null;
+  private pendingMoveCount = 0;
+  private isDragging = false;
   private needsLoading = false;
 
-  /** `loadMeshes` returns one mesh per surface, at a time `t`. A volume shows its values instead. */
+  /** `loadMeshes` returns one mesh per surface, at a time `t`. A volume shows its values instead. `shapes` are points and segments of draw, and `mover` drags their named points. */
   constructor(
-    private readonly plot: PlotDescription,
-    private readonly loadMeshes: (time: number) => Promise<Mesh[]>,
+    private plot: PlotDescription,
+    private loadMeshes: (time: number) => Promise<Mesh[]>,
     private readonly volume: VolumeView | null = null,
+    private shapes: SpaceItem[] = [],
+    private readonly mover: PointMover | null = null,
   ) {
     this.scale = plot.colorRange ? new ColorScale(plot.colorRange) : null;
     const [x = [-1, 1], y = [-1, 1], z = [-1, 1]] = plot.ranges;
@@ -66,7 +78,8 @@ export class SpacePlot {
     this.ranges = [x, y, z];
     this.halfSize = measureBox(plot);
     this.camera.up.set(0, 0, 1);
-    this.scene.add(new THREE.AmbientLight("#ffffff", 0.8), this.light, this.sideLight, this.createFloor());
+    this.floor = this.createFloor();
+    this.scene.add(new THREE.AmbientLight("#ffffff", 0.8), this.light, this.sideLight, this.floor);
     this.addBoxEdges();
     if (volume) this.scene.add(volume.box);
     this.canvas = new PlotCanvas(`3D plot of ${plot.items.map((item) => item.text).join(", ")}`, HEIGHT, {
@@ -76,11 +89,97 @@ export class SpacePlot {
       resetView: () => this.resetView(),
     });
     this.element = createElement("div", { class: "plot-stage" }, this.canvas.element, this.tooltip.element, this.message);
+    if (shapes.length > 0) this.showShapes();
+    if (mover) listenToPointDrags(this.canvas.element, this);
     if (this.scale) {
       this.canvas.element.addEventListener("pointermove", (event) => this.readPointer(event));
       this.canvas.element.addEventListener("pointerleave", () => this.tooltip.hideTooltip());
     }
     void this.loadSurfaces();
+  }
+
+  /** New shapes of the same cell, as a slider or a point moves: the box stays, and only grows to hold them. */
+  updateShapes(shapes: SpaceItem[]): void {
+    this.shapes = shapes;
+    // Under a dragged point, the box holds still: it would move the point away from the pointer.
+    const needed = measureShapeRanges(shapes);
+    const isInBox = needed.every(([start, end], axis) => start >= this.ranges[axis as 0 | 1 | 2][0] && end <= this.ranges[axis as 0 | 1 | 2][1]);
+    if (!this.held && !isInBox) this.growBox(needed);
+    this.showShapes();
+  }
+
+  /** The surfaces of the same formulas after a slider moved: the camera stays, and the box only grows. */
+  updateSurfaces(plot: PlotDescription, loadMeshes: (time: number) => Promise<Mesh[]>): void {
+    this.plot = plot;
+    this.loadMeshes = loadMeshes;
+    const [x = [-1, 1], y = [-1, 1], z = [-1, 1]] = plot.ranges;
+    const isInBox = [x, y, z].every(([start, end], axis) => start >= this.ranges[axis as 0 | 1 | 2][0] && end <= this.ranges[axis as 0 | 1 | 2][1]);
+    if (!isInBox) {
+      this.growBox([x, y, z]);
+      // Their clipping planes follow the old box.
+      for (const surface of this.surfaces.splice(0)) {
+        this.scene.remove(surface);
+        surface.geometry.dispose();
+        (surface.material as THREE.Material).dispose();
+      }
+    }
+    void this.loadSurfaces();
+  }
+
+  private growBox(needed: [Range, Range, Range]): void {
+    this.ranges = this.ranges.map(([start, end], axis) =>
+      [Math.min(start, needed[axis]![0]), Math.max(end, needed[axis]![1])]) as [Range, Range, Range];
+    this.halfSize = measureBox({ ...this.plot, ranges: this.ranges });
+    this.scene.remove(this.floor);
+    this.floor.geometry.dispose();
+    this.floor = this.createFloor();
+    this.scene.add(this.floor);
+    for (const { line } of this.edges) {
+      this.scene.remove(line);
+      line.geometry.dispose();
+    }
+    this.edges.length = 0;
+    this.addBoxEdges();
+  }
+
+  listMovablePoints(): { name: string; at: SpacePoint }[] {
+    if (!this.mover) return [];
+    return this.shapes.flatMap((item) => item.shape === "point" && item.label && this.mover?.canMovePoint(item.label, item.at)
+      ? [{ name: item.label, at: this.held?.name === item.label ? this.held.at : item.at }] : []);
+  }
+
+  holdPoint(name: string, at: SpacePoint): void {
+    this.isDragging = true;
+    this.held = { name, at };
+    this.showShapes();
+  }
+
+  movePoint(name: string, move: PointMove): void {
+    this.pendingMoveCount += 1;
+    void this.mover?.movePoint(name, move).finally(() => {
+      this.pendingMoveCount -= 1;
+      if (!this.isDragging) this.releasePoint();
+    });
+  }
+
+  releasePoint(): void {
+    this.isDragging = false;
+    if (this.pendingMoveCount > 0) return;
+    this.held = null;
+    this.showShapes();
+  }
+
+  /** The held point stays under the pointer while the notebook runs. */
+  private showShapes(): void {
+    if (this.shapeGroup) {
+      this.scene.remove(this.shapeGroup);
+      this.shapeGroup.traverse((object) => object instanceof THREE.Mesh && object.geometry.dispose());
+    }
+    const held = this.held;
+    const shapes = held ? this.shapes.map((item) => (item.shape === "point" && item.label === held.name ? { ...item, at: held.at } : item)) : this.shapes;
+    this.shapeGroup = createSpaceShapes(shapes, (point) => this.placePointInBox(point));
+    this.scene.add(this.shapeGroup);
+    this.canvas.requestDrawing();
   }
 
   stopPlot(): void {
@@ -131,7 +230,7 @@ export class SpacePlot {
         meshes.forEach((mesh, index) => this.replaceSurface(mesh, index));
         this.canvas.requestDrawing();
         this.message.hidden = true;
-        if (!this.volume && meshes.every((mesh) => mesh.triangles.length === 0)) this.showMessage("Nothing to show in these ranges");
+        if (!this.volume && this.shapes.length === 0 && meshes.every((mesh) => mesh.triangles.length === 0)) this.showMessage("Nothing to show in these ranges");
       }
     } catch (error) {
       if (!this.isStopped) this.showMessage(error instanceof Error ? error.message : String(error));
@@ -162,6 +261,17 @@ export class SpacePlot {
   private placeInBox(value: number, axis: 0 | 1 | 2): number {
     const [start, end] = this.ranges[axis];
     return (((value - start) / (end - start)) * 2 - 1) * this.halfSize.getComponent(axis);
+  }
+
+  placePointInBox(point: SpacePoint): THREE.Vector3 {
+    return new THREE.Vector3(this.placeInBox(point[0], 0), this.placeInBox(point[1], 1), this.placeInBox(point[2], 2));
+  }
+
+  readFromBox(place: THREE.Vector3): SpacePoint {
+    return ([0, 1, 2] as const).map((axis) => {
+      const [start, end] = this.ranges[axis];
+      return start + ((place.getComponent(axis) / this.halfSize.getComponent(axis) + 1) / 2) * (end - start);
+    }) as SpacePoint;
   }
 
   private createGeometry(mesh: Mesh): THREE.BufferGeometry {
@@ -305,6 +415,14 @@ export class SpacePlot {
       context.font = `italic ${LABEL_FONT.replace("11px", "13px")}`;
       context.fillText(this.plot.axes[axis] ?? "", nameSpot.x, nameSpot.y);
     });
+    context.font = LABEL_FONT;
+    context.textAlign = "left";
+    context.fillStyle = TEXT_COLOR;
+    for (const item of this.shapes) {
+      if (item.shape !== "point" || !item.label) continue;
+      const spot = project(this.placePointInBox(this.held?.name === item.label ? this.held.at : item.at));
+      context.fillText(item.label, spot.x + 8, spot.y - 8);
+    }
   }
 }
 

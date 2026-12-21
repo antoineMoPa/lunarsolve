@@ -107,6 +107,14 @@ draw(curve, directrix, f)`,
     summary: "q stays as far from the focus f as from the line. locus traces q while p moves along the line, and the curve that q draws is a parabola.",
   },
   {
+    group: "Geometry", title: "Points and segments in space",
+    source: `# Points with 3 coordinates draw in 3D. Drag a corner to move it, or the box to turn it
+a = [0, 0, 0]; b = [2, 0, 0]; c = [1, sqrt(3), 0]
+d = [1, sqrt(3)/3, 2*sqrt(6)/3]
+draw([segment(a, b), segment(b, c), segment(c, a), segment(a, d), segment(b, d), segment(c, d)], a, b, c, d)`,
+    summary: "A point [x, y, z] has 3 coordinates, so draw shows it in a box that turns. Here the six edges of a regular tetrahedron.",
+  },
+  {
     group: "Geometry", title: "Voronoi cells and convex hull",
     source: `points = [[-2, 1], [0, 2], [2, 2.4], [3, 0], [1, -1], [-1, -0.6], [0.8, 0.7]]
 draw(voronoi(points), convex_hull(points), points)`,
@@ -204,6 +212,50 @@ number_to_text(power_mod(cipher, d, n))`,
   { group: "Neural networks", title: "Activation functions", source: "unknown x\nplot(gelu(x), relu(x), sigmoid(x), -4, 4)", summary: "Neural networks pass each value through an activation function. The plot compares gelu, relu and sigmoid." },
   { group: "Neural networks", title: "Derivative of sigmoid", source: "unknown x\nderive(sigmoid(x))", summary: "derive gives the exact derivative of the sigmoid, which training uses to adjust the weights." },
   { group: "Neural networks", title: "Softmax", source: "softmax([1, 2, 3])", summary: "softmax turns a list of scores into probabilities that add up to 1. The largest score gets the largest share." },
+  {
+    group: "Robotics", title: "Forward kinematics",
+    source: `# Each link is a Denavit-Hartenberg transform dh(theta, d, a, alpha)
+unknown q1, q2
+T = dh(q1, 0, 2, 0)*dh(q2, 0, 1, 0)
+T
+jacobian([T[1][4], T[2][4]], [q1, q2])`,
+    summary: "dh gives the 4x4 transform of one link. The product T1*T2 places the end effector: its last column is the position. The Jacobian of that position tells how the joints move it.",
+  },
+  {
+    group: "Robotics", title: "Inverse kinematics in 3D",
+    source: `# A waist, a shoulder and an elbow. Drag the target: the arm follows
+unknown q1, q2, q3
+links = [dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0), dh(q3, 0, 3/2, 0)]
+T = links[1]*links[2]*links[3]
+target = [1.5, 1, 2]
+# The last row of ik_steps is the closest pose, even out of reach
+steps = ik_steps(T, [q1, q2, q3], target)
+q = steps[size(steps)[1]]
+q
+draw(arm(links, [q1, q2, q3], q), target)`,
+    summary: "ik_steps moves the joints by pinv(J)·(target − position) until the end effector reaches the target. arm turns the joint values into points and segments for draw.",
+  },
+  {
+    group: "Robotics", title: "Inverse kinematics, step by step",
+    source: `unknown q1, q2, q3
+links = [dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0), dh(q3, 0, 3/2, 0)]
+T = links[1]*links[2]*links[3]
+steps = ik_steps(T, [q1, q2, q3], [-1, 2, 1/2])
+steps
+draw(arm(links, [q1, q2, q3], steps), [-1, 2, 1/2])`,
+    summary: "Each row of ik_steps is one Newton step with the pseudo-inverse of the Jacobian. Drawn together, the poses show the arm closing in on the target.",
+  },
+  {
+    group: "Robotics", title: "SCARA arm",
+    source: `# Two revolute joints with vertical axes, then a vertical slide d3
+unknown q1, q2, d3
+links = [dh(q1, 1, 3/2, 0), dh(q2, 0, 6/5, pi), dh(0, d3, 0, 0)]
+T = links[1]*links[2]*links[3]
+q = inverse_kinematics(T, [q1, q2, d3], [1, 2, 1/2])
+q
+draw(arm(links, [q1, q2, d3], q), [1, 2, 1/2])`,
+    summary: "A SCARA arm turns in the horizontal plane and slides down to pick parts. d3 is a prismatic joint: an unknown offset d instead of an angle.",
+  },
   { group: "Neural networks", title: "A tiny layer", source: "W = [[1, -1], [2, 1/2]]\nrelu(W*[1, 2])", summary: "A layer multiplies the input by a weight matrix W, then applies relu. relu sets the negative values to 0." },
 
   { group: "Decimals", title: "Square root of 2", source: "approx(sqrt(2))", summary: "approx turns an exact value into a decimal: √2 ≈ 1.41421." },

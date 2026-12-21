@@ -161,7 +161,8 @@
                        sum product mean min max range bode filter butter pzmap zeros
                        fzero integral ode plot_points
                        limit minimize maximize market option_plot explore slider grid_map wall
-                       circle polygon centroid collinear concyclic convex_hull))
+                       circle polygon centroid collinear concyclic convex_hull
+                       ik_steps inverse_kinematics))
 
 (define translate-call
   (function (callee arguments)

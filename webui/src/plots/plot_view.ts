@@ -1,5 +1,5 @@
 import { createButton, createElement } from "../shared/dom_helpers.ts";
-import type { EngineSession, Output, PlotDescription, PlotSource } from "../engine/engine_client.ts";
+import type { EngineSession, Output, PlotDescription, PlotSource, SpaceItem } from "../engine/engine_client.ts";
 import { renderFormulaInto } from "../formulas/formula_view.ts";
 import { AnimationPlayer } from "./animation_player.ts";
 import { ColorScale, createColorBar } from "./color_scale.ts";
@@ -9,6 +9,8 @@ import { HeatPlot } from "./heat_plot.ts";
 import { PlanePlot } from "./plane_plot.ts";
 import { getItemColor } from "./plot_colors.ts";
 import { measureBox, SpacePlot } from "./space_plot.ts";
+import { describeShapePlot } from "./space_shapes.ts";
+import type { PointMover } from "../geometry/geometry_plot.ts";
 import { VolumeView } from "./volume_view.ts";
 
 /** A longer formula would cover the plot: the legend shows its start. */
@@ -24,13 +26,14 @@ export interface PlotView {
   updateOutput?: (output: Output, session: EngineSession) => boolean;
 }
 
-export function createPlotView(plot: PlotDescription, source: PlotSource): PlotView {
+/** `shapes` are the points and segments of a draw(...) in space, shown in the box instead of surfaces. `mover` drags their named points. */
+export function createPlotView(plot: PlotDescription, source: PlotSource, shapes: SpaceItem[] = [], mover: PointMover | null = null): PlotView {
   const isFlat = plot.shape === "curves" || plot.shape === "contours";
   // The volume draws itself once before the plot around it exists.
   let space: SpacePlot | null = null;
   const volume = plot.shape === "volume"
     ? new VolumeView(plot, source, new ColorScale(plot.colorRange ?? [-1, 1]), measureBox(plot), () => space?.canvas.requestDrawing()) : null;
-  const drawing = createDrawing(plot, source, volume);
+  const drawing = shapes.length > 0 ? new SpacePlot(plot, () => Promise.resolve([]), null, shapes, mover) : createDrawing(plot, source, volume);
   if (drawing instanceof SpacePlot) space = drawing;
   const body = createElement("div", { class: "plot-body" }, drawing.element);
   if (plot.colorRange) body.append(createColorBar(plot.colorRange));
@@ -45,7 +48,20 @@ export function createPlotView(plot: PlotDescription, source: PlotSource): PlotV
   return {
     element: createElement("div", { class: "plot" }, head, body, volume?.element, player?.element),
     updateOutput: (output, session) => {
+      if (shapes.length > 0) {
+        const next = output.kind === "geometry" && output.space ? output.items as unknown as SpaceItem[] : null;
+        if (!next || !(drawing instanceof SpacePlot)) return false;
+        drawing.updateShapes(next);
+        fillLegend(legend, describeShapePlot(next), false);
+        return true;
+      }
       const isSameKind = output.kind === "plot" && output.shape === plot.shape && !output.time && !plot.time;
+      if (isSameKind && drawing instanceof SpacePlot && !volume && !plot.colorRange && !output.colorRange && output.items.length === plot.items.length) {
+        fillLegend(legend, output, isFlat);
+        const source = session.createPlotSource(output.id);
+        drawing.updateSurfaces(output, (time) => Promise.all(output.items.map((_, index) => source.sampleMesh(index, output.ranges, time))));
+        return true;
+      }
       if (!isSameKind || !(drawing instanceof PlanePlot)) return false;
       fillLegend(legend, output, isFlat);
       if (output.colorRange) body.replaceChildren(drawing.element, createColorBar(output.colorRange));

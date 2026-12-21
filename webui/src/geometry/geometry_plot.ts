@@ -16,8 +16,8 @@ const DRAG_THRESHOLD_PX = 3;
 
 /** The notebook holds the sources that the points come from. */
 export interface PointMover {
-  /** True when the source gives the point of this name as two plain numbers, which are `at`. */
-  canMovePoint(name: string, at: PlanePoint): boolean;
+  /** True when the source gives the point of this name as plain numbers, which are `at`: 2 of them, or 3 in space. */
+  canMovePoint(name: string, at: readonly number[]): boolean;
   /** Rewrites the source and runs it. Ends when no move is left to run. */
   movePoint(name: string, move: PointMove): Promise<void>;
 }
@@ -33,6 +33,8 @@ export class GeometryPlot {
   private drawing: GeometryDrawing;
   private pointer: { x: number; y: number } | null = null;
   private needsFit = true;
+  /** The view takes in what left it, and keeps the rest. */
+  private needsGrow = false;
   /** The width that the view was made for. 0 before the first drawing. */
   private drawnWidth = 0;
   private hasMovedView = false;
@@ -71,12 +73,15 @@ export class GeometryPlot {
     return this.draggedName !== null || this.pendingMoveCount > 0;
   }
 
-  updatePicture(picture: GeometryDescription): void {
+  updatePicture(picture: GeometryDescription, keepView = false): void {
     const isSame = JSON.stringify(picture) === JSON.stringify(this.picture);
     this.picture = picture;
     this.isOutdated = false;
-    // The view stays still under a moving point, and where the person put it.
-    if (!isSame && !this.isMovingPoint && !this.hasMovedView) this.needsFit = true;
+    // The view stays still under a moving point, and where the person put it. While a slider moves, it only grows.
+    if (!isSame && !this.isMovingPoint && !this.hasMovedView) {
+      if (keepView) this.needsGrow = true;
+      else this.needsFit = true;
+    }
     if (!this.isMovingPoint) this.held = null;
     this.drawing = this.readPicture();
   }
@@ -129,6 +134,15 @@ export class GeometryPlot {
       [this.view.x, this.view.y] = [x, y];
       this.view.fitEqualScale();
       this.needsFit = false;
+    } else if (this.needsGrow) {
+      const { x, y } = fitPicture(this.picture.items);
+      const isInView = x[0] >= this.view.x[0] && x[1] <= this.view.x[1] && y[0] >= this.view.y[0] && y[1] <= this.view.y[1];
+      if (!isInView) {
+        this.view.x = [Math.min(x[0], this.view.x[0]), Math.max(x[1], this.view.x[1])];
+        this.view.y = [Math.min(y[0], this.view.y[0]), Math.max(y[1], this.view.y[1])];
+        this.view.fitEqualScale();
+      }
+      this.needsGrow = false;
     }
     // The name of the axis is there.
     this.view.drawGrid(context, 32);

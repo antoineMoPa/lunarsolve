@@ -131,8 +131,14 @@ export type GeometryShape =
 /** `group` is the argument of draw that the item comes from, `label` the variable written there. Points have an empty legend text. */
 export type GeometryItem = GeometryShape & FormulaText & { group: number; label: string | null };
 
-/** draw(...) */
-export interface GeometryDescription { kind: "geometry"; text: string; items: GeometryItem[] }
+/** A point of space: draw shows points and segments with 3 coordinates in 3D. */
+export type SpacePoint = [x: number, y: number, z: number];
+
+export type SpaceItem = ({ shape: "point"; at: SpacePoint } | { shape: "segment"; from: SpacePoint; to: SpacePoint })
+  & FormulaText & { group: number; label: string | null };
+
+/** draw(...). With `space`, every item is a SpaceItem. */
+export interface GeometryDescription { kind: "geometry"; text: string; items: GeometryItem[]; space?: boolean }
 
 /** bar_plot(rows), histogram(data): one bar per label. */
 export interface BarsDescription { kind: "bars"; text: string; labels: string[]; values: number[] }

@@ -19,7 +19,7 @@ export interface CellActions {
   addCell(source: string): void;
   openSymbolDoc(name: string): void;
   /** True when a cell up to this one gives the point as two plain numbers, which are `at`. */
-  canMovePoint(cell: CellView, name: string, at: PlanePoint): boolean;
+  canMovePoint(cell: CellView, name: string, at: readonly number[]): boolean;
   movePoint(cell: CellView, name: string, move: PointMove): Promise<void>;
   /** Changes a slider of this cell, and runs the notebook. */
   moveSlider(cell: CellView, name: string, value: string): void;
@@ -195,8 +195,8 @@ export class CellView {
       const live = isMovingPoint ? oldLive.get(index) : undefined;
       if (live?.updateOutput?.(output, session)) return this.keepLiveView(live, index);
       const old = oldGeometry.get(index);
-      if (output.kind !== "geometry" || !old) return this.createOutputView(output, index, session);
-      old.updatePicture(output);
+      if (output.kind !== "geometry" || output.space || !old) return this.createOutputView(output, index, session);
+      old.updatePicture(output, isMovingPoint);
       return this.keepGeometryView(old, index);
     });
     // With a point at a bad place, the program can stop before the picture: the old one lets the person move it back.

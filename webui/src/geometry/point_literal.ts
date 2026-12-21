@@ -1,27 +1,27 @@
-// Dragging a point rewrites the two numbers of `a = [0, 0]` in the source of a cell.
-
-import type { PlanePoint } from "../engine/engine_client.ts";
+// Dragging a point rewrites the numbers of `a = [0, 0]`, or `a = [0, 0, 0]` in space, in the source of a cell.
 
 interface TextSpan { start: number; end: number }
 
 export interface PointLiteral {
   /** Which of the sources holds it. */
   sourceIndex: number;
-  value: PlanePoint;
+  /** 2 numbers, or 3 for a point of space. */
+  value: number[];
   x: TextSpan;
   y: TextSpan;
+  z: TextSpan | null;
 }
 
 /** New coordinates, as source text. Null leaves a coordinate as it is written. */
-export interface PointMove { x: string | null; y: string | null }
+export interface PointMove { x: string | null; y: string | null; z?: string | null }
 
 const DECIMAL = String.raw`\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`;
 export const NUMBER = String.raw`-?\s*${DECIMAL}(?:\s*\/\s*${DECIMAL})?`;
-const POINT = new RegExp(String.raw`^(\s*\[\s*)(${NUMBER})(\s*,\s*)(${NUMBER})\s*\]\s*$`);
+const POINT = new RegExp(String.raw`^(\s*\[\s*)(${NUMBER})(\s*,\s*)(${NUMBER})(?:(\s*,\s*)(${NUMBER}))?\s*\]\s*$`);
 const NAME = String.raw`[\p{L}_][\p{L}\p{N}_]*`;
 const ASSIGNMENT = new RegExp(String.raw`^\s*(${NAME})\s*=(?!=)`, "u");
 
-/** Looks at the last statement that sets the name. Null if it gives anything but two plain numbers. */
+/** Looks at the last statement that sets the name. Null if it gives anything but two or three plain numbers. */
 export function findPointLiteral(sources: string[], name: string): PointLiteral | null {
   for (let sourceIndex = sources.length - 1; sourceIndex >= 0; sourceIndex -= 1) {
     for (const { start, code } of listStatements(sources[sourceIndex] ?? "").reverse()) {
@@ -36,12 +36,16 @@ export function findPointLiteral(sources: string[], name: string): PointLiteral 
 function readPointLiteral(code: string, start: number, sourceIndex: number): PointLiteral | null {
   const match = POINT.exec(code);
   if (!match) return null;
-  const [, opening = "", x = "", comma = "", y = ""] = match;
+  const [, opening = "", x = "", comma = "", y = "", secondComma, z] = match;
   const startX = start + opening.length;
   const startY = startX + x.length + comma.length;
-  const value: PlanePoint = [readNumber(x), readNumber(y)];
+  const startZ = startY + y.length + (secondComma ?? "").length;
+  const value = z === undefined ? [readNumber(x), readNumber(y)] : [readNumber(x), readNumber(y), readNumber(z)];
   if (!value.every(Number.isFinite)) return null;
-  return { sourceIndex, value, x: { start: startX, end: startX + x.length }, y: { start: startY, end: startY + y.length } };
+  return {
+    sourceIndex, value, x: { start: startX, end: startX + x.length }, y: { start: startY, end: startY + y.length },
+    z: z === undefined ? null : { start: startZ, end: startZ + z.length },
+  };
 }
 
 export function readNumber(text: string): number {
@@ -78,8 +82,9 @@ export function listStatements(source: string): { start: number; code: string }[
 export function rewritePointLiteral(source: string, literal: PointLiteral, move: PointMove): string {
   const replaceSpan = (text: string, span: TextSpan, value: string | null) =>
     value === null ? text : text.slice(0, span.start) + value + text.slice(span.end);
-  // y first: it comes after x, so the place of x stays right.
-  return replaceSpan(replaceSpan(source, literal.y, move.y), literal.x, move.x);
+  // The last coordinate first: the places of the ones before it stay right.
+  const withZ = literal.z ? replaceSpan(source, literal.z, move.z ?? null) : source;
+  return replaceSpan(replaceSpan(withZ, literal.y, move.y), literal.x, move.x);
 }
 
 /** The largest step of 1, 2 or 5 times a power of ten that is at most 5 pixels. */

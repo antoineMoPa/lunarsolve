@@ -32,6 +32,12 @@
 (define get-y get-third)
 (define build-point (function (x y) (list '[] x y)))
 
+; [x, y, z]: draw shows points and segments of space in 3D.
+(define is-space-point
+  (function (value)
+    (and (is-vector value) (= (count-vector-items value) 3)
+         (not (has-item (function (item) (not (is-formula item))) (rest value))))))
+
 (define expect-point
   (function (name value)
     (if (not (is-point value)) (fail name "expects a point like [1, 2], got" (format-math value)))

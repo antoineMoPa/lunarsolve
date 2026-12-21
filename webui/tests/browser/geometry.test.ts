@@ -239,6 +239,40 @@ test("every geometry sample runs alone", async () => {
   assert.deepEqual(failures, []);
 });
 
+test("points and segments of space draw in the 3D box, with their names", async () => {
+  const cell = await runSource("a = [0, 0, 0]\nb = [1, 2, 3]\ndraw(segment(a, b), a, b)");
+  await cell.locator("canvas.plot-canvas").waitFor();
+  assert.deepEqual(await cell.locator(".error").allTextContents(), []);
+  assert.match(await cell.locator(".plot-legend").innerText(), /segment/);
+  await takeScreenshot("geometry_space_segment");
+});
+
+test("dragging a named point of space rewrites its 3 numbers and runs again", async () => {
+  const cell = await runSource("a = [0, 0, 0]\nb = [1, 2, 3]\ndraw(segment(a, b), b)");
+  const canvas = cell.locator("canvas.plot-canvas");
+  await canvas.waitFor();
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  // The grab cursor shows where b is.
+  let grab: { x: number; y: number } | null = null;
+  for (let y = box.y + 4; y < box.y + box.height && !grab; y += 8) {
+    for (let x = box.x + 4; x < box.x + box.width; x += 8) {
+      await page.mouse.move(x, y);
+      if (await canvas.evaluate((element) => (element as HTMLElement).style.cursor === "grab")) {
+        grab = { x, y };
+        break;
+      }
+    }
+  }
+  assert.ok(grab, "b shows a grab cursor");
+  await page.mouse.down();
+  await page.mouse.move(grab.x - 40, grab.y + 30, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForFunction(() => !(document.querySelector(".cell textarea") as HTMLTextAreaElement).value.includes("b = [1, 2, 3]"));
+  assert.match(await readSource(cell), /b = \[-?[\d.]+, -?[\d.]+, -?[\d.]+\]/);
+  assert.deepEqual(await cell.locator(".error").allTextContents(), []);
+});
+
 test("the page reported no error", () => {
   assert.deepEqual(problems, []);
 });

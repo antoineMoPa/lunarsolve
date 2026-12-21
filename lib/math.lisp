@@ -31,6 +31,7 @@
 (load "sums.lisp")
 (load "definite_integrals.lisp")
 (load "vector_calculus.lisp")
+(load "robotics.lisp")
 (load "logic.lisp")
 (load "logic_simplify.lisp")
 (load "sets.lisp")

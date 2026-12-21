@@ -8,7 +8,8 @@ import { GeometryPlot, type PointMover } from "./geometry_plot.ts";
 export interface GeometryView extends PlotView {
   readonly isMovingPoint: boolean;
   /** Shows a new picture in the same element, with the same zoom, so that a drag goes on. */
-  updatePicture(picture: GeometryDescription): void;
+  /** keepView: a slider or a point moved, so the view stays, and only grows to show the picture. */
+  updatePicture(picture: GeometryDescription, keepView?: boolean): void;
   /** The program fails now, so the picture is an old one. */
   markOutdated(): void;
 }
@@ -30,9 +31,9 @@ export function createGeometryView(picture: GeometryDescription, mover: PointMov
   return {
     element: createElement("div", { class: "plot" }, head, plot.element),
     get isMovingPoint() { return plot.isMovingPoint; },
-    updatePicture: (changed) => {
+    updatePicture: (changed, keepView = false) => {
       fillLegend(changed);
-      plot.updatePicture(changed);
+      plot.updatePicture(changed, keepView);
     },
     markOutdated: () => plot.markOutdated(),
     freezePlot: () => undefined,

@@ -26,9 +26,16 @@ test("takes the last assignment at or above the cell", () => {
   assert.equal(findPointLiteral(["a = [0, 0]", "a = [1, 1]", "draw(a)"], "a")?.sourceIndex, 1);
 });
 
-test("refuses what is not two plain numbers", () => {
+test("rewrites the three numbers of a point of space", () => {
+  assert.equal(move("a = [1, 2, 3]", "a", { x: "7", y: "-0.5", z: "0.25" }), "a = [7, -0.5, 0.25]");
+  assert.equal(move("a = [1, 2/3, 3]", "a", { x: null, y: null, z: "4" }), "a = [1, 2/3, 4]");
+  assert.equal(move("a = [1, 2, 3]"), "a = [7, -0.5, 3]");
+  assert.deepEqual(findPointLiteral(["a = [1, -2, 1/2]"], "a")?.value, [1, -2, 0.5]);
+});
+
+test("refuses what is not two or three plain numbers", () => {
   for (const source of [
-    "a = [u, 0]", "a = [1, 2, 3]", "a = [1, 2] + [1, 0]", "a = midpoint(b, c)", "a == [0, 0]", "# a = [0, 0]", "aa = [0, 0]", "b = [0, 0]",
+    "a = [u, 0]", "a = [1, 2, 3, 4]", "a = [1, 2, u]", "a = [1, 2] + [1, 0]", "a = midpoint(b, c)", "a == [0, 0]", "# a = [0, 0]", "aa = [0, 0]", "b = [0, 0]",
     "a = [1/0, 0]", "a = [0, 0]; a = 2*a", "a = [0, 0]\nunknown b, a", "a = [0, 0]; a(x) = x", "f(a = [0, 0])", "",
   ]) assert.equal(move(source), null, source);
   assert.equal(findPointLiteral(["a = [0, 0]", "a = 2*a", "draw(a)"], "a"), null);

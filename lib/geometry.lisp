@@ -126,7 +126,11 @@
   '(("p, q" "two points, like [0, 1]"))
   "segment([0, 1], [2, 2])")
 
-(define math:segment (function (p q) (build-straight 'segment p q)))
+(define math:segment
+  (function (p q)
+    (if (and (is-space-point p) (is-space-point q))
+        (if (= p q) (fail "segment needs two different points, got" (format-math p) "twice") (list 'segment p q))
+        (build-straight 'segment p q))))
 
 (document 'ray "Geometry" "ray(p, q)" "The half line that starts at p and goes through q."
   '(("p" "where it starts")
