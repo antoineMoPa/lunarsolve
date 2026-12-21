@@ -13,7 +13,9 @@
 ; which the generic system kernels solve; circuit_pictures.lisp draws schematics and scopes.
 ;
 ;   (part kind plus minus value)       kind: resistor capacitor inductor voltage_source current_source
+;   (part capacitor plus minus farads volts)   a capacitor charged at the start
 ;   (part kind plus minus value control)   transistors; semiconductors.lisp has them, and the diodes
+;   op-amps, switches, current probes and transformers: circuit_parts.lisp
 ;   (probe plus minus label)
 ;   (wave kind ...)                    a source that changes with time
 ;   (schematic item ...)               parts and probes
@@ -58,14 +60,22 @@
   (function (plus minus ohms)
     (build-part 'resistor "resistor" plus minus (expect-part-value "resistor" ohms))))
 
-(document 'capacitor "Circuits" "capacitor(a, b, farads)" "A capacitor between the nodes a and b."
+(document 'capacitor "Circuits" "capacitor(a, b, farads, volts)" "A capacitor between the nodes a and b."
   '(("a, b" "the nodes")
-   ("farads" "the capacitance, like 1e-6"))
-  "capacitor(\"out\", \"gnd\", 1e-6)")
+   ("farads" "the capacitance, like 1e-6")
+   ("volts" "optional: the voltage of a above b at the start. 0 by default"))
+  "capacitor(\"out\", \"gnd\", 1e-6, 5)")
 
 (define math:capacitor
-  (function (plus minus farads)
-    (build-part 'capacitor "capacitor" plus minus (expect-part-value "capacitor" farads))))
+  (function (arguments)
+    (define count (count-items arguments))
+    (if (or (< count 3) (> count 4)) (fail "capacitor expects 2 nodes and farads, like capacitor(\"out\", 0, 1e-6)"))
+    (define part
+      (build-part 'capacitor "capacitor" (first arguments) (get-second arguments)
+                  (expect-part-value "capacitor" (get-third arguments))))
+    (if (= count 4)
+        (join-lists part (list (expect-wave-number "capacitor" "the start volts" (get-item-at arguments 3))))
+        part)))
 
 (document 'inductor "Circuits" "inductor(a, b, henries)" "An inductor (a coil) between the nodes a and b."
   '(("a, b" "the nodes")
@@ -206,7 +216,7 @@
       arguments)))
 
 (document 'schematic "Circuits" "schematic(parts...)" "Draws a circuit. Give it to scope to see its probes, or to transfer."
-  '(("parts..." "resistors, capacitors, inductors, diodes, transistors, sources and probes, or lists of them"))
+  '(("parts..." "resistors, capacitors, inductors, diodes, transistors, op-amps, switches, transformers, sources and probes, or lists of them"))
   "schematic(voltage_source(\"in\", 0, 5), resistor(\"in\", \"out\", 1e3), resistor(\"out\", 0, 2e3), probe(\"out\"))")
 
 (define math:schematic
@@ -276,6 +286,12 @@
 (define circuit-parts
   (function (circuit) (keep-items (function (item) (is-call-to 'part item)) (rest circuit))))
 
+; How many nodes a part has after its value: the base of a transistor, the output of an op-amp...
+(define count-extra-nodes
+  (function (kind)
+    (if (contains-item '(npn pnp nmos pmos opamp) kind) 1
+    (if (= kind 'transformer) 2 0))))
+
 ; Every node but the ground, in the order the parts name them.
 (define list-circuit-nodes
   (function (circuit)
@@ -285,13 +301,19 @@
           (function (known node)
             (if (or (= node ground-name) (contains-item known node)) known (join-lists known (list node))))
           found
-          (list (get-third part) (get-item-at part 3))))
+          (join-lists (list (get-third part) (get-item-at part 3))
+                      (take-items (count-extra-nodes (get-second part)) (drop-items 5 part)))))
       '()
       (circuit-parts circuit))))
 
-; Voltage sources and inductors carry a current of their own in the equations.
+; How many currents of its own a part adds to the unknowns: voltage sources, inductors, op-amps...
+(define count-own-currents
+  (function (kind)
+    (if (contains-item '(voltage_source inductor current_probe opamp) kind) 1
+    (if (= kind 'transformer) 2 0))))
+
 (define has-branch-current
-  (function (part) (or (= (get-second part) 'voltage_source) (= (get-second part) 'inductor))))
+  (function (part) (> (count-own-currents (get-second part)) 0)))
 
 ; Where a node sits among the unknowns, from 0. nothing for the ground.
 (define find-node-position
@@ -306,6 +328,8 @@
     found))
 
 (load "semiconductors.lisp")
+(load "circuit_parts.lisp")
 (load "steady_state.lisp")
 (load "circuit_equations.lisp")
 (load "circuit_pictures.lisp")
+(load "operating_point.lisp")

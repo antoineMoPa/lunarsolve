@@ -136,7 +136,7 @@
     (define parts (circuit-parts circuit))
     (define nodes (list-circuit-nodes circuit))
     (define node-count (count-items nodes))
-    (define size (+ node-count (count-items (keep-items has-branch-current parts))))
+    (define size (fold-items (function (total part) (+ total (count-own-currents (get-second part)))) node-count parts))
     (define entries '())
     (define add-entry
       (function (row column polynomial)
@@ -159,10 +159,35 @@
             (add-entry minus minus polynomial)
             (add-entry plus minus (negate-polynomial polynomial))
             (add-entry minus plus (negate-polynomial polynomial))))
+        (define stamp-own-current
+          (function (branch from to)
+            (add-entry from branch (list 1))
+            (add-entry to branch (list -1))
+            (add-entry branch from (list 1))
+            (add-entry branch to (list -1))))
+        (define find-extra-node (function (index) (find-node-position nodes (get-item-at part (+ 5 index)))))
         (if (= kind 'resistor) (stamp-admittance (list (math:simplify (divide 1 value))))
         (if (= kind 'capacitor) (stamp-admittance (list 0 value))
         (if (= kind 'current_source)
             (if (= part driver) (do (add-target plus 1) (add-target minus -1)))
+        ; An op-amp, ideal: its own current goes into the output, and its row holds plus = minus.
+        (if (= kind 'opamp)
+            (do
+              (add-entry (find-extra-node 0) branch-index (list 1))
+              (add-entry branch-index plus (list 1))
+              (add-entry branch-index minus (list -1))
+              (set branch-index (+ branch-index 1)))
+        (if (= kind 'transformer)
+            (do
+              (define second (+ branch-index 1))
+              (define inductances (find-transformer-inductances value))
+              (stamp-own-current branch-index plus minus)
+              (stamp-own-current second (find-extra-node 0) (find-extra-node 1))
+              (add-entry branch-index branch-index (list 0 (multiply -1 (first inductances))))
+              (add-entry second second (list 0 (multiply -1 (get-second inductances))))
+              (add-entry branch-index second (list 0 (multiply -1 (get-third inductances))))
+              (add-entry second branch-index (list 0 (multiply -1 (get-third inductances))))
+              (set branch-index (+ branch-index 2)))
             (do
               (add-entry plus branch-index (list 1))
               (add-entry minus branch-index (list -1))
@@ -170,7 +195,7 @@
               (add-entry branch-index minus (list -1))
               (if (= kind 'inductor) (add-entry branch-index branch-index (list 0 (multiply -1 value))))
               (if (= part driver) (add-target branch-index 1))
-              (set branch-index (+ branch-index 1)))))))
+              (set branch-index (+ branch-index 1)))))))))
       parts)
     (define sum-entries
       (function (items row column)
@@ -200,7 +225,7 @@
       polynomial)
     (math:simplify total)))
 
-(document 'transfer "Circuits" "transfer(circuit, node, reference)" "The exact transfer function H(s): the voltage at node for 1 volt from the first source. H(i*2*pi*f) is the response at f Hz."
+(document 'transfer "Circuits" "transfer(circuit, node, reference)" "The exact transfer function H(s): the voltage at node for 1 volt from the first source. H(i*2*pi*f) is the response at f Hz. Op-amps count as ideal."
   '(("circuit" "made by schematic(...)")
    ("node" "the output node")
    ("reference" "optional: the output is node minus reference"))
@@ -213,6 +238,8 @@
     (define circuit (expect-circuit "transfer" (first arguments)))
     (if (has-item (function (part) (is-semiconductor-kind (get-second part))) (circuit-parts circuit))
         (fail "transfer works on linear circuits: diodes and transistors have no H(s). Use scope or simulate"))
+    (if (has-item (function (part) (= (get-second part) 'switch)) (circuit-parts circuit))
+        (fail "transfer works on circuits that stay the same: a switch changes it. Use scope or simulate"))
     (define output (read-node-name "transfer" (get-second arguments)))
     (define reference (if (= count 3) (read-node-name "transfer" (get-third arguments)) ground-name))
     (define nodes (list-circuit-nodes circuit))

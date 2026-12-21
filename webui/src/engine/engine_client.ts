@@ -60,12 +60,16 @@ export interface QuantumDescription {
 /** A part of a circuit, between two nodes ("gnd" is the ground). Diodes go from anode to cathode, transistors from collector or drain to emitter or source, with the base or gate as `control`. `value` is for people: "1 kΩ", "sine 5 V 50 Hz". */
 export interface CircuitPart {
   kind: "resistor" | "capacitor" | "inductor" | "voltage_source" | "current_source"
-    | "diode" | "led" | "zener" | "npn" | "pnp" | "nmos" | "pmos";
+    | "diode" | "led" | "zener" | "npn" | "pnp" | "nmos" | "pmos"
+    | "opamp" | "switch" | "current_probe" | "transformer";
   label: string; value: string; nodes: [plus: string, minus: string, ...control: string[]];
 }
 
-/** A scope probe: the voltage of `plus` minus `minus`. `channel` counts from 0 and picks the color. */
-export interface CircuitProbe { channel: number; label: string; plus: string; minus: string }
+/**
+ * A scope probe: the voltage of `plus` minus `minus`, or with `unit` "A" the current of the current
+ * probe named `part`, from `plus` to `minus`. `channel` counts from 0 and picks the color.
+ */
+export interface CircuitProbe { channel: number; label: string; plus: string; minus: string; unit?: string; part?: string | null }
 
 /** schematic(...): the drawing of a circuit, with its probes as colored flags. */
 export interface SchematicDescription { kind: "schematic"; parts: CircuitPart[]; probes: CircuitProbe[] }

@@ -12,13 +12,14 @@ macro_rules! include_library {
     };
 }
 
-const FILES: [(&str, &str); 73] = include_library![
+const FILES: [(&str, &str); 75] = include_library![
     "activations.lisp",
     "automata.lisp",
     "bar_plots.lisp",
     "bode.lisp",
     "calculus.math",
     "circuit_equations.lisp",
+    "circuit_parts.lisp",
     "circuit_pictures.lisp",
     "circuits.lisp",
     "combinatorics.lisp",
@@ -59,6 +60,7 @@ const FILES: [(&str, &str); 73] = include_library![
     "matrices.lisp",
     "modulation.lisp",
     "numeric.lisp",
+    "operating_point.lisp",
     "options.lisp",
     "optimization.lisp",
     "parser.lisp",

@@ -97,6 +97,27 @@ test("points diodes along their current, and puts the positive side of a transis
   assert.deepEqual(cells.Q1?.connections.K, cells.D1?.connections.B);
 });
 
+test("draws a current probe as an ammeter in its channel color, without a flag", () => {
+  const cells = buildSchematicNetlist({
+    kind: "schematic",
+    parts: [
+      { kind: "voltage_source", label: "V1", value: "5 V", nodes: ["in", "gnd"] },
+      { kind: "switch", label: "S1", value: "closes at 1 ms", nodes: ["in", "a"] },
+      { kind: "current_probe", label: "A1", value: "ammeter", nodes: ["a", "b"] },
+      { kind: "opamp", label: "U1", value: "ideal", nodes: ["b", "gnd", "out"] },
+      { kind: "transformer", label: "T1", value: "10:1", nodes: ["out", "gnd", "s", "gnd"] },
+    ],
+    probes: [
+      { channel: 0, label: "out", plus: "out", minus: "gnd", unit: "V" },
+      { channel: 1, label: "I a→b", plus: "a", minus: "b", unit: "A", part: "A1" },
+    ],
+  }).modules.schematic?.cells ?? {};
+  assert.deepEqual(["S1", "A1", "U1", "T1"].map((label) => cells[label]?.type), ["switch_h", "ammeter_h_1", "opamp", "transformer"]);
+  assert.equal(cells.A1?.attributes.value, "CH2 I a→b");
+  assert.equal(cells["probe 2"], undefined);
+  assert.deepEqual(cells.U1?.connections.O, cells.T1?.connections.A);
+});
+
 test("labels a probe that is not against the ground with + and −", () => {
   assert.deepEqual(labelProbeFlags({ channel: 1, label: "R1", plus: "a", minus: "b" }), ["CH2 R1 +", "CH2 R1 −"]);
   assert.equal(chooseSourceSymbol({ kind: "voltage_source", label: "V", value: "sine 5 V 50 Hz", nodes: ["a", "gnd"] }), "v_sine");

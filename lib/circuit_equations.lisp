@@ -13,8 +13,11 @@
 ; A netlist is (netlist nodes parts probes):
 ;   nodes   texts, the ground first: a node is its position in this list
 ;   parts   (kind label plus minus amount): amount is a number, or the wave of a source.
-;           Transistors have their base or gate after it; the amount of a MOSFET is two numbers
-;   probes  (label plus minus)
+;           Transistors have their base or gate after it; the amount of a MOSFET is two numbers.
+;           circuit_parts.lisp tells the amounts and extra nodes of op-amps, switches...
+;           A capacitor has its start volts after its farads.
+;   probes  (label plus minus) for a voltage, (label plus minus part) for the current of the
+;           current probe at that position in parts, from 0
 
 ; A conductance from each node to the ground, so a node with only capacitors has a voltage.
 (define leak-conductance (/ 1 1000000000000))
@@ -30,7 +33,8 @@
 
 (define part-label-letters
   '((resistor "R") (capacitor "C") (inductor "L") (voltage_source "V") (current_source "I")
-    (diode "D") (led "D") (zener "D") (npn "Q") (pnp "Q") (nmos "M") (pmos "M")))
+    (diode "D") (led "D") (zener "D") (npn "Q") (pnp "Q") (nmos "M") (pmos "M")
+    (opamp "U") (switch "S") (current_probe "A") (transformer "T")))
 
 (define find-table-entry
   (function (table key)
@@ -39,9 +43,21 @@
 (define is-source-kind
   (function (kind) (or (= kind 'voltage_source) (= kind 'current_source))))
 
-; Voltage sources and inductors carry a current of their own among the unknowns.
-(define has-own-current
-  (function (kind) (or (= kind 'voltage_source) (= kind 'inductor))))
+(define has-own-current (function (kind) (> (count-own-currents kind) 0)))
+
+(define netlist-switches
+  (function (netlist) (keep-items (function (part) (= (first part) 'switch)) (netlist-parts netlist))))
+
+; The schedule of a switch is a wave when it follows one: a source of changes like the others.
+(define list-netlist-waves
+  (function (netlist)
+    (join-lists
+      (map-items (function (part) (get-item-at part 4)) (netlist-sources netlist))
+      (keep-items (function (schedule) (is-call-to 'wave schedule))
+                  (map-items (function (part) (get-item-at part 4)) (netlist-switches netlist))))))
+
+(define is-current-probe (function (probe) (= (count-items probe) 4)))
+(define find-probe-unit (function (probe) (if (is-current-probe probe) "A" "V")))
 
 (define netlist-nodes (function (netlist) (get-second netlist)))
 (define netlist-parts (function (netlist) (get-third netlist)))
@@ -99,11 +115,23 @@
               (define minus (find-node (get-item-at item 3)))
               (define value (get-item-at item 4))
               (define amount
-                (if (is-source-kind kind) value
-                (if (or (= kind 'nmos) (= kind 'pmos)) (map-items evaluate-to-number value)
-                    (evaluate-to-number value))))
-              (define control (if (> (count-items item) 5) (list (find-node (get-item-at item 5))) '()))
-              (set parts (prepend (join-lists (list kind label plus minus amount) control) parts)))
+                (if (or (is-source-kind kind) (= kind 'current_probe)) value
+                (if (= value nothing) nothing
+                (if (= kind 'switch)
+                    (if (is-call-to 'wave value) value
+                        (list 'times (evaluate-to-number (get-second value))
+                              (if (= (get-third value) nothing) nothing (evaluate-to-number (get-third value)))))
+                (if (contains-item '(nmos pmos opamp transformer) kind) (map-items evaluate-to-number value)
+                    (evaluate-to-number value))))))
+              (define extras (drop-items 5 item))
+              (define control
+                (if (= kind 'capacitor) (map-items evaluate-to-number extras) (map-items find-node extras)))
+              (define part (join-lists (list kind label plus minus amount) control))
+              (if (= kind 'current_probe)
+                  (set probes (prepend (list (if (= value nothing) (join-texts "I " (get-third item) "→" (get-item-at item 3)) value)
+                                             plus minus (count-items parts))
+                                       probes)))
+              (set parts (prepend part parts)))
             (do
               (define plus (find-node (get-second item)))
               (define minus (find-node (get-third item)))
@@ -115,7 +143,7 @@
 (define list-part-nodes
   (function (part)
     (join-lists (list (get-third part) (get-item-at part 3))
-                (if (> (count-items part) 5) (list (get-item-at part 5)) '()))))
+                (take-items (count-extra-nodes (first part)) (drop-items 5 part)))))
 
 ; The mistakes schematic(...) reports at once.
 (define check-circuit-netlist
@@ -152,63 +180,178 @@
           (count-to column-count)))
       (count-to row-count))))
 
+; The first unknown of each part's own currents, or nothing: one per part.
+(define list-own-current-unknowns
+  (function (netlist)
+    (define next (- (count-items (netlist-nodes netlist)) 1))
+    (map-items
+      (function (part)
+        (define count (count-own-currents (first part)))
+        (if (= count 0) nothing
+            (do (define found next) (set next (+ next count)) found)))
+      (netlist-parts netlist))))
+
+(define count-unknowns
+  (function (netlist)
+    (fold-items (function (total part) (+ total (count-own-currents (first part))))
+                (- (count-items (netlist-nodes netlist)) 1)
+                (netlist-parts netlist))))
+
+; Node n is the unknown n - 1. The ground is no unknown.
+(define find-node-unknown (function (node) (if (= node 0) nothing (- node 1))))
+
+(define add-matrix-entry
+  (function (entries row column amount)
+    (if (or (= row nothing) (= column nothing)) entries (prepend (list row column amount) entries))))
+
+; A conductance between two unknowns, as entries.
+(define stamp-between
+  (function (entries plus minus amount)
+    (set entries (add-matrix-entry entries plus plus amount))
+    (set entries (add-matrix-entry entries minus minus amount))
+    (set entries (add-matrix-entry entries plus minus (- 0 amount)))
+    (add-matrix-entry entries minus plus (- 0 amount))))
+
+; A current of its own between two nodes: it leaves plus, enters minus, and its row reads plus - minus.
+(define stamp-own-current
+  (function (entries branch plus minus)
+    (set entries (add-matrix-entry entries plus branch 1))
+    (set entries (add-matrix-entry entries minus branch -1))
+    (set entries (add-matrix-entry entries branch plus 1))
+    (add-matrix-entry entries branch minus -1)))
+
 ; (G C B O): the node equations of a netlist, and O for the probes.
 (define build-node-equations
   (function (netlist probes)
     (define node-count (- (count-items (netlist-nodes netlist)) 1))
     (define parts (netlist-parts netlist))
-    (define size (+ node-count (count-items (keep-items (function (part) (has-own-current (first part))) parts))))
-    ; Node n is the unknown n - 1. The ground is no unknown.
-    (define find-unknown (function (node) (if (= node 0) nothing (- node 1))))
+    (define unknowns (list-own-current-unknowns netlist))
+    (define size (count-unknowns netlist))
     (define g-entries '())
     (define c-entries '())
     (define b-entries '())
-    (define add-entry
-      (function (entries row column amount)
-        (if (or (= row nothing) (= column nothing)) entries (prepend (list row column amount) entries))))
-    (define stamp-between
-      (function (entries plus minus amount)
-        (set entries (add-entry entries plus plus amount))
-        (set entries (add-entry entries minus minus amount))
-        (set entries (add-entry entries plus minus (- 0 amount)))
-        (add-entry entries minus plus (- 0 amount))))
-    (map-items (function (node) (set g-entries (add-entry g-entries node node leak-conductance))) (count-to node-count))
-    (define branch node-count)
+    (map-items (function (node) (set g-entries (add-matrix-entry g-entries node node leak-conductance))) (count-to node-count))
     (define source-index 0)
+    (define part-index 0)
     (map-items
       (function (part)
         (define kind (first part))
-        (define plus (find-unknown (get-third part)))
-        (define minus (find-unknown (get-item-at part 3)))
+        (define plus (find-node-unknown (get-third part)))
+        (define minus (find-node-unknown (get-item-at part 3)))
         (define amount (get-item-at part 4))
+        (define branch (get-item-at unknowns part-index))
         (if (= kind 'resistor) (set g-entries (stamp-between g-entries plus minus (/ 1 amount))))
+        (if (= kind 'switch) (set g-entries (stamp-between g-entries plus minus (/ 1 switch-off-ohms))))
         (if (= kind 'capacitor) (set c-entries (stamp-between c-entries plus minus amount)))
         (if (= kind 'current_source)
-            (do (set b-entries (add-entry b-entries plus source-index 1))
-                (set b-entries (add-entry b-entries minus source-index -1))))
-        (if (has-own-current kind)
+            (do (set b-entries (add-matrix-entry b-entries plus source-index 1))
+                (set b-entries (add-matrix-entry b-entries minus source-index -1))))
+        (if (contains-item '(voltage_source inductor current_probe transformer) kind)
+            (set g-entries (stamp-own-current g-entries branch plus minus)))
+        (if (= kind 'inductor) (set c-entries (add-matrix-entry c-entries branch branch (- 0 amount))))
+        (if (= kind 'voltage_source) (set b-entries (add-matrix-entry b-entries branch source-index 1)))
+        (if (= kind 'transformer)
             (do
-              (set g-entries (add-entry g-entries plus branch 1))
-              (set g-entries (add-entry g-entries minus branch -1))
-              (set g-entries (add-entry g-entries branch plus 1))
-              (set g-entries (add-entry g-entries branch minus -1))
-              (if (= kind 'inductor) (set c-entries (add-entry c-entries branch branch (- 0 amount))))
-              (if (= kind 'voltage_source) (set b-entries (add-entry b-entries branch source-index 1)))
-              (set branch (+ branch 1))))
-        (if (is-source-kind kind) (set source-index (+ source-index 1))))
+              (define second (+ branch 1))
+              (set g-entries (stamp-own-current g-entries second (find-node-unknown (get-item-at part 5))
+                                                (find-node-unknown (get-item-at part 6))))
+              (define inductances (find-transformer-inductances amount))
+              (set c-entries (add-matrix-entry c-entries branch branch (- 0 (first inductances))))
+              (set c-entries (add-matrix-entry c-entries second second (- 0 (get-second inductances))))
+              (set c-entries (add-matrix-entry c-entries branch second (- 0 (get-third inductances))))
+              (set c-entries (add-matrix-entry c-entries second branch (- 0 (get-third inductances))))))
+        ; An op-amp pushes its own current into its output. Ideal, its row holds plus = minus; with
+        ; rails, its row is out = the limit, a branch of the nonlinear kernel (circuit_parts.lisp).
+        (if (= kind 'opamp)
+            (do
+              (define out (find-node-unknown (get-item-at part 5)))
+              (set g-entries (add-matrix-entry g-entries out branch 1))
+              (if (= amount nothing)
+                  (do (set g-entries (add-matrix-entry g-entries branch plus 1))
+                      (set g-entries (add-matrix-entry g-entries branch minus -1)))
+                  (set g-entries (add-matrix-entry g-entries branch out 1)))))
+        (if (is-source-kind kind) (set source-index (+ source-index 1)))
+        (set part-index (+ part-index 1)))
       parts)
     (define o-entries '())
     (define probe-index 0)
     (map-items
       (function (probe)
-        (set o-entries (add-entry o-entries probe-index (find-unknown (get-second probe)) 1))
-        (set o-entries (add-entry o-entries probe-index (find-unknown (get-third probe)) -1))
+        (if (is-current-probe probe)
+            (set o-entries (add-matrix-entry o-entries probe-index (get-item-at unknowns (get-item-at probe 3)) 1))
+            (do
+              (set o-entries (add-matrix-entry o-entries probe-index (find-node-unknown (get-second probe)) 1))
+              (set o-entries (add-matrix-entry o-entries probe-index (find-node-unknown (get-third probe)) -1))))
         (set probe-index (+ probe-index 1)))
       probes)
     (list (build-dense-rows size size g-entries)
           (build-dense-rows size size c-entries)
           (build-dense-rows size source-index b-entries)
           (build-dense-rows probe-index size o-entries))))
+
+; What each switch adds to G while it is closed, one matrix per switch of the netlist.
+(define build-switch-matrices
+  (function (netlist switches)
+    (define size (count-unknowns netlist))
+    (define change (- (/ 1 switch-on-ohms) (/ 1 switch-off-ohms)))
+    (map-items
+      (function (part)
+        (build-dense-rows size size
+          (stamp-between '() (find-node-unknown (get-third part)) (find-node-unknown (get-item-at part 3)) change)))
+      switches)))
+
+; G with each timed switch as it stays at the end, for steady states. Switches that follow a wave
+; stay out.
+(define close-final-switches
+  (function (netlist g)
+    (define matrices (build-switch-matrices netlist (netlist-switches netlist)))
+    (define index 0)
+    (map-items
+      (function (part)
+        (define state (find-final-switch-state (get-item-at part 4)))
+        (if (= state 1)
+            (set g (combine-items (function (row change) (combine-items + row change)) g (get-item-at matrices index))))
+        (set index (+ index 1)))
+      (netlist-switches netlist))
+    g))
+
+; The unknowns at the start: each capacitor at its start volts, every current at 0. nothing when no
+; capacitor starts charged. Each capacitor pulls its nodes there through 1 S, a source of its volts
+; behind a resistor: capacitors in parallel do not fight, and the nodes no capacitor holds stay at 0.
+(define build-start-state
+  (function (netlist)
+    (define capacitors (keep-items (function (part) (= (first part) 'capacitor)) (netlist-parts netlist)))
+    (if (not (has-item (function (part) (> (count-items part) 5)) capacitors)) nothing
+        (do
+          (define node-count (- (count-items (netlist-nodes netlist)) 1))
+          (define entries '())
+          (define pushes '())
+          (map-items (function (node) (set entries (add-matrix-entry entries node node leak-conductance))) (count-to node-count))
+          (map-items
+            (function (part)
+              (define plus (find-node-unknown (get-third part)))
+              (define minus (find-node-unknown (get-item-at part 3)))
+              (define volts (if (> (count-items part) 5) (get-item-at part 5) 0))
+              (set entries (stamp-between entries plus minus 1))
+              (set pushes (add-matrix-entry pushes plus 0 volts))
+              (set pushes (add-matrix-entry pushes minus 0 (- 0 volts))))
+            capacitors)
+          (define target (floats (map-items first (build-dense-rows node-count 1 pushes))))
+          (floats-join (solve-linear-system (build-dense-rows node-count node-count entries) target)
+                       (floats-range 0 0 (- (count-unknowns netlist) node-count)))))))
+
+; The options of the kernels for a run of count steps h apart from switch-on: the start and the switches.
+(define build-run-options
+  (function (netlist h count)
+    (define start (build-start-state netlist))
+    (define switches (netlist-switches netlist))
+    (join-lists
+      (if (= start nothing) '() (list (list 'start start)))
+      (if (is-empty switches) '()
+          (list (list 'switches
+                  (combine-items
+                    (function (matrix part) (list matrix (sample-switch (get-item-at part 4) h h count)))
+                    (build-switch-matrices netlist switches) switches)))))))
 
 ; ---- Waves ----
 
@@ -266,8 +409,7 @@
 (define find-shortest-detail
   (function (netlist)
     (fold-items
-      (function (shortest part)
-        (define wave (get-item-at part 4))
+      (function (shortest wave)
         (define detail
           (if (is-call-to 'wave wave)
               (if (= (get-second wave) 'samples) (/ 1 (evaluate-to-number (get-third wave)))
@@ -276,7 +418,7 @@
         (if (= detail nothing) shortest
         (if (= shortest nothing) detail (pick-smaller shortest detail))))
       nothing
-      (netlist-sources netlist))))
+      (list-netlist-waves netlist))))
 
 ; The least common multiple of two fractions: lcm of the numerators over gcd of the denominators.
 (define find-fraction-multiple
@@ -307,10 +449,13 @@
       (function (part)
         (define wave (get-item-at part 4))
         (if (and (is-call-to 'wave wave) (= (get-second wave) 'formula) (= note nothing))
-            (set note (join-texts (get-second part) " follows a formula of t, which has no period. Use sine, square, triangle or samples")))
+            (set note (join-texts (get-second part) " follows a formula of t, which has no period. Use sine, square, triangle or samples"))))
+      (join-lists (netlist-sources netlist) (netlist-switches netlist)))
+    (map-items
+      (function (wave)
         (define period (find-wave-period wave))
         (if (not (= period nothing)) (set periods (join-lists periods (list period)))))
-      (netlist-sources netlist))
+      (list-netlist-waves netlist))
     (if (not (= note nothing)) (list 'note note)
     (if (is-empty periods) (list 'period nothing)
         (do
@@ -367,11 +512,12 @@
     (define times (floats-range h h (* (- count 1) substeps)))
     (define inputs (map-items (function (part) (sample-wave (get-item-at part 4) times)) (netlist-sources netlist)))
     (define branches (list-netlist-branches netlist))
+    (define options (build-run-options netlist h (* (- count 1) substeps)))
     (if (is-empty branches)
         (step-linear-system (first equations) (get-second equations) (get-third equations) inputs
-                            h count substeps (get-item-at equations 3))
+                            h count substeps (get-item-at equations 3) options)
         (step-nonlinear-system (first equations) (get-second equations) (get-third equations) inputs
-                               h count substeps (get-item-at equations 3) branches))))
+                               h count substeps (get-item-at equations 3) branches options))))
 
 (define raise-two-above
   (function (number)
@@ -386,17 +532,24 @@
     (define detail (find-shortest-detail netlist))
     (set detail (if (= detail nothing) period (pick-smaller detail period)))
     (define branches (list-netlist-branches netlist))
-    (define most-samples (if (is-empty branches) maximum-period-samples maximum-nonlinear-period-samples))
+    (define waving (keep-items (function (part) (is-call-to 'wave (get-item-at part 4))) (netlist-switches netlist)))
+    (define is-linear (and (is-empty branches) (is-empty waving)))
+    (define most-samples (if is-linear maximum-period-samples maximum-nonlinear-period-samples))
     (define count (pick-smaller most-samples (raise-two-above (floor (pick-larger 1024 (* 128 (/ period detail)))))))
     (define times (floats-range 0 (/ period count) count))
     (define inputs (map-items (function (part) (sample-wave (get-item-at part 4) times)) (netlist-sources netlist)))
     (define equations (build-node-equations netlist probes))
+    (define g (close-final-switches netlist (first equations)))
+    (define switches
+      (combine-items
+        (function (matrix part) (list matrix (sample-switch (get-item-at part 4) 0 (/ period count) count)))
+        (build-switch-matrices netlist waving) waving))
     (define tables
-      (if (is-empty branches)
-          (solve-periodic-linear-system (first equations) (get-second equations) (get-third equations) inputs
+      (if is-linear
+          (solve-periodic-linear-system g (get-second equations) (get-third equations) inputs
                                         period (get-item-at equations 3))
-          (solve-periodic-nonlinear-system (first equations) (get-second equations) (get-third equations) inputs
-                                           period (get-item-at equations 3) branches)))
+          (solve-periodic-nonlinear-system g (get-second equations) (get-third equations) inputs
+                                           period (get-item-at equations 3) branches switches)))
     (define positions (floats-range 0 (/ (* step count) period) points))
     (if (= tables nothing) nothing
         (map-items (function (table) (floats-interpolate table positions)) tables))))

@@ -135,6 +135,20 @@
   ],
   "error": null
  },
+ "# An ideal op-amp: transfer gives the exact gain 1 + 9k/1k\namp = schematic(voltage_source(\"in\", 0, sine(0.5, 1e3)), opamp(\"in\", \"fb\", \"out\"), resistor(\"out\", \"fb\", 9e3), resistor(\"fb\", 0, 1e3), probe(\"in\"), probe(\"out\"))\ntransfer(amp, \"out\")\nscope(amp)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "10",
+    "latex": "10"
+   },
+   {
+    "kind": "picture",
+    "of": "scope"
+   }
+  ],
+  "error": null
+ },
  "# Cut squares of side x from the corners of a 10 by 16 sheet, then fold\nunknown x\nvolume = x*(10 - 2x)*(16 - 2x)\nplot(volume, 0, 5)\nmaximize(volume, x, interval(0, 5))": {
   "outputs": [
    {
@@ -249,6 +263,15 @@
   ],
   "error": null
  },
+ "# Rails 0 and 5 V: the output saturates, so the op-amp compares\ncmp = schematic(voltage_source(\"in\", 0, triangle(2, 100)), voltage_source(\"ref\", 0, 1), opamp(\"in\", \"ref\", \"out\", 0, 5), probe(\"in\"), probe(\"out\"))\nscope(cmp)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "scope"
+   }
+  ],
+  "error": null
+ },
  "# Run it again for another maze\nexplore(random_map(18, 12, 1/4), \"a*\", \"dijkstra\", \"greedy\", \"breadth\", \"depth\")": {
   "outputs": [
    {
@@ -268,6 +291,15 @@
   "error": null
  },
  "# The capacitor holds the peak, less 0.7 V in the diode\nr = schematic(voltage_source(\"in\", 0, sine(10, 50)), diode(\"in\", \"out\"), resistor(\"out\", 0, 1e3), capacitor(\"out\", 0, 47e-6), probe(\"in\"), probe(\"out\"))\nscope(r)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "scope"
+   }
+  ],
+  "error": null
+ },
+ "# The capacitor starts at 9 V. The switch closes at 2 ms: tau = 1k * 10u = 10 ms\nrc = schematic(capacitor(\"c\", 0, 10e-6, 9), switch(\"c\", \"a\", 2e-3), current_probe(\"a\", \"r\"), resistor(\"r\", 0, 1e3), probe(\"c\"))\nscope(rc, 50e-3)": {
   "outputs": [
    {
     "kind": "picture",
@@ -315,6 +347,15 @@
    {
     "kind": "text",
     "text": "Moon"
+   }
+  ],
+  "error": null
+ },
+ "# The switch follows a 20 kHz square wave, closed 40% of the time\nbuck = schematic(voltage_source(\"vin\", 0, 12), switch(\"vin\", \"sw\", square(1, 20e3, 0.4)), diode(0, \"sw\"), inductor(\"sw\", \"l\", 470e-6), current_probe(\"l\", \"out\"), capacitor(\"out\", 0, 100e-6), resistor(\"out\", 0, 10), probe(\"sw\"), probe(\"out\"))\nscope(buck, 10e-3)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "scope"
    }
   ],
   "error": null
@@ -449,8 +490,8 @@
   "outputs": [
    {
     "kind": "formula",
-    "text": "[1.026187, 1.106238, 1.014285]",
-    "latex": "\\left[1.026187,\\; 1.106238,\\; 1.014285\\right]"
+    "text": "[0.926598, 0.92773, 1.266288]",
+    "latex": "\\left[0.926598,\\; 0.92773,\\; 1.266288\\right]"
    }
   ],
   "error": null
@@ -789,6 +830,25 @@
   ],
   "error": null
  },
+ "bias = schematic(voltage_source(\"vcc\", 0, 12), resistor(\"vcc\", \"b\", 47e3), resistor(\"b\", 0, 10e3), resistor(\"vcc\", \"c\", 4.7e3), npn(\"c\", \"b\", \"e\"), resistor(\"e\", 0, 1e3))\nbias\nvoltages(bias)\ncurrents(bias)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "schematic"
+   },
+   {
+    "kind": "formula",
+    "text": "[[vcc, 12], [b, 1.99527], [c, 5.73019], [e, 1.34734]]",
+    "latex": "\\begin{pmatrix}\\text{vcc} & 12 \\\\ \\text{b} & 1.99527 \\\\ \\text{c} & 5.73019 \\\\ \\text{e} & 1.34734\\end{pmatrix}"
+   },
+   {
+    "kind": "formula",
+    "text": "[[V1, -0.00154687], [R1, 0.000212867], [R2, 0.000199527], [R3, 0.001334], [Q1, 0.001334], [R4, 0.00134734]]",
+    "latex": "\\begin{pmatrix}\\text{V1} & -0.00154687 \\\\ \\text{R1} & 0.000212867 \\\\ \\text{R2} & 0.000199527 \\\\ \\text{R3} & 0.001334 \\\\ \\text{Q1} & 0.001334 \\\\ \\text{R4} & 0.00134734\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
  "binomial(10, 3)": {
   "outputs": [
    {
@@ -1049,7 +1109,7 @@
   ],
   "error": null
  },
- "capacitor(\"out\", \"gnd\", 1e-6)": {
+ "capacitor(\"out\", \"gnd\", 1e-6, 5)": {
   "outputs": [
    {
     "kind": "picture",
@@ -1496,11 +1556,30 @@
   ],
   "error": null
  },
+ "current_probe(\"a\", \"out\")": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "schematic"
+   }
+  ],
+  "error": null
+ },
  "current_source(\"a\", \"gnd\", 1e-3)": {
   "outputs": [
    {
     "kind": "picture",
     "of": "schematic"
+   }
+  ],
+  "error": null
+ },
+ "currents(schematic(voltage_source(\"in\", 0, 9), resistor(\"in\", \"out\", 2e3), resistor(\"out\", 0, 1e3)))": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[V1, -3/1000], [R1, 3/1000], [R2, 3/1000]]",
+    "latex": "\\begin{pmatrix}\\text{V1} & -\\frac{3}{1000} \\\\ \\text{R1} & \\frac{3}{1000} \\\\ \\text{R2} & \\frac{3}{1000}\\end{pmatrix}"
    }
   ],
   "error": null
@@ -2680,6 +2759,20 @@
   ],
   "error": null
  },
+ "lp = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"m\", 10e3), opamp(0, \"m\", \"out\"), resistor(\"m\", \"out\", 100e3), capacitor(\"m\", \"out\", 16e-9))\nH = transfer(lp, \"out\")\nH\nbode(H)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "-6250/(s + 625)",
+    "latex": "-\\frac{6250}{s + 625}"
+   },
+   {
+    "kind": "picture",
+    "of": "bode"
+   }
+  ],
+  "error": null
+ },
  "m = [[1, 2], [3, 4]]\nm*m": {
   "outputs": [
    {
@@ -2930,6 +3023,15 @@
     "kind": "formula",
     "text": "[[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0]]",
     "latex": "\\begin{pmatrix}0 & 1 & 0 & 0 \\\\ 1 & 0 & 0 & 0 \\\\ 0 & 0 & 0 & 1 \\\\ 0 & 0 & 1 & 0\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
+ "opamp(\"in\", \"fb\", \"out\")": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "schematic"
    }
   ],
   "error": null
@@ -3354,6 +3456,15 @@
   ],
   "error": null
  },
+ "psu = schematic(voltage_source(\"mains\", 0, sine(325, 50)), transformer(\"mains\", 0, \"a\", \"b\", 20), diode(\"a\", \"out\"), diode(\"b\", \"out\"), diode(0, \"a\"), diode(0, \"b\"), resistor(\"out\", 0, 100), capacitor(\"out\", 0, 2200e-6), probe(\"a\", \"b\"), probe(\"out\"))\nscope(psu, 0.2)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "scope"
+   }
+  ],
+  "error": null
+ },
  "qam_bits([3.1 - 0.8i], 16)": {
   "outputs": [
    {
@@ -3418,8 +3529,8 @@
   "outputs": [
    {
     "kind": "formula",
-    "text": "[4, 3, 4, 2, 0, 6, 2, 2, 2, 5]",
-    "latex": "\\left[4,\\; 3,\\; 4,\\; 2,\\; 0,\\; 6,\\; 2,\\; 2,\\; 2,\\; 5\\right]"
+    "text": "[5, 1, 3, 5, 3, 4, 3, 2, 3, 1]",
+    "latex": "\\left[5,\\; 1,\\; 3,\\; 5,\\; 3,\\; 4,\\; 3,\\; 2,\\; 3,\\; 1\\right]"
    }
   ],
   "error": null
@@ -4000,6 +4111,15 @@
   ],
   "error": null
  },
+ "switch(\"a\", \"b\", 1e-3)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "schematic"
+   }
+  ],
+  "error": null
+ },
  "symmetric_difference({1, 2}, {2, 3})": {
   "outputs": [
    {
@@ -4140,6 +4260,15 @@
     "kind": "formula",
     "text": "1000/(s + 1000)",
     "latex": "\\frac{1000}{s + 1000}"
+   }
+  ],
+  "error": null
+ },
+ "transformer(\"in\", 0, \"out\", 0, 10)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "schematic"
    }
   ],
   "error": null
@@ -5730,6 +5859,16 @@
    {
     "kind": "picture",
     "of": "schematic"
+   }
+  ],
+  "error": null
+ },
+ "voltages(schematic(voltage_source(\"in\", 0, 9), resistor(\"in\", \"out\", 2e3), resistor(\"out\", 0, 1e3)))": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[in, 9], [out, 3]]",
+    "latex": "\\begin{pmatrix}\\text{in} & 9 \\\\ \\text{out} & 3\\end{pmatrix}"
    }
   ],
   "error": null

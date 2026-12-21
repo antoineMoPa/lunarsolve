@@ -70,17 +70,21 @@
         slopes))
     (solve-linear-system rows (floats-subtract end start))))
 
-; inputs: one floats per column of B, sampled over one period from its start. Returns one floats per
-; row of O, sampled the same way. nothing when there is no steady state, or an unstable one.
+; inputs: one floats per column of B, sampled over one period from its start. switches: (D values)
+; each, the values sampled the same way. Returns one floats per row of O, sampled the same way.
+; nothing when there is no steady state, or an unstable one.
 (define solve-periodic-nonlinear-system
-  (function (g c b inputs period o branches)
+  (function (g c b inputs period o branches switches)
     (define count (if (is-empty inputs) 1024 (floats-count (first inputs))))
     ; A step ends at its input, and the period's last step at the first input.
-    (define shifted-inputs
-      (map-items (function (input) (floats-join (floats-slice input 1 count) (floats-slice input 0 1))) inputs))
+    (define shift-samples (function (input) (floats-join (floats-slice input 1 count) (floats-slice input 0 1))))
+    (define shifted-inputs (map-items shift-samples inputs))
+    (define options
+      (list (list 'switches
+                  (map-items (function (switch) (list (first switch) (shift-samples (get-second switch)))) switches))))
     (define run-one-period
       (function (start guess)
-        (step-nonlinear-system g c b shifted-inputs (/ period count) (+ count 1) 1 o branches start guess)))
+        (step-nonlinear-system g c b shifted-inputs (/ period count) (+ count 1) 1 o branches start guess options)))
     (define memory-rows (build-memory-rows c))
     (define zero (floats (map-items (function (row) 0) g)))
     (define start zero)

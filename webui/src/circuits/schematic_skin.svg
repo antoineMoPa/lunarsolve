@@ -298,6 +298,134 @@
   <g s:x="28" s:y="48" s:pid="M" s:position="bottom"/>
 </g>
 
+<!-- Switches: drawn open, the lever lifted. -->
+<g s:type="switch_h" s:width="56" s:height="16" transform="translate(200,830)">
+  <s:alias val="switch_h"/>
+  <text x="28" y="-6" s:attribute="ref" class="ref middle $cell_id">S1</text>
+  <text x="28" y="27" s:attribute="value" class="value middle $cell_id">X</text>
+  <circle cx="17" cy="12" r="2" class="symbol $cell_id"/>
+  <circle cx="39" cy="12" r="2" class="symbol $cell_id"/>
+  <path d="M18.5,10.8 L38,1" class="symbol $cell_id"/>
+  <path d="M0,12 H15 M41,12 H56" class="connect $cell_id"/>
+  <g s:x="0" s:y="12" s:pid="A" s:position="left"/>
+  <g s:x="56" s:y="12" s:pid="B" s:position="right"/>
+</g>
+<g s:type="switch_v" s:width="16" s:height="56" transform="translate(270,830)">
+  <s:alias val="switch_v"/>
+  <text x="22" y="25" s:attribute="ref" class="ref $cell_id">S1</text>
+  <text x="22" y="39" s:attribute="value" class="value $cell_id">X</text>
+  <circle cx="12" cy="17" r="2" class="symbol $cell_id"/>
+  <circle cx="12" cy="39" r="2" class="symbol $cell_id"/>
+  <path d="M10.8,18.5 L1,38" class="symbol $cell_id"/>
+  <path d="M12,0 V15 M12,41 V56" class="connect $cell_id"/>
+  <g s:x="12" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="12" s:y="56" s:pid="B" s:position="bottom"/>
+</g>
+
+<!-- Op-amp: N the − input on top, P the + input, O the output. -->
+<g s:type="opamp" s:width="56" s:height="48" transform="translate(200,900)">
+  <s:alias val="opamp"/>
+  <text x="28" y="-6" s:attribute="ref" class="ref middle $cell_id">U1</text>
+  <text x="36" y="52" s:attribute="value" class="value $cell_id">X</text>
+  <path d="M8,0 L8,48 L52,24 Z" class="symbol body $cell_id"/>
+  <path d="M12,12 H18 M12,36 H18 M15,33 V39" class="symbol detail $cell_id"/>
+  <path d="M0,12 H8 M0,36 H8 M52,24 H56" class="connect $cell_id"/>
+  <g s:x="0" s:y="12" s:pid="N" s:position="left"/>
+  <g s:x="0" s:y="36" s:pid="P" s:position="left"/>
+  <g s:x="56" s:y="24" s:pid="O" s:position="right"/>
+</g>
+
+<!-- Transformer: the primary A to B on the left, the secondary C to D on the right. Dots on A and C. -->
+<g s:type="transformer" s:width="48" s:height="56" transform="translate(200,970)">
+  <s:alias val="transformer"/>
+  <text x="54" y="25" s:attribute="ref" class="ref $cell_id">T1</text>
+  <text x="54" y="39" s:attribute="value" class="value $cell_id">X</text>
+  <path d="M14,8 A5,5 0 0 1 14,18 A5,5 0 0 1 14,28 A5,5 0 0 1 14,38 A5,5 0 0 1 14,48" class="symbol $cell_id"/>
+  <path d="M34,8 A5,5 0 0 0 34,18 A5,5 0 0 0 34,28 A5,5 0 0 0 34,38 A5,5 0 0 0 34,48" class="symbol $cell_id"/>
+  <path d="M22,6 V50 M26,6 V50" class="symbol detail $cell_id"/>
+  <circle cx="7" cy="9" r="1.8" class="symbol arrow $cell_id"/>
+  <circle cx="41" cy="9" r="1.8" class="symbol arrow $cell_id"/>
+  <path d="M14,0 V8 M14,48 V56 M34,0 V8 M34,48 V56" class="connect $cell_id"/>
+  <g s:x="14" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="14" s:y="56" s:pid="B" s:position="bottom"/>
+  <g s:x="34" s:y="0" s:pid="C" s:position="top"/>
+  <g s:x="34" s:y="56" s:pid="D" s:position="bottom"/>
+</g>
+
+<!-- Current probes: an ammeter in the wire, in the color of its channel. -->
+<g s:type="ammeter_h_0" s:width="40" s:height="24" transform="translate(200,470)">
+  <s:alias val="ammeter_h_0"/>
+  <text x="20" y="-6" s:attribute="value" class="value middle $cell_id">CH1</text>
+  <circle cx="20" cy="12" r="11" class="symbol body probe-ring probe-ch1 $cell_id"/>
+  <text x="20" y="16" class="probe-letter middle probe-ch1 $cell_id">A</text>
+  <path d="M0,12 H9 M31,12 H40" class="connect $cell_id"/>
+  <g s:x="0" s:y="12" s:pid="A" s:position="left"/>
+  <g s:x="40" s:y="12" s:pid="B" s:position="right"/>
+</g>
+<g s:type="ammeter_v_0" s:width="24" s:height="40" transform="translate(200,510)">
+  <s:alias val="ammeter_v_0"/>
+  <text x="30" y="24" s:attribute="value" class="value $cell_id">CH1</text>
+  <circle cx="12" cy="20" r="11" class="symbol body probe-ring probe-ch1 $cell_id"/>
+  <text x="12" y="24" class="probe-letter middle probe-ch1 $cell_id">A</text>
+  <path d="M12,0 V9 M12,31 V40" class="connect $cell_id"/>
+  <g s:x="12" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="12" s:y="40" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="ammeter_h_1" s:width="40" s:height="24" transform="translate(250,470)">
+  <s:alias val="ammeter_h_1"/>
+  <text x="20" y="-6" s:attribute="value" class="value middle $cell_id">CH2</text>
+  <circle cx="20" cy="12" r="11" class="symbol body probe-ring probe-ch2 $cell_id"/>
+  <text x="20" y="16" class="probe-letter middle probe-ch2 $cell_id">A</text>
+  <path d="M0,12 H9 M31,12 H40" class="connect $cell_id"/>
+  <g s:x="0" s:y="12" s:pid="A" s:position="left"/>
+  <g s:x="40" s:y="12" s:pid="B" s:position="right"/>
+</g>
+<g s:type="ammeter_v_1" s:width="24" s:height="40" transform="translate(250,510)">
+  <s:alias val="ammeter_v_1"/>
+  <text x="30" y="24" s:attribute="value" class="value $cell_id">CH2</text>
+  <circle cx="12" cy="20" r="11" class="symbol body probe-ring probe-ch2 $cell_id"/>
+  <text x="12" y="24" class="probe-letter middle probe-ch2 $cell_id">A</text>
+  <path d="M12,0 V9 M12,31 V40" class="connect $cell_id"/>
+  <g s:x="12" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="12" s:y="40" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="ammeter_h_2" s:width="40" s:height="24" transform="translate(300,470)">
+  <s:alias val="ammeter_h_2"/>
+  <text x="20" y="-6" s:attribute="value" class="value middle $cell_id">CH3</text>
+  <circle cx="20" cy="12" r="11" class="symbol body probe-ring probe-ch3 $cell_id"/>
+  <text x="20" y="16" class="probe-letter middle probe-ch3 $cell_id">A</text>
+  <path d="M0,12 H9 M31,12 H40" class="connect $cell_id"/>
+  <g s:x="0" s:y="12" s:pid="A" s:position="left"/>
+  <g s:x="40" s:y="12" s:pid="B" s:position="right"/>
+</g>
+<g s:type="ammeter_v_2" s:width="24" s:height="40" transform="translate(300,510)">
+  <s:alias val="ammeter_v_2"/>
+  <text x="30" y="24" s:attribute="value" class="value $cell_id">CH3</text>
+  <circle cx="12" cy="20" r="11" class="symbol body probe-ring probe-ch3 $cell_id"/>
+  <text x="12" y="24" class="probe-letter middle probe-ch3 $cell_id">A</text>
+  <path d="M12,0 V9 M12,31 V40" class="connect $cell_id"/>
+  <g s:x="12" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="12" s:y="40" s:pid="B" s:position="bottom"/>
+</g>
+<g s:type="ammeter_h_3" s:width="40" s:height="24" transform="translate(350,470)">
+  <s:alias val="ammeter_h_3"/>
+  <text x="20" y="-6" s:attribute="value" class="value middle $cell_id">CH4</text>
+  <circle cx="20" cy="12" r="11" class="symbol body probe-ring probe-ch4 $cell_id"/>
+  <text x="20" y="16" class="probe-letter middle probe-ch4 $cell_id">A</text>
+  <path d="M0,12 H9 M31,12 H40" class="connect $cell_id"/>
+  <g s:x="0" s:y="12" s:pid="A" s:position="left"/>
+  <g s:x="40" s:y="12" s:pid="B" s:position="right"/>
+</g>
+<g s:type="ammeter_v_3" s:width="24" s:height="40" transform="translate(350,510)">
+  <s:alias val="ammeter_v_3"/>
+  <text x="30" y="24" s:attribute="value" class="value $cell_id">CH4</text>
+  <circle cx="12" cy="20" r="11" class="symbol body probe-ring probe-ch4 $cell_id"/>
+  <text x="12" y="24" class="probe-letter middle probe-ch4 $cell_id">A</text>
+  <path d="M12,0 V9 M12,31 V40" class="connect $cell_id"/>
+  <g s:x="12" s:y="0" s:pid="A" s:position="top"/>
+  <g s:x="12" s:y="40" s:pid="B" s:position="bottom"/>
+</g>
+
 <!-- Probe flags: where the scope is connected. The flag width follows its text once drawn. -->
 <g s:type="probe_0" s:width="64" s:height="30" transform="translate(150,180)">
   <s:alias val="probe_0"/>

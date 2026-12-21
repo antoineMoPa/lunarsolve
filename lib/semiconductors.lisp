@@ -178,6 +178,16 @@
             (build-square-branch from to gate end half-strength (first amount)))))
     (list (build-branch drain source source) (build-branch source drain drain))))
 
+; The branches of the diodes and transistors, and of the op-amps with rails (circuit_parts.lisp).
 (define list-netlist-branches
   (function (netlist)
-    (fold-items (function (found part) (join-lists found (build-part-branches part))) '() (netlist-parts netlist))))
+    (define unknowns (list-own-current-unknowns netlist))
+    (define index -1)
+    (fold-items
+      (function (found part)
+        (set index (+ index 1))
+        (join-lists found
+          (if (and (= (first part) 'opamp) (not (= (get-item-at part 4) nothing)))
+              (list (build-opamp-branch part (get-item-at unknowns index)))
+              (build-part-branches part))))
+      '() (netlist-parts netlist))))

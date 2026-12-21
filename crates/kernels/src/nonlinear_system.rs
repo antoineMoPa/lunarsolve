@@ -7,6 +7,7 @@
 //!   (step-nonlinear-system G C B inputs h count substeps O branches start guess)
 //!       from x = start: (outputs end slopes). The slopes tell how the end moves with the start, one
 //!       floats per unknown of the end. guess: a solution nearby. nothing when a step has no solution.
+//!   Both take options last, as step-linear-system does (system_options.rs): a start, and switches.
 //!
 //! A branch is (from to plus minus flow slope knee width). With v = x[plus] - x[minus], the formula
 //! flow of v goes out of `from` and into `to`; slope is its derivative. Unknowns count from 0, and -1
@@ -21,6 +22,7 @@ use crate::linear_system::{
 };
 use crate::numeric::NumericFunction;
 use crate::signal::fft::Complex;
+use crate::system_options::{read_run_options, Switches};
 use lunarsolve_vm::native::NativeFunction;
 use lunarsolve_vm::value::Value;
 
@@ -160,9 +162,10 @@ struct Run {
 
 /// Takes the steps. The first knows one past value, so it is backward Euler; the others are BDF2.
 /// The error is the step that has no solution.
+#[allow(clippy::too_many_arguments)]
 fn run_steps(
     system: &System, branches: &mut [Branch], h: f64, total: usize, substeps: usize,
-    start: &[f64], guess: &[f64], wants_slopes: bool,
+    start: &[f64], guess: &[f64], wants_slopes: bool, switches: &Switches,
 ) -> Result<Run, usize> {
     let size = system.g.rows;
     let build_base = |weight: f64| -> Vec<f64> {
@@ -191,7 +194,14 @@ fn run_steps(
     let mut old_slopes = slopes.clone();
     for index in 0..total {
         let is_first = index == 0;
-        let base = if is_first { &euler } else { &bdf2 };
+        let unswitched = if is_first { &euler } else { &bdf2 };
+        let switched;
+        let base = if switches.is_empty() {
+            unswitched
+        } else {
+            switched = switches.add_to_base(unswitched, index);
+            &switched
+        };
         let mut target = push_past(is_first, &previous, &before);
         for (row, slot) in target.iter_mut().enumerate() {
             *slot += system.inputs.iter().enumerate().map(|(input, values)| system.b.get(row, input) * values[index]).sum::<f64>();
@@ -239,24 +249,31 @@ fn step_nonlinear_system(arguments: &[Value]) -> Result<Value, String> {
     if let Some(short) = system.inputs.iter().find(|input| input.len() < total) {
         return Err(format!("{name}: an input has {} values for {total} steps", short.len()));
     }
-    match from {
-        [] => {
-            let zero = vec![0.0; size];
-            let run = run_steps(&system, &mut branches, h, total, substeps, &zero, &zero, false)
+    let (positional, options) = match from {
+        [] => (None, None),
+        [options] => (None, Some(options)),
+        [start, guess] => (Some((start, guess)), None),
+        [start, guess, options] => (Some((start, guess)), Some(options)),
+        _ => return Err(format!("{name}: expects a start and a guess after the branches, then options")),
+    };
+    let options = read_run_options(options, name, size, total)?;
+    match positional {
+        None => {
+            let start = options.start.as_deref().map_or_else(|| vec![0.0; size], <[f64]>::to_vec);
+            let run = run_steps(&system, &mut branches, h, total, substeps, &start, &start, false, &options.switches)
                 .map_err(|index| format!("the system has no solution near {:.3e}", index as f64 * h))?;
             Ok(build_floats_list(run.outputs))
         }
-        [start, guess] => {
+        Some((start, guess)) => {
             let (start, guess) = (read_floats(start)?, read_floats(guess)?);
             if start.len() != size || guess.len() != size {
                 return Err(format!("{name}: the start and the guess need {size} numbers"));
             }
-            let Ok(run) = run_steps(&system, &mut branches, h, total, substeps, &start, &guess, true) else {
+            let Ok(run) = run_steps(&system, &mut branches, h, total, substeps, &start, &guess, true, &options.switches) else {
                 return Ok(Value::Nothing);
             };
             let rows = (0..size).map(|row| run.slopes.iter().map(|column| column[row]).collect());
             Ok(Value::List(vec![build_floats_list(run.outputs), build_floats_value(run.end), build_floats_list(rows)].into()))
         }
-        _ => Err(format!("{name}: expects a start and a guess after the branches")),
     }
 }

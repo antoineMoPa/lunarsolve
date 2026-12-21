@@ -24,6 +24,8 @@
 .schematic-svg rect.probe-flag { fill: var(--probe); stroke: none; }
 .schematic-svg text.probe-text { fill: #0b0d10; font: 700 10.5px var(--mono); }
 .schematic-svg circle.junction { fill: #8f98aa; stroke: none; }
+.schematic-svg circle.probe-ring { stroke: var(--probe); stroke-width: 2.2; }
+.schematic-svg text.probe-letter { fill: var(--probe); font: 700 12px var(--mono); }
 .schematic-svg circle.junction.probe-wire { fill: var(--probe); }
 .schematic-svg line.probe-wire { stroke: var(--probe); stroke-width: 1.6; }
 .schematic-svg .probe-ch1 { --probe: var(--ch1); }

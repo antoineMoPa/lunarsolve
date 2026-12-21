@@ -9,7 +9,8 @@
 
 (define part-units
   '((resistor "Ω") (capacitor "F") (inductor "H") (voltage_source "V") (current_source "A")
-    (diode "V") (led "V") (zener "V") (npn "") (pnp "") (nmos "V") (pmos "V")))
+    (diode "V") (led "V") (zener "V") (npn "") (pnp "") (nmos "V") (pmos "V")
+    (opamp "V") (switch "s") (current_probe "A") (transformer "H")))
 
 (define raise-ten-to
   (function (exponent)
@@ -64,6 +65,35 @@
 
 (define describe-part-value
   (function (part)
+    (define kind (first part))
+    (define unit (find-table-entry part-units kind))
+    (define amount (get-item-at part 4))
+    (if (= kind 'capacitor)
+        (join-texts (format-engineering amount unit)
+                    (if (> (count-items part) 5) (join-texts ", " (format-engineering (get-item-at part 5) "V")) ""))
+    (if (= kind 'opamp)
+        (if (= amount nothing) "ideal"
+            (join-texts (format-engineering (first amount) "V") " to " (format-engineering (get-second amount) "V")))
+    (if (= kind 'switch) (describe-switch amount)
+    (if (= kind 'current_probe) "ammeter"
+    (if (= kind 'transformer)
+        (join-texts (format-decimal-places (first amount) 3 true) ":1"
+                    (if (= (get-third amount) 1) "" (join-texts ", k " (format-decimal-places (get-third amount) 3 true))))
+        (describe-common-part-value part))))))))
+
+; "closes at 1 ms", "closed 1 ms to 2 ms", "square 1 V 50 kHz".
+(define describe-switch
+  (function (schedule)
+    (if (not (is-timed-schedule schedule)) (describe-wave schedule "V")
+        (do
+          (define closes (get-second schedule))
+          (define opens (get-third schedule))
+          (if (= opens nothing) (join-texts "closes at " (format-engineering closes "s"))
+          (if (= closes 0) (join-texts "opens at " (format-engineering opens "s"))
+              (join-texts "closed " (format-engineering closes "s") " to " (format-engineering opens "s"))))))))
+
+(define describe-common-part-value
+  (function (part)
     (define unit (find-table-entry part-units (first part)))
     (if (is-source-kind (first part))
         (describe-wave (get-item-at part 4) unit)
@@ -91,7 +121,8 @@
       (map-items
         (function (probe)
           (set channel (+ channel 1))
-          (list 'json-object "channel" channel "label" (first probe)
+          (list 'json-object "channel" channel "label" (first probe) "unit" (find-probe-unit probe)
+                "part" (if (is-current-probe probe) (get-second (get-item-at (netlist-parts netlist) (get-item-at probe 3))) nothing)
                 "plus" (find-node-name netlist (get-second probe)) "minus" (find-node-name netlist (get-third probe))))
         probes))))
 
@@ -182,7 +213,7 @@
       (if (= (first common) 'note) nothing
           (run-circuit-steady-state netlist probes (if (= period nothing) duration period) step screen-points)))
     (build-scope-picture
-      (map-items (function (probe) (list (first probe) "V")) probes)
+      (map-items (function (probe) (list (first probe) (find-probe-unit probe))) probes)
       step transient steady
       (list (describe-schematic-data netlist probes)
             (if (= (first common) 'note) (get-second common)

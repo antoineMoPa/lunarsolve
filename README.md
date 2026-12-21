@@ -241,6 +241,15 @@ diode("in", "out")         # anode, cathode. Also led("a", 0)
                            # and zener(0, "out", 5.1), which holds 5.1 V
 npn("c", "b", "e", 100)    # collector, base, emitter, gain. Also pnp
 nmos("d", "g", "s", 2)     # drain, gate, source, threshold in volts. Also pmos
+opamp("in", "fb", "out")   # ideal: transfer gives exact gains. opamp(p, m, out, 15) has
+                           # rails at ±15 V, opamp(p, m, out, 0, 5) at 0 and 5 V: a comparator
+switch("a", "b", 1e-3)     # closes at 1 ms. switch(a, b, 0, 1e-3) opens at 1 ms,
+                           # switch(a, b, square(1, 50e3, 0.4)) follows a PWM wave
+capacitor("c", 0, 1e-6, 5) # starts charged at 5 V
+current_probe("a", "out")  # a scope channel in amperes, in series between a and out
+transformer("in", 0, "s", 0, 10)   # primary in-gnd, secondary s-gnd, 10:1
+voltages(rc)               # [[in, 5], [out, 5]]: the DC operating point, exact when linear.
+                           # voltages(rc, "out") is 5, currents(rc) the current of each part
 
 # Digital modulation (symbols stay exact)
 qam(text_to_bits("Hi"), 16)          # [-1 - 3*i, 3 - 3*i, -1 + 3*i, 3 - i]. Also psk(bits, 4)

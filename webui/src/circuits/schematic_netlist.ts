@@ -23,14 +23,16 @@ export interface YosysNetlist {
 
 type TransistorKind = "npn" | "pnp" | "nmos" | "pmos";
 type SourceKind = "voltage_source" | "current_source";
+type ShapedKind = TransistorKind | SourceKind | "opamp" | "transformer" | "current_probe";
 
-const SKIN_TYPES: Record<Exclude<CircuitPart["kind"], TransistorKind | SourceKind>, [horizontal: string, vertical: string]> = {
+const SKIN_TYPES: Record<Exclude<CircuitPart["kind"], ShapedKind>, [horizontal: string, vertical: string]> = {
   resistor: ["r_h", "r_v"],
   capacitor: ["c_h", "c_v"],
   inductor: ["l_h", "l_v"],
   diode: ["diode_h", "diode_v"],
   led: ["led_h", "led_v"],
   zener: ["zener_h", "zener_v"],
+  switch: ["switch_h", "switch_v"],
 };
 
 /** The parts whose symbol has a direction: it has a mirrored drawing, named with _r. */
@@ -98,8 +100,10 @@ function buildGroundCell(net: number): NetlistCell {
   return { type: "gnd", port_directions: { A: "input" }, connections: { A: [net] }, attributes: {} };
 }
 
-/** Builds the cell of one part, and a ground cell when one of its ends is on the ground. */
-function buildPartCells(part: CircuitPart, nets: NetNumbering, distances: Map<string, number>): [NetlistCell, NetlistCell | null] {
+/** Builds the cell of one part, and a ground cell when one of its ends is on the ground. `currentProbe`: the probe a current probe feeds. */
+function buildPartCells(
+  part: CircuitPart, nets: NetNumbering, distances: Map<string, number>, currentProbe?: CircuitProbe,
+): [NetlistCell, NetlistCell | null] {
   const [plus, minus] = part.nodes;
   const touchesGround = part.nodes.includes(GROUND);
   const groundNet = touchesGround ? nets.takeNewNetId() : null;
@@ -118,6 +122,26 @@ function buildPartCells(part: CircuitPart, nets: NetNumbering, distances: Map<st
     };
     return [cell, ground];
   }
+  if (part.kind === "opamp") {
+    const cell: NetlistCell = {
+      type: "opamp",
+      port_directions: { P: "input", N: "input", O: "output" },
+      connections: { P: [netOf(plus)], N: [netOf(minus)], O: [netOf(part.nodes[2] ?? GROUND)] },
+      attributes,
+    };
+    return [cell, ground];
+  }
+  if (part.kind === "transformer") {
+    const cell: NetlistCell = {
+      type: "transformer",
+      port_directions: { A: "input", B: "output", C: "output", D: "output" },
+      connections: {
+        A: [netOf(plus)], B: [netOf(minus)], C: [netOf(part.nodes[2] ?? GROUND)], D: [netOf(part.nodes[3] ?? GROUND)],
+      },
+      attributes,
+    };
+    return [cell, ground];
+  }
   if (part.kind === "voltage_source" || part.kind === "current_source") {
     const cell: NetlistCell = {
       type: chooseSourceSymbol(part),
@@ -127,11 +151,22 @@ function buildPartCells(part: CircuitPart, nets: NetNumbering, distances: Map<st
     };
     return [cell, ground];
   }
-  const [horizontal, vertical] = SKIN_TYPES[part.kind];
   // A is the end nearer to a source (or the end that is not on the ground).
   const distanceOf = (node: string): number => (node === GROUND ? Infinity : distances.get(node) ?? Infinity);
   const isTurned = distanceOf(minus) < distanceOf(plus);
   const [first, second] = isTurned ? [minus, plus] : [plus, minus];
+  if (part.kind === "current_probe") {
+    const color = (currentProbe?.channel ?? 0) % PROBE_COLORS;
+    const text = currentProbe ? `CH${currentProbe.channel + 1} ${currentProbe.label}` : part.label;
+    const cell: NetlistCell = {
+      type: `${touchesGround ? "ammeter_v" : "ammeter_h"}_${color}`,
+      port_directions: { A: "input", B: "output" },
+      connections: { A: [netOf(first)], B: [netOf(second)] },
+      attributes: { value: text },
+    };
+    return [cell, ground];
+  }
+  const [horizontal, vertical] = SKIN_TYPES[part.kind];
   const mirror = isTurned && DIRECTED_KINDS.includes(part.kind) ? "_r" : "";
   const cell: NetlistCell = {
     type: (touchesGround ? vertical : horizontal) + mirror,
@@ -156,7 +191,12 @@ export function labelProbeFlags(probe: CircuitProbe): [plus: string, minus: stri
 /** Ends the text of the flag on the minus node of a probe. */
 export const MINUS_MARK = "−";
 
-/** Builds the netlist of a schematic, with a flag on the plus node of each probe. */
+/** Tells a probe of current from a probe of voltage. */
+export function isCurrentProbe(probe: CircuitProbe): boolean {
+  return probe.unit === "A";
+}
+
+/** Builds the netlist of a schematic, with a flag on the plus node of each voltage probe, and current probes in their color. */
 export function buildSchematicNetlist(schematic: SchematicDescription): YosysNetlist {
   const nets = new NetNumbering();
   const distances = measureDistancesFromSources(schematic.parts);
@@ -167,11 +207,13 @@ export function buildSchematicNetlist(schematic: SchematicDescription): YosysNet
   const parts = schematic.parts.map((part, index) => ({ part, index }));
   parts.sort((first, second) => nearestDistance(first.part) - nearestDistance(second.part) || first.index - second.index);
   parts.forEach(({ part, index }) => {
-    const [cell, ground] = buildPartCells(part, nets, distances);
+    const currentProbe = schematic.probes.find((probe) => isCurrentProbe(probe) && probe.part === part.label);
+    const [cell, ground] = buildPartCells(part, nets, distances, currentProbe);
     cells[part.label || `part${index + 1}`] = cell;
     if (ground) cells[`ground ${++grounds}`] = ground;
   });
   for (const probe of schematic.probes) {
+    if (isCurrentProbe(probe)) continue;
     const [plusText, minusText] = labelProbeFlags(probe);
     const flags: [string, string][] = [[probe.plus, plusText]];
     if (minusText) flags.push([probe.minus, minusText]);

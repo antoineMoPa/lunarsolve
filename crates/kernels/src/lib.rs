@@ -11,6 +11,7 @@ pub mod numeric;
 pub mod polynomial;
 pub mod random;
 pub mod signal;
+pub mod system_options;
 
 use lunarsolve_vm::native::NativeFunction;
 use lunarsolve_vm::value::Value;

@@ -4,9 +4,10 @@
 //!
 //!   (solve-linear-system A b)                       x with A·x = b, as floats
 //!   (solve-linear-system A b A-imaginary b-imaginary)   complex: (list x-real x-imaginary)
-//!   (step-linear-system G C B inputs h count substeps O)
+//!   (step-linear-system G C B inputs h count substeps O options)
 //!       from x = 0, BDF2 steps of h. inputs: one floats per column of B, its value at h, 2h, ...
 //!       Returns one floats per row of O: O·x at 0, then every `substeps` steps, `count` in all.
+//!       options, optional: another start, and parts of G that switch (system_options.rs).
 //!   (solve-periodic-linear-system G C B inputs period O)
 //!       the periodic steady state: inputs sampled n times over one period, each harmonic solved
 //!       with G + jωC. Returns one floats per row of O, n samples over the period.
@@ -18,6 +19,7 @@ use std::rc::Rc;
 
 use crate::floats::{build_floats_value, read_floats};
 use crate::signal::fft::{transform, Complex};
+use crate::system_options::{read_run_options, SwitchedFactors};
 use lunarsolve_vm::native::NativeFunction;
 use lunarsolve_vm::value::Value;
 
@@ -52,7 +54,7 @@ impl Matrix {
     }
 }
 
-fn read_matrix(value: &Value, name: &str, what: &str) -> Result<Matrix, String> {
+pub(crate) fn read_matrix(value: &Value, name: &str, what: &str) -> Result<Matrix, String> {
     let rows = read_list_items(value).ok_or_else(|| format!("{name}: {what} is a list of rows, got {value}"))?;
     let rows: Vec<Rc<[f64]>> =
         rows.iter().map(read_floats).collect::<Result<_, _>>().map_err(|e| format!("{name}: {what}: {e}"))?;
@@ -250,13 +252,16 @@ fn add_inputs(system: &System, read_input: impl Fn(usize) -> Complex, target: &m
     }
 }
 
-/// (step-linear-system G C B inputs h count substeps O): BDF2 from x = 0. The matrix
-/// G + 1.5/h·C stays the same, so it is factored once.
+/// (step-linear-system G C B inputs h count substeps O options): BDF2 from the start. The matrix
+/// G + 1.5/h·C stays the same while no switch moves, so it is factored once for each switch state.
 fn step_linear_system(arguments: &[Value]) -> Result<Value, String> {
     let name = "step-linear-system";
-    let [g, c, b, inputs, step, count, substeps, observe] = arguments else {
-        return Err(format!("{name}: expects G, C, B, inputs, a step, a count, substeps and O"));
+    let [g, c, b, inputs, step, count, substeps, observe, options @ ..] = arguments else {
+        return Err(format!("{name}: expects G, C, B, inputs, a step, a count, substeps, O and options"));
     };
+    if options.len() > 1 {
+        return Err(format!("{name}: expects G, C, B, inputs, a step, a count, substeps, O and options"));
+    }
     let system = read_system(name, g, c, b, inputs, observe)?;
     let h = read_positive_number(step, name, "the step")?;
     let count = read_count(count, name, "the count")?;
@@ -269,18 +274,21 @@ fn step_linear_system(arguments: &[Value]) -> Result<Value, String> {
         return Err(format!("{name}: an input has {} values for {total} steps", short.len()));
     }
     let size = system.g.rows;
-    let factored =
-        FactoredMatrix::factor_matrix(size, combine_matrices(&system.g, &system.c, Complex::ONE, Complex::new(1.5 / h, 0.0)))?;
-    // The solutions one and two steps back. Everything starts at 0.
-    let mut previous = vec![0.0; size];
-    let mut before = vec![0.0; size];
+    let options = read_run_options(options.first(), name, size, total)?;
+    let base: Vec<f64> = system.g.cells.iter().zip(&system.c.cells).map(|(g, c)| g + 1.5 / h * c).collect();
+    let mut factors = SwitchedFactors::new(base, &options.switches);
+    // The solutions one and two steps back. Before the start, the system stood still.
+    let start = options.start.as_deref().map_or_else(|| vec![0.0; size], <[f64]>::to_vec);
+    let mut previous = start.clone();
+    let mut before = start;
     let mut history = vec![0.0; size];
     let mut pushed = vec![0.0; size];
     let mut target = vec![Complex::ZERO; size];
     let mut observed = vec![0.0; system.observe.rows];
     let mut outputs: Vec<Vec<f64>> = vec![Vec::with_capacity(count); system.observe.rows];
     if count > 0 {
-        outputs.iter_mut().for_each(|output| output.push(0.0));
+        system.observe.multiply_into(&previous, &mut observed);
+        outputs.iter_mut().zip(&observed).for_each(|(output, value)| output.push(*value));
     }
     for index in 0..total {
         // C/h·(2·x[n-1] - x[n-2]/2) carries the past into this step.
@@ -292,7 +300,7 @@ fn step_linear_system(arguments: &[Value]) -> Result<Value, String> {
             *slot = Complex::new(*push, 0.0);
         }
         add_inputs(&system, |input| Complex::new(system.inputs[input][index], 0.0), &mut target);
-        factored.solve_factored_system(&mut target);
+        factors.find_factors(index)?.solve_factored_system(&mut target);
         std::mem::swap(&mut before, &mut previous);
         for (slot, value) in previous.iter_mut().zip(&target) {
             *slot = value.re;
@@ -328,8 +336,12 @@ fn solve_periodic_linear_system(arguments: &[Value]) -> Result<Value, String> {
     let size = system.g.rows;
     let mut output_spectra = vec![vec![Complex::ZERO; count]; system.observe.rows];
     let mut target = vec![Complex::ZERO; size];
+    // Harmonics this much below the largest are rounding: a sine has no DC, though its samples
+    // add up to 1e-14 or so. Solving them would trip on an inductor across a source.
+    let peak = spectra.iter().flatten().fold(0.0f64, |peak, value| peak.max(measure_size(*value)));
+    let floor = 1e-15f64.max(peak * 1e-12);
     for harmonic in 0..=count / 2 {
-        if spectra.iter().all(|spectrum| measure_size(spectrum[harmonic]) < 1e-15) {
+        if spectra.iter().all(|spectrum| measure_size(spectrum[harmonic]) < floor) {
             continue;
         }
         let omega = TAU * harmonic as f64 / period;

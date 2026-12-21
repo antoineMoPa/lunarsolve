@@ -156,7 +156,8 @@
 ; These take any number of arguments, as one list.
 (define variadic-names '(plot plot_complex fractal heatmap plot_spherical gcd pgcd lcm ppcm automaton life
                        ket tensor controlled circuit circuit_state
-                       probe sine square diode led npn pnp nmos pmos schematic scope transfer constellation random_bits add_noise
+                       probe sine square diode led npn pnp nmos pmos schematic scope transfer
+                       capacitor opamp switch current_probe transformer voltages currents constellation random_bits add_noise
                        sum product mean min max range bode filter butter pzmap zeros
                        fzero integral ode plot_points
                        limit minimize maximize market option_plot explore slider grid_map wall

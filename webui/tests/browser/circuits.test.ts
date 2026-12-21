@@ -86,6 +86,30 @@ test("draws diodes and transistors", async () => {
   }
 });
 
+test("draws op-amps, switches, current probes and transformers", async () => {
+  const examples: [name: string, source: string, texts: string[]][] = [
+    ["opamp", 'schematic(voltage_source("in", 0, 1), opamp("in", "fb", "out", 15), resistor("out", "fb", 9e3), resistor("fb", 0, 1e3), probe("out"))', ["U1", "-15 V to 15 V"]],
+    ["switch", 'schematic(capacitor("c", 0, 1e-6, 5), switch("c", "a", 1e-3), current_probe("a", "r"), resistor("r", 0, 1e3), probe("c"))', ["S1", "closes at 1 ms", "1 µF, 5 V", "CH1 I a→r"]],
+    ["transformer", 'schematic(voltage_source("in", 0, sine(325, 50)), transformer("in", 0, "s", 0, 20), resistor("s", 0, 100), probe("s"))', ["T1", "20:1"]],
+  ];
+  for (const [name, source, texts] of examples) {
+    const cell = await runSource(source);
+    const drawing = cell.locator(".schematic svg");
+    await drawing.waitFor();
+    const text = (await drawing.textContent()) ?? "";
+    for (const part of texts) assert.ok(text.includes(part), `${name} shows ${part}`);
+    await takeScreenshot(cell, `parts_${name}`);
+  }
+});
+
+test("runs every op-amp, switch and transformer sample", async () => {
+  for (const sample of SAMPLES.filter((sample) => sample.group === "Op-amps, switches and transformers")) {
+    const cell = await runSource(sample.source);
+    await cell.locator(".schematic svg, canvas").first().waitFor();
+    await takeScreenshot(cell, `sample_${sample.title.replaceAll(" ", "_")}`);
+  }
+});
+
 test("runs every diode and transistor sample on the scope", async () => {
   for (const sample of SAMPLES.filter((sample) => sample.group === "Diodes and transistors")) {
     const cell = await runSource(sample.source);
