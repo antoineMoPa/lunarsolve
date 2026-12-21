@@ -123,7 +123,7 @@ test("runs a sample from its sheet, and shows the answer", async () => {
 });
 
 test("lists every function in the Docs sheet, and runs an example", async () => {
-  await page.getByRole("button", { name: "Show the documentation of the functions" }).tap();
+  await page.locator(".top-bar a.button", { hasText: /^Docs$/ }).tap();
   assert.ok(await page.locator(".docs-chip").count() > 100);
   await page.locator(".docs-chip", { hasText: /^integrate$/ }).tap();
   await takeScreenshot("docs");

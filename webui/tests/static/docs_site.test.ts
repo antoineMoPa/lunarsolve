@@ -117,3 +117,12 @@ test("llms.txt links to a Markdown copy of every page, and every copy exists", (
   }
   for (const file of ["llms-full.txt", "AGENTS.md", "sitemap.xml", "robots.txt"]) assert.ok(existsSync(join(site, file)), file);
 });
+
+test("the Docs button of the notebook opens the docs site", async () => {
+  const page = await browser!.newPage({ viewport: { width: 1200, height: 900 } });
+  await page.goto(address);
+  await page.locator(".top-bar a.button", { hasText: /^Docs$/ }).click();
+  await page.waitForURL(`${address}docs/`);
+  assert.ok(await page.locator(".docs-top .docs-name").isVisible());
+  await page.close();
+});

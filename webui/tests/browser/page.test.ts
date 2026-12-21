@@ -558,7 +558,7 @@ test("filters the samples by title, group or source", async () => {
   assert.ok(!(await pane.locator(".samples-empty").isVisible()));
 });
 
-test("closes the Samples and Docs frames, and their buttons open them again", async () => {
+test("closes the Samples and Docs frames, and the Samples button opens it again", async () => {
   const tab = (title: string) => page.locator(".fr-tab", { hasText: title });
   const topButton = (title: string) => page.locator(".top-bar .button", { hasText: new RegExp(`^${title}$`) });
   assert.equal(await tab("Notebook").locator(".fr-close").count(), 0);
@@ -566,14 +566,16 @@ test("closes the Samples and Docs frames, and their buttons open them again", as
   await tab("Docs").locator(".fr-close").click();
   assert.equal(await page.locator(".fr-frame").count(), 1);
   await takeScreenshot("frames-closed");
-  await topButton("Docs").click();
-  assert.equal(await page.locator(".fr-frame").count(), 2);
-  assert.ok(await page.locator(".docs-pane").isVisible());
   await topButton("Samples").click();
   assert.equal(await page.locator(".fr-frame").count(), 2);
   assert.ok(await page.locator(".samples-pane").isVisible());
-  assert.equal(await page.locator(".fr-frame", { has: tab("Docs") }).locator(".fr-tab", { hasText: "Samples" }).count(), 1);
   await takeScreenshot("frames-reopened");
+});
+
+test("the Docs button links to the docs site", async () => {
+  const docsLink = page.locator(".top-bar a.button", { hasText: /^Docs$/ });
+  assert.equal(await docsLink.getAttribute("href"), "https://antoinemopa.github.io/lunarsolve/docs/");
+  assert.equal(await docsLink.getAttribute("target"), "_blank");
 });
 
 test("refuses other web sites", async () => {

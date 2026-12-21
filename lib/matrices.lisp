@@ -416,6 +416,23 @@
     (expect-number-rows "rank" matrix)
     (count-items (reduce-rows (get-matrix-rows matrix) (count-matrix-columns matrix)))))
 
+(document 'rref "Matrices" "rref(matrix)"
+  "Gauss-Jordan reduction: the reduced row echelon form. Each pivot is 1, alone in its column."
+  '(("matrix" "a matrix of numbers, often a system with its right side as the last column"))
+  "rref([[1, 2, 3], [4, 5, 6], [7, 8, 10]])")
+
+; The pivot rows from reduce-rows, then rows of zeros up to the matrix's size.
+(define math:rref
+  (function (matrix)
+    (expect-matrix "rref" matrix)
+    (expect-number-rows "rref" matrix)
+    (define columns (count-matrix-columns matrix))
+    (define reduced (reduce-rows (get-matrix-rows matrix) columns))
+    (define zero-rows
+      (map-items (function (index) (make-row-of columns 0))
+                 (count-to (- (count-matrix-rows matrix) (count-items reduced)))))
+    (build-matrix (join-lists reduced zero-rows))))
+
 ; The adjugate over the determinant, for matrices with unknowns.
 (define invert-symbolic-rows
   (function (rows)

@@ -108,7 +108,16 @@ watchPhoneScreen((isPhone) => {
 });
 
 notebook.topBar.append(createButton("Samples", "button", () => showSidePane(samplesTab), "Show the Samples pane"));
-notebook.topBar.append(createButton("Docs", "button", () => showSidePane(docsTab), "Show the documentation of the functions"));
+// The static build carries the docs site under docs/. The local server has none, so it links to the published one.
+const DOCS_SITE_URL = ENGINE_KIND === "wasm" ? "docs/" : "https://antoinemopa.github.io/lunarsolve/docs/";
+const docsLink = createElement("a", { class: "button", href: DOCS_SITE_URL, title: "Open the documentation site", ...(ENGINE_KIND === "wasm" ? {} : { target: "_blank", rel: "noopener" }) }, "Docs");
+// A phone keeps its Docs sheet: the functions are a tap away, and an example runs in the notebook.
+docsLink.addEventListener("click", (event) => {
+  if (!phone.isShown) return;
+  event.preventDefault();
+  showSidePane(docsTab);
+});
+notebook.topBar.append(docsLink);
 notebook.loadDocs((docs) => {
   docsPane.setDocs(docs);
   keyStrip.setDocs(docs);

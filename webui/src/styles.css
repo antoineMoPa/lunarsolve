@@ -17,6 +17,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .app-name:hover { text-decoration: underline; }
 .button { border: 1px solid var(--line); background: var(--panel-2); padding: 3px 10px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
 .button:hover { border-color: var(--accent); }
+a.button { color: inherit; text-decoration: none; }
 .stop-button { color: var(--red); }
 
 .notebook { flex: 1; overflow-y: auto; padding: 16px 16px 35vh; }
