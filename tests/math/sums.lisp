@@ -16,7 +16,10 @@
 (math "sum(2^k, k, 0, n)" "2^(n + 1) - 1")
 (math "simplify(sum(r^k, k, 0, n) - (r^(n + 1) - 1)/(r - 1))" "0")
 (math "sum(1/(k*(k + 1)), k, 1, n)" "n/(n + 1)")
-(math "replace(sum(k*3^k, k, 1, n), n, 4)" "426")
+(math "closed_form = sum(k*3^k, k, 1, n)")
+; Test the closed form, not a fresh finite summation over four terms.
+(lisp "(run-program (join-texts \"total(n) = \" (format-math math:closed_form)))")
+(math "total(4)" "426")
 
 (group "endless sums")
 (math "unknown x, k, n")

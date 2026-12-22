@@ -13,14 +13,20 @@
 (load "docs.lisp")
 
 (define keywords
-  '(unknown function return if elseif else while for in match rule end and or not implies iff))
+  '(unknown function return if elseif else while for in match rule end and or not implies iff let))
 
 ; The keywords that start something. The others (end, in, else, elseif) belong to them.
-(define documented-keywords '(unknown function return if while for match rule and or not implies iff in))
+(define documented-keywords '(unknown function return if while for match rule and or not implies iff in let))
 
 (document 'unknown "Language" "unknown x, y" "Declares names to calculate with, like x in x + x."
   '(("x, y" "the names"))
   "unknown x; x + x")
+
+(document 'let "Language" "let name = value in expression" "Local values or functions, separated by commas. They are visible only inside this expression."
+  '(("name" "a local name, or f(x) for a local function")
+    ("value" "the value or function body")
+    ("expression" "the result, using the local definitions"))
+  "let f(x) = x^2, a = 3 in f(a)")
 
 (document 'function "Language" "function name(parameters) ... end" "Defines a function of several lines. f(n) = formula defines a short one."
   '(("parameters" "the names of the arguments"))
@@ -84,7 +90,7 @@
 ; .* ./ .^ work item by item
 (define two-character-signs '("**" "==" "!=" "<=" ">=" "=>" ".." "//" ".*" "./" ".^"))
 
-(define one-character-signs '("+" "-" "*" "/" "^" "=" "<" ">" "(" ")" "[" "]" "{" "}" "," "."))
+(define one-character-signs '("+" "-" "*" "/" "^" "=" "<" ">" "(" ")" "[" "]" "{" "}" "," "." ":" "∀" "∃" "∂"))
 
 (define is-digit
   (function (character) (and (>= character "0") (<= character "9"))))

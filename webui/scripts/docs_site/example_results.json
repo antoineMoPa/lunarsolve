@@ -207,7 +207,7 @@
   ],
   "error": null
  },
- "# ### Forward kinematics: from the angles to the hand\n# The arm has two rigid bars, the links. A joint at the start of each link turns it. The first link has length 2 and makes the angle $q_1$ with the x axis. The second has length 1, and $q_2$ starts from the first link, so it points at $q_1 + q_2$. Add the two links.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nhand\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Move the sliders. Two angles decide where the hand is.\n\na = slider(0.5, -3, 3, 0.1)\nb = slider(1, -3, 3, 0.1)\nput_angles(hand, [a, b])\n\ndraw(build_arm([a, b]))": {
+ "# ### Forward kinematics: from the angles to the hand\n# The arm has two rigid bars, the links. A joint at the start of each link turns it. The first link has length 2 and makes the angle $q_1$ with the x axis. The second has length 1, and $q_2$ starts from the first link, so it points at $q_1 + q_2$. Add the two links.\n\nunknown q1, q2\nelbow(q1) = [2*cos(q1), 2*sin(q1)]\nhand(q1, q2) = elbow(q1) + [cos(q1 + q2), sin(q1 + q2)]\nhand(q1, q2)\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = approx(elbow(q[1]))\n  tip = approx(hand(q[1], q[2]))\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Move the sliders. Two angles decide where the hand is.\n\na = slider(0.5, -3, 3, 0.1)\nb = slider(1, -3, 3, 0.1)\napprox(hand(a, b))\n\ndraw(build_arm([a, b]))": {
   "cells": [
    [],
    [
@@ -380,7 +380,7 @@
   ],
   "error": null
  },
- "# ### The Jacobian\n# Turn one joint a little: where does the hand go? The derivative by $q_1$ answers for joint 1, the derivative by $q_2$ for joint 2. Each one is a column of the Jacobian $J$.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\nJ\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Two more lines start at the hand: the columns of $J$. They show where each joint pushes the hand, and how fast. Each is at a right angle to the line from its joint to the hand.\n\na = slider(0.5, -3, 3, 0.1)\nb = slider(1, -3, 3, 0.1)\nnow = put_angles(J, [a, b])\ntip = put_angles(hand, [a, b])\nby_joint_1 = segment(tip, tip + [now[1][1], now[2][1]])\nby_joint_2 = segment(tip, tip + [now[1][2], now[2][2]])\ndraw(build_arm([a, b]), by_joint_1, by_joint_2)\n\n# For a small turn $dq$, the hand moves by about $J\\,dq$. Compare it with the real move.\n\nturn = [0.02, -0.01]\napprox(now*turn, 4)\napprox(put_angles(hand, [a, b] + turn) - tip, 4)": {
+ "# ### The Jacobian\n# Turn one joint a little: where does the hand go? The derivative by $q_1$ answers for joint 1, the derivative by $q_2$ for joint 2. Each one is a column of the Jacobian $J$.\n\nunknown q1, q2\nelbow(q1) = [2*cos(q1), 2*sin(q1)]\nhand(q1, q2) = elbow(q1) + [cos(q1 + q2), sin(q1 + q2)]\njacobian(hand(q1, q2), [q1, q2])\n\n# Differentiate the hand coordinates to get these two columns.\nJ(q1, q2) = [[-2*sin(q1) - sin(q1 + q2), -sin(q1 + q2)], [2*cos(q1) + cos(q1 + q2), cos(q1 + q2)]]\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = approx(elbow(q[1]))\n  tip = approx(hand(q[1], q[2]))\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Two more lines start at the hand: the columns of $J$. They show where each joint pushes the hand, and how fast. Each is at a right angle to the line from its joint to the hand.\n\na = slider(0.5, -3, 3, 0.1)\nb = slider(1, -3, 3, 0.1)\nnow = approx(J(a, b))\ntip = approx(hand(a, b))\nby_joint_1 = segment(tip, tip + [now[1][1], now[2][1]])\nby_joint_2 = segment(tip, tip + [now[1][2], now[2][2]])\ndraw(build_arm([a, b]), by_joint_1, by_joint_2)\n\n# For a small turn $dq$, the hand moves by about $J\\,dq$. Compare it with the real move.\n\nturn = [0.02, -0.01]\napprox(now*turn, 4)\napprox(approx(hand(a + turn[1], b + turn[2])) - tip, 4)": {
   "cells": [
    [],
    [
@@ -390,6 +390,7 @@
      "latex": "\\begin{pmatrix}-\\sin\\left(q_{1} + q_{2}\\right) - 2 \\, \\sin\\left(q_{1}\\right) & -\\sin\\left(q_{1} + q_{2}\\right) \\\\ \\cos\\left(q_{1} + q_{2}\\right) + 2 \\, \\cos\\left(q_{1}\\right) & \\cos\\left(q_{1} + q_{2}\\right)\\end{pmatrix}"
     }
    ],
+   [],
    [],
    [],
    [
@@ -414,7 +415,7 @@
   ],
   "error": null
  },
- "# ### The solver\n# Measure the miss, solve $J\\,dq = miss$, turn the joints, and start again. This is Newton's method.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\n\nfunction find_poses(target, start)\n  q = start\n  poses = [q]\n  for k in 1..10\n    miss = target - put_angles(hand, q)\n    if norm(miss) < 1e-6\n      return poses\n    end\n    q = approx(q + solve(put_angles(J, q), miss))\n    poses = append(poses, q)\n  end\n  return poses\nend\n\n# One row per step.\n\nposes = find_poses([1, 2], [0.3, 1])\nposes\n\n# The distance left after each step. Near the end, the number of correct digits about doubles every time.\n\n[approx(norm([1, 2] - put_angles(hand, q)), 3) for q in poses]\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Every pose, from the start to the target.\n\ndraw([build_arm(q) for q in poses], [1, 2])": {
+ "# ### The solver\n# Measure the miss, solve $J\\,dq = miss$, turn the joints, and start again. This is Newton's method.\n\nunknown q1, q2\nelbow(q1) = [2*cos(q1), 2*sin(q1)]\nhand(q1, q2) = elbow(q1) + [cos(q1 + q2), sin(q1 + q2)]\n# Differentiate the hand coordinates to get these two columns.\nJ(q1, q2) = [[-2*sin(q1) - sin(q1 + q2), -sin(q1 + q2)], [2*cos(q1) + cos(q1 + q2), cos(q1 + q2)]]\n\nfunction find_poses(target, start)\n  q = start\n  poses = [q]\n  for k in 1..10\n    miss = target - approx(hand(q[1], q[2]))\n    if norm(miss) < 1e-6\n      return poses\n    end\n    q = approx(q + solve(approx(J(q[1], q[2])), miss))\n    poses = append(poses, q)\n  end\n  return poses\nend\n\n# One row per step.\n\nposes = find_poses([1, 2], [0.3, 1])\nposes\n\n# The distance left after each step. Near the end, the number of correct digits about doubles every time.\n\n[approx(norm([1, 2] - approx(hand(q[1], q[2]))), 3) for q in poses]\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = approx(elbow(q[1]))\n  tip = approx(hand(q[1], q[2]))\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Every pose, from the start to the target.\n\ndraw([build_arm(q) for q in poses], [1, 2])": {
   "cells": [
    [],
    [],
@@ -446,7 +447,7 @@
   ],
   "error": null
  },
- "# ### Turn the question around\n# $J\\,dq$ is the move of the hand. We want that move to be the miss, $target - hand$. So solve $J\\,dq = miss$ for $dq$: a linear system.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\n\nq = [0.3, 1]\ntarget = [1, 2]\nmiss = target - put_angles(hand, q)\nmiss\n\ndq = solve(put_angles(J, q), miss)\napprox(dq, 4)\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# The hand lands closer, but not on the target: $J$ is only right for small moves, and the hand moves on curves.\n\nmiss_after = target - put_angles(hand, q + dq)\napprox([norm(miss), norm(miss_after)], 4)\n\ndraw(build_arm(q), build_arm(q + dq), target)": {
+ "# ### Turn the question around\n# $J\\,dq$ is the move of the hand. We want that move to be the miss, $target - hand$. So solve $J\\,dq = miss$ for $dq$: a linear system.\n\nunknown q1, q2\nelbow(q1) = [2*cos(q1), 2*sin(q1)]\nhand(q1, q2) = elbow(q1) + [cos(q1 + q2), sin(q1 + q2)]\n# Differentiate the hand coordinates to get these two columns.\nJ(q1, q2) = [[-2*sin(q1) - sin(q1 + q2), -sin(q1 + q2)], [2*cos(q1) + cos(q1 + q2), cos(q1 + q2)]]\n\nq = [0.3, 1]\ntarget = [1, 2]\nmiss = target - approx(hand(q[1], q[2]))\nmiss\n\ndq = solve(approx(J(q[1], q[2])), miss)\napprox(dq, 4)\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = approx(elbow(q[1]))\n  tip = approx(hand(q[1], q[2]))\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# The hand lands closer, but not on the target: $J$ is only right for small moves, and the hand moves on curves.\n\nmiss_after = target - approx(hand(q[1] + dq[1], q[2] + dq[2]))\napprox([norm(miss), norm(miss_after)], 4)\n\ndraw(build_arm(q), build_arm(q + dq), target)": {
   "cells": [
    [],
    [],
@@ -482,7 +483,7 @@
   ],
   "error": null
  },
- "# ### Where the solver breaks\n# Straight arm, $q_2 = 0$: both joints push the hand in the same direction, and no turn moves it along the arm. The determinant of $J$ is 0 there, for any $q_1$.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\nsimplify(replace(det(J), q2, 0))\n\n# Bend the elbow by only 0.01 and take one step.\n\nstraight = [0.5, 0.01]\napprox(solve(put_angles(J, straight), [1, 2] - put_angles(hand, straight)), 4)\n\n# The step turns the elbow by 174 radians, almost 28 full turns. The fix is to make big turns expensive. Choose the $dq$ that makes this smallest:\n# $$|J\\,dq - miss|^2 + \\lambda^2 |dq|^2$$\n# The number $\\lambda$, damping in the code, is the price of a turn. The answer is $dq = J^T (J J^T + \\lambda^2 I)^{-1}\\, miss$, with $J^T$ the transpose of $J$ and $I$ the identity matrix. When $\\lambda > 0$, the inverse always exists. This is damped least squares.\n\nfunction find_step(J, miss, damping)\n  return approx(transpose(J)*solve(J*transpose(J) + damping^2*identity(2), miss))\nend\nfind_step(put_angles(J, straight), [1, 2] - put_angles(hand, straight), 0.5)\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Drag the target, also out of reach (further than 3). The arm stretches towards it and stays calm.\n\ntarget = [2.5, 2.5]\nq = straight\nfor k in 1..30\n  q = approx(q + find_step(put_angles(J, q), target - put_angles(hand, q), 0.5))\nend\nq\n\ndraw(build_arm(q), target)": {
+ "# ### Where the solver breaks\n# Straight arm, $q_2 = 0$: both joints push the hand in the same direction, and no turn moves it along the arm. The determinant of $J$ is 0 there, for any $q_1$.\n\nunknown q1, q2\nelbow(q1) = [2*cos(q1), 2*sin(q1)]\nhand(q1, q2) = elbow(q1) + [cos(q1 + q2), sin(q1 + q2)]\n# Differentiate the hand coordinates to get these two columns.\nJ(q1, q2) = [[-2*sin(q1) - sin(q1 + q2), -sin(q1 + q2)], [2*cos(q1) + cos(q1 + q2), cos(q1 + q2)]]\nsimplify(det(J(q1, 0)))\n\n# Bend the elbow by only 0.01 and take one step.\n\nstraight = [0.5, 0.01]\napprox(solve(approx(J(straight[1], straight[2])), [1, 2] - approx(hand(straight[1], straight[2]))), 4)\n\n# The step turns the elbow by 174 radians, almost 28 full turns. The fix is to make big turns expensive. Choose the $dq$ that makes this smallest:\n# $$|J\\,dq - miss|^2 + \\lambda^2 |dq|^2$$\n# The number $\\lambda$, damping in the code, is the price of a turn. The answer is $dq = J^T (J J^T + \\lambda^2 I)^{-1}\\, miss$, with $J^T$ the transpose of $J$ and $I$ the identity matrix. When $\\lambda > 0$, the inverse always exists. This is damped least squares.\n\nfunction find_step(J, miss, damping)\n  return approx(transpose(J)*solve(J*transpose(J) + damping^2*identity(2), miss))\nend\nfind_step(approx(J(straight[1], straight[2])), [1, 2] - approx(hand(straight[1], straight[2])), 0.5)\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = approx(elbow(q[1]))\n  tip = approx(hand(q[1], q[2]))\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Drag the target, also out of reach (further than 3). The arm stretches towards it and stays calm.\n\ntarget = [2.5, 2.5]\nq = straight\nfor k in 1..30\n  q = approx(q + find_step(approx(J(q[1], q[2])), target - approx(hand(q[1], q[2])), 0.5))\nend\nq\n\ndraw(build_arm(q), target)": {
   "cells": [
    [],
    [
@@ -555,6 +556,25 @@
   ],
   "error": null
  },
+ "# A 12 V supply, a 6 ohm resistor, and an ideal switch in series.\n# current is in amperes; voltage is the drop across the switch in volts.\n# Open switch: current = 0. Closed switch: voltage = 0.\nunknown current, voltage\nsolve([current*voltage == 0, 6*current + voltage == 12], [current, voltage])\n\n# Open: no current and all 12 V across the switch.\n# Closed: 2 A and no voltage across the switch.\n# Both obey the circuit equation, 6*current + voltage = 12.\n[6*0 + 12, 6*2 + 0]": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[[current == 0, voltage == 12], [current == 2, voltage == 0]]",
+     "latex": "\\begin{pmatrix}\\mathrm{current} = 0 & \\mathrm{voltage} = 12 \\\\ \\mathrm{current} = 2 & \\mathrm{voltage} = 0\\end{pmatrix}"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[12, 12]",
+     "latex": "\\left[12,\\; 12\\right]"
+    }
+   ]
+  ],
+  "error": null
+ },
  "# A 50 Hz tone with noise\nrate = 4000\ntone = []\nfor k in 1..800\n  tone = append(tone, approx(sin(2*pi*50*k/rate), 6))\nend\nnoisy = add_noise(tone, 0.3, 1)\nscope(noisy, rate)\n\n# A filter that keeps what is below 150 Hz\nlow = butter(4, 150, rate)\nbode(low)\n\n# The filtered tone is clean again, a little late: the phase at 50 Hz\nscope(noisy, filter(low, noisy), rate)": {
   "cells": [
    [
@@ -578,7 +598,26 @@
   ],
   "error": null
  },
- "# A cup of coffee cools: minutes and degrees\npoints = [[0, 90], [5, 74], [10, 62.5], [20, 46], [30, 36.5], [45, 28.5], [60, 25]]\n\n# The room, the start above it, and the speed\nunknown room, start, speed, minutes\ncup = room + start*exp(-speed*minutes)\ndistance = sum([(replace(cup, minutes, p[1]) - p[2])^2 for p in points])\n\nbest = find_minimum(distance, [room, start, speed], [20, 60, 0.05])\nbest\n\nfitted = replace(replace(replace(cup, room, best[2][1]), start, best[2][2]), speed, best[2][3])\nplot(fitted, 0, 90)": {
+ "# A box is 30 cm wide. Each item is between 20 and 30 cm wide.\n# Can we cut 0 to 10 cm of foam to fill the remaining width?\n# Measure each item first, then choose the foam: true.\n∀width: (width >= 20 and width <= 30) implies (∃foam: foam >= 0 and foam <= 10 and width + foam == 30)\n\n# Cut one foam width in advance that fits EVERY item: false.\n∃foam: foam >= 0 and foam <= 10 and (∀width: (width >= 20 and width <= 30) implies width + foam == 30)": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "true",
+     "latex": "\\text{true}"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "false",
+     "latex": "\\text{false}"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# A cup of coffee cools: minutes and degrees\npoints = [[0, 90], [5, 74], [10, 62.5], [20, 46], [30, 36.5], [45, 28.5], [60, 25]]\n\n# The room, the start above it, and the speed\nunknown room, start, speed, minutes\ncup(minutes, room, start, speed) = room + start*exp(-speed*minutes)\ndistance = sum([(cup(p[1], room, start, speed) - p[2])^2 for p in points])\n\nbest = find_minimum(distance, [room, start, speed], [20, 60, 0.05])\nbest\n\nfitted(minutes) = cup(minutes, best[2][1], best[2][2], best[2][3])\nplot(fitted(minutes), 0, 90)": {
   "cells": [
    [],
    [],
@@ -637,6 +676,51 @@
     {
      "kind": "picture",
      "of": "geometry"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# A shop's delivery contract charges $3 plus $2 per kilogram.\n# Parcels weigh between 0 and 2 kg. What flat delivery price covers every parcel?\nunknown price\ndelivery_cost(kg) = 3 + 2*kg\ncovers_cost(price) = ∀kg: (kg >= 0 and kg <= 2) implies price >= delivery_cost(kg)\nsolve(covers_cost(price), price)\n\n# Charging $6 loses money on some parcels; $7 covers them all.\n[covers_cost(6), covers_cost(7)]": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[7, infinity)",
+     "latex": "\\left[7, \\infty\\right)"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[false, true]",
+     "latex": "\\left[\\text{false},\\; \\text{true}\\right]"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# A simulated sensor reads 2*T + 10 when the temperature is T degrees C.\n# Correct it using gain*reading + offset. Which gain permits an exact correction?\nunknown gain, offset\npossible = ∃offset: let reading(t) = 2*t + 10 in ∀temperature: gain*reading(temperature) + offset == temperature\nsolve(possible, gain)\n\n# With gain = 1/2, find the offset that works at EVERY temperature.\ncorrect = ∀temperature: (2*temperature + 10)/2 + offset == temperature\nsolve(correct, offset)\n\n# A raw reading of 70 becomes 30 degrees C.\n70/2 - 5": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[1/2]",
+     "latex": "\\left[\\frac{1}{2}\\right]"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[-5]",
+     "latex": "\\left[-5\\right]"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "30",
+     "latex": "30"
     }
    ]
   ],
@@ -880,7 +964,7 @@
   ],
   "error": null
  },
- "# Hour of the day, 1 for a weekend, and how many visitors came\ntable = [[\"hour\", \"weekend\", \"visitors\"], [9, 0, 12], [12, 0, 19], [15, 0, 33], [18, 0, 50], [9, 1, 21], [12, 1, 40], [15, 1, 61], [18, 1, 104]]\nrows = [[row[1], row[2]] for row in table[2..9]]\nvisitors = column(table, \"visitors\")\n\nunknown hour, weekend\nmodel = regression(rows, visitors, [hour, weekend], \"poisson\")\nmodel\n\n# A weekend multiplies the visitors by\napprox(exp(derive(ln(model), weekend)), 3)\n\nplot([replace(model, weekend, 0), replace(model, weekend, 1)], 8, 20)": {
+ "# Hour of the day, 1 for a weekend, and how many visitors came\ntable = [[\"hour\", \"weekend\", \"visitors\"], [9, 0, 12], [12, 0, 19], [15, 0, 33], [18, 0, 50], [9, 1, 21], [12, 1, 40], [15, 1, 61], [18, 1, 104]]\nrows = [[row[1], row[2]] for row in table[2..9]]\nvisitors = column(table, \"visitors\")\n\nunknown hour, weekend\nmodel(hour, weekend) = regression(rows, visitors, [hour, weekend], \"poisson\")\nmodel(hour, weekend)\n\n# A weekend multiplies the visitors by\napprox(exp(derive(ln(model(hour, weekend)), weekend)), 3)\n\nplot([model(hour, 0), model(hour, 1)], 8, 20)": {
   "cells": [
    [],
    [
@@ -1168,6 +1252,25 @@
     {
      "kind": "picture",
      "of": "scope"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# Throw a ball upward from 1 m at 8 m/s.\n# Simplified model: height = 1 + 8*t - 5*t^2 metres, with t in seconds.\n# Ignore air resistance. Is there a time after release at the shelf's height?\nunknown shelf\nheight(t) = 1 + 8*t - 5*t^2\nreachable(shelf) = shelf >= 0 and (∃t: t >= 0 and height(t) == shelf)\nsolve(reachable(shelf), shelf)\n\n# A 3 m shelf is reachable; a 5 m shelf is not.\n[reachable(3), reachable(5)]": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[0, 21/5]",
+     "latex": "\\left[0, \\frac{21}{5}\\right]"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[true, false]",
+     "latex": "\\left[\\text{true},\\; \\text{false}\\right]"
     }
    ]
   ],
@@ -4130,6 +4233,18 @@
   ],
   "error": null
  },
+ "let f(x) = x^2, a = 3 in f(a)": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "9",
+     "latex": "9"
+    }
+   ]
+  ],
+  "error": null
+ },
  "life(\"glider\")": {
   "cells": [
    [
@@ -6947,7 +7062,7 @@
   ],
   "error": null
  },
- "unknown t, x\ny = desolve([1, 1/2, 4], 0, [1, 0], t)\ny\n\n# It swings and dies out\nplot(replace(y, t, x), 0, 12)": {
+ "unknown t, x\ny(t) = desolve([1, 1/2, 4], 0, [1, 0], t)\ny(t)\n\n# It swings and dies out\nplot(y(x), 0, 12)": {
   "cells": [
    [
     {

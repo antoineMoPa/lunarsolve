@@ -6,6 +6,7 @@
 (math "min(max(x - 500, 0), 1500)" "-relu(x - 2000) + relu(x - 500)")
 (math "[max(x, 3, 5), min(x, 3), max(x, x + 1)]" "[relu(x - 5) + 5, x - relu(x - 3), x + 1]")
 (math "[max(2, x, infinity), min(x, infinity), max(infinity, infinity)]" "[infinity, x, infinity]")
+; Explicit substitution regression: replacing x must rebuild the symbolic min.
 (math "[replace(min(x, 3), x, 2), replace(min(x, 3), x, 7)]" "[2, 3]")
 (math "[max(x - 500, 0) for x in [100, 900]]" "[0, 400]")
 (math-contains "max(x, i)" "cannot order")
@@ -139,7 +140,9 @@
 (math "approx(regression([0, 0, 0, 0, 1, 1], [0, 0, 0, 1, 0, 1], 0, \"logistic\"), 6)" "0.25")
 (math "regression([0, 1, 0, 1], [2, 5, 4, 6], 0, \"poisson\", [3, 1, 1, 1])" "2.5")
 (math "f = regression([[0, 0], [1, 0], [0, 1], [1, 1]], [10, 20, 30, 60], [a, b], \"gamma\")")
-(math "approx(replace(replace(f, a, 1), b, 1)/replace(replace(f, a, 0), b, 1), 6)" "2")
+; Evaluate the fitted symbolic formula, without fitting again.
+(lisp "(run-program (join-texts \"prediction(a,b) = \" (format-math math:f)))")
+(math "approx(prediction(1,1)/prediction(0,1), 6)" "2")
 (math-contains "regression([1, 2, 3, 4], [0, 0, 1, 1], x, \"logistic\")" "completely")
 (math-contains "regression([[1, 2], [2, 4], [3, 6], [5, 10]], [1, 2, 3, 5], [a, b])" "apart")
 (math-contains "regression([1, 1, 1], [1, 2, 3], x)" "change from row to row")

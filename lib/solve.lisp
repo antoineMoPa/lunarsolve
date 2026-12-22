@@ -503,31 +503,76 @@
 
 ; Every solution, each a lisp list of (unknown value), unknowns solved first come last.
 (define solve-system
-  (function (formulas unknowns)
-    (set formulas (keep-items (function (f) (not (is-zero (math:simplify f)))) formulas))
-    (if (has-item is-clearly-nonzero (map-items math:simplify formulas)) (return '()))
+  (function (formulas unknowns) (solve-system-guarded formulas unknowns '())))
+
+; A pivot's leading coefficient may vanish. Keep that branch, and carry the
+; nonzero guard through the other branch before evaluating any quotient.
+(define solve-system-guarded
+  (function (formulas unknowns guards)
+    (set formulas (map-items (function (f) (math:simplify (math:expand f))) formulas))
+    (set formulas (keep-items (function (f) (not (is-zero f))) formulas))
+    (if (has-item is-clearly-nonzero formulas) (return '()))
+    (if (has-item (function (g) (is-zero (math:simplify g))) guards) (return '()))
     (define choice (find-linear-unknown formulas unknowns))
     (if (= choice nothing)
         (do
           (define replaced (replace-with-linear-difference formulas unknowns))
-          (if (not (= replaced nothing)) (return (solve-system replaced unknowns)))
+          (if (not (= replaced nothing)) (return (solve-system-guarded replaced unknowns guards)))
           (set choice (find-any-unknown formulas unknowns))))
     (if (= choice nothing) (return (list '())))
     (define chosen (first choice))
     (define x (get-second choice))
     (define others (keep-items (function (f) (not (= f chosen))) formulas))
     (define remaining (keep-items (function (u) (not (= u x))) unknowns))
+    (define cs (list-polynomial-coefficients chosen x))
+    (if (and (not (= cs nothing)) (= (count-items cs) 2))
+        (do
+          (define b (get-second cs))
+          (define c (first cs))
+          (define numerator (subtract 0 c))
+          (define singular
+            (if (contains-any-variable b unknowns)
+                (solve-system-guarded (join-lists (list b c) others) unknowns guards) '()))
+          (define substitute (function (f) (substitute-polynomial-ratio f x numerator b)))
+          (define regular
+            (solve-system-guarded (map-items substitute others) remaining
+              (prepend b (map-items substitute guards))))
+          (return (merge-roots
+            (map-items (function (assignments)
+              (prepend (list x (math:simplify
+                (divide (assign-values numerator assignments) (assign-values b assignments)))) assignments)) regular)
+            singular))))
+    ; A nonconstant leading coefficient in a higher-degree pivot can also vanish.
+    ; Until conditional nonlinear roots are supported, report it rather than lose a branch.
+    (if (and (not (= cs nothing)) (contains-any-variable (get-last-item cs) unknowns))
+        (fail "solve needs a constant leading coefficient for a nonlinear system pivot; try eliminate"))
     (fold-items
       (function (solutions root)
-        (define substituted
-          (map-items (function (f) (math:simplify (math:expand (math:replace f x root)))) others))
+        (define substitute (function (f) (math:simplify (math:expand (math:replace f x root)))))
         (join-lists solutions
           (map-items
             (function (assignments)
               (prepend (list x (math:simplify (assign-values root assignments))) assignments))
-            (solve-system substituted remaining))))
+            (solve-system-guarded (map-items substitute others) remaining (map-items substitute guards)))))
       '()
       (solve-formula chosen x))))
+
+; denominator^degree * p(numerator/denominator), without introducing division.
+; Multiplication preserves the equation only on the guarded nonzero branch.
+(define substitute-polynomial-ratio
+  (function (p x numerator denominator)
+    (define cs (list-polynomial-coefficients p x))
+    (if (= cs nothing)
+        (return (math:simplify (math:replace p x (divide numerator denominator)))))
+    (define degree (- (count-items cs) 1))
+    (define power 0)
+    (define terms '())
+    (while (not (is-empty cs))
+      (set terms (prepend (multiply (first cs)
+        (multiply (raise numerator power) (raise denominator (- degree power)))) terms))
+      (set power (+ power 1))
+      (set cs (rest cs)))
+    (math:simplify (math:expand (build-sum terms)))))
 
 ; The first equation and unknown where the unknown appears linearly, or nothing.
 (define find-linear-unknown

@@ -259,12 +259,12 @@
 
 ; ---- Quantifiers ----
 
-(document 'for_all "Logic" "for_all(x in set, condition)" "True when condition holds for every x of a range, a list or a set. for_all(x, condition) covers the real numbers. Shows a counterexample when there is one."
+(document 'for_all "Logic" "for_all(x in set, condition)" "True when condition holds for every x of a range, a list or a set. for_all(x, condition) covers the real numbers. Also written ∀x,y: condition. Nested real quantifiers support polynomial identities and linear/quadratic parameter formulas. Shows a counterexample when available."
   '(("x in set" "a name and its values, like n in 0..100. Alone, x is any real number")
    ("condition" "a condition about x"))
   "for_all(n in 0..100, is_prime(n^2 + n + 41))")
 
-(document 'there_exists "Logic" "there_exists(x in set, condition)" "True when condition holds for one x or more. there_exists(x, condition) looks in the real numbers. Shows one."
+(document 'there_exists "Logic" "there_exists(x in set, condition)" "True when condition holds for one x or more. there_exists(x, condition) looks in the real numbers. Also written ∃x,y: condition. Free parameters give a condition; linear and quadratic formulas include zero leading coefficients. Shows a witness when available."
   '(("x in set" "a name and its values, like n in 0..100. Alone, x is any real number")
    ("condition" "a condition about x"))
   "there_exists(n in 1..100, n^2 == 2n + 15)")
@@ -275,13 +275,25 @@
 
 ; What decided the last quantifier: (name value), or nothing.
 (define quantifier-witness nothing)
+(define quantifier-serial 0)
 
 (define decide-quantifier
   (function (is-for-all name source test)
     (set quantifier-witness nothing)
     (if (or (is-call-to '[] source) (is-call-to 'set source))
         (decide-over-items is-for-all name (rest source) test)
-    (if (is-set source) (decide-over-reals is-for-all name source (expect-logic (test name)))
+    (if (is-set source)
+        (do
+          ; Fresh symbols keep an outer free x distinct from an inner bound x,
+          ; including when a local function closes over the outer value.
+          (set quantifier-serial (+ quantifier-serial 1))
+          (define bound (math:make_hidden_unknown (join-texts "quantifier" (format-value quantifier-serial))))
+          (define condition (expect-logic (test bound)))
+          (set quantifier-witness nothing)
+          (define result (decide-over-reals is-for-all bound source condition))
+          (if (not (= quantifier-witness nothing))
+              (set quantifier-witness (list name (get-second quantifier-witness))))
+          result)
         (fail "a quantifier needs a range, a list or a set, got" (format-math source))))))
 
 (define decide-over-items
@@ -303,7 +315,9 @@
     (if (= condition false) (return (and is-for-all (= source empty-set))))
     (define others (keep-items (function (unknown) (not (= unknown name))) (list-variables condition)))
     (if (not (is-empty others))
-        (fail (join-texts "this quantifier also depends on " (format-math (first others)) ". Give it a value")))
+        (if (= source (build-all-reals))
+            (return (qe-real is-for-all name condition))
+            (fail "parameterized quantifiers currently need the whole real line")))
     (define solutions (solve-condition condition name))
     (define deciding (if is-for-all (math:difference source solutions) (intersect-sets source solutions)))
     (if (= deciding empty-set) (return is-for-all))

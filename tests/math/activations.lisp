@@ -23,6 +23,7 @@
 (math "swish(x)" "silu(x)")
 (math "leaky_relu(x)" "leaky_relu(x, 1/100)")
 (math "relu(x) + relu(x)" "2*relu(x)")
+; Explicit substitution regression: rebuilding the expression must simplify it.
 (math "replace(sigmoid(x), x, 0)" "1/2")
 (math "relu(sigmoid(x))" "relu(sigmoid(x))")
 

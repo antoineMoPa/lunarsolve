@@ -8,7 +8,10 @@
 (math "resultant(x^2 == a, x == b, x)" "b^2 - a")
 (math "resultant(x^3 + a*x + b, 3x^2 + a, x)" "4*a^3 + 27*b^2")
 ; A 7x7 determinant, which det refuses.
-(math "replace(replace(replace(replace(resultant(x^4 + a*x^3 + b*x^2 + c*x + d, 4x^3 + 3a*x^2 + 2b*x + c, x), a, 0), b, 0), c, 1), d, 2)" "2021")
+(math "discriminant = resultant(x^4 + a*x^3 + b*x^2 + c*x + d, 4x^3 + 3a*x^2 + 2b*x + c, x)")
+; Compile the symbolic result, so the test still computes the full parameter polynomial.
+(lisp "(run-program (join-texts \"discriminant_at(a,b,c,d) = \" (format-math math:discriminant)))")
+(math "discriminant_at(0,0,1,2)" "2021")
 (math "resultant(sqrt(x), x, x)" "resultant needs two polynomials of x")
 
 (group "eliminates unknowns")

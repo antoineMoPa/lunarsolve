@@ -91,6 +91,10 @@ from_minterms([0, 2, 5, 7, 8, 10, 13, 15], [a, b, c, d])   # (b and d) or (not b
 prove(((p implies q) and p) implies q)     # true. find_example(formula) gives values
 for_all(n in 0..100, is_prime(n^2 + n + 41))   # false, for example n = 40
 there_exists(x, x^2 == 2)                  # true, for example x = -sqrt(2)
+∃x: x^2 + a*x + b == 0                   # a^2 - 4*b >= 0
+∀x: ∃y: y > x                            # true
+∀x,y: a*x^4 + b*y^2 == 0                 # a == 0 and b == 0
+let f(x) = x^2 in ∀x: ∂(x: f(x)) = 2*x   # true
 
 # Sets, finite or made of intervals
 union({1, 2}, {2, 3})      # {1, 2, 3}. Also intersect, difference, complement, subsets
@@ -362,54 +366,6 @@ approx(pi, 30)             # 3.14159265358979323846264338328. Beyond 15 digits o
                            # powers, sqrt and pi are exact (pi up to 45 digits); the rest uses f64
 approx(exp(i*pi/3))        # 0.5 + 0.8660254038*i
 approx(sqrt(2)*x)          # 1.414213562*x. Lists and matrices: item by item
-```
-
-The web page shows a "≈" button on each result that is not already a decimal.
-It runs `approx(...)` in a new cell.
-
-The "Text" button writes a text cell: Markdown, with LaTeX between `$` or `$$` signs.
-A file keeps it as `#` comments, so any cell with only comments shows as text.
-
-`help derive` shows the parameters of a function, with an example.
-In the web page, a click on a function in a cell opens the same help in the Docs pane,
-on the right.
-In the prompt, `help` shows more, `clear` forgets every variable, function, unknown and rule,
-and `save("play.math")` writes your session to a file.
-
-## Add a function to the library
-
-Document it where you define it, or the library refuses to load.
-
-In lisp, put `(document ...)` right above `(define math:name ...)`:
-
-```lisp
-(document 'name "Group" "name(a, b)" "What it does."
-  '(("a" "...") ("b" "..."))
-  "an example")
-```
-
-In a `.math` file, write `##` lines above the function:
-
-```julia
-## Multiplies out products and integer powers.
-## formula: the formula to expand
-## example: unknown x; expand((x + 1)^3)
-## group: Calculus
-function expand(formula)
-```
-
-Each parameter needs a line.
-A helper writes `## internal` and a summary: the Docs pane leaves it out.
-Your own programs can use `##` too, and `help` then shows your functions.
-
-## Change the web page
-
-The page lives in `webui/`. `cargo build` bundles it into the program.
-
-```
-cd webui
-npm test                 # types and unit tests
-npm run test:browser     # the page in Chrome, against lunarsolve --web
 ```
 
 ## Connect an agent

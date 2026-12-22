@@ -19,7 +19,10 @@
 (math "approx(option_price(call_option(90) - put_option(90), m), 8) == approx(100 - 90*exp(-1/100), 8)" "true")
 (math "option_price(spread, market(107, 0, 4/100, 25/100))" "7")
 (math "unknown s")
-(math "approx(replace(derive(option_price(spread, market(s, 1/4, 4/100, 25/100)), s), s, 100), 6)" "0.289022")
+(math "sensitivity = derive(option_price(spread, market(s, 1/4, 4/100, 25/100)), s)")
+; Evaluate the derivative after computing it symbolically.
+(lisp "(run-program (join-texts \"sensitivity_at(s) = \" (format-math math:sensitivity)))")
+(math "approx(sensitivity_at(100), 6)" "0.289022")
 (math-contains "market(100, 1/4, 4/100)" "write market(price")
 (math-contains "market(100, 1/4, 4/100, 0)" "market got a volatility of 0")
 (math-contains "option_price(spread, 100)" "needs a market")

@@ -83,6 +83,20 @@ sum_even(10)`,
   { group: "Algebra", title: "Quadratic formula", source: "unknown x, a, b, c\nsolve(a*x^2 + b*x + c == 0, x)", summary: "solve works with letters as coefficients. The answer is the quadratic formula, with the square root of b² − 4ac." },
   { group: "Algebra", title: "Fractions, exp and sqrt", source: "unknown x\nsolve(1/x + 1/(x + 1) == 1)\n\n# e^x is 1 or 2\nsolve(exp(2x) - 3exp(x) + 2 == 0)\n\n# sqrt(x) is 1 or 2\nsolve(x - 3sqrt(x) + 2 == 0)", summary: "solve clears the fractions, and substitutes for exp(x) and √x. The three equations become quadratics: x² − x − 1 = 0, then e^x = 1 or 2, then √x = 1 or 2." },
   { group: "Algebra", title: "System of equations", source: "unknown x, y\nsolve([x + y == 3, x^2 + y^2 == 5])", summary: "solve takes a list of equations. The line x + y = 3 meets the circle x² + y² = 5 at (1, 2) and (2, 1)." },
+  {
+    group: "Algebra", title: "Current with a switch open or closed",
+    source: `# A 12 V supply, a 6 ohm resistor, and an ideal switch in series.
+# current is in amperes; voltage is the drop across the switch in volts.
+# Open switch: current = 0. Closed switch: voltage = 0.
+unknown current, voltage
+solve([current*voltage == 0, 6*current + voltage == 12], [current, voltage])
+
+# Open: no current and all 12 V across the switch.
+# Closed: 2 A and no voltage across the switch.
+# Both obey the circuit equation, 6*current + voltage = 12.
+[6*0 + 12, 6*2 + 0]`,
+    summary: "An ideal switch can be open or closed. Solve both states at once: (0 A, 12 V) and (2 A, 0 V). The product current*voltage = 0 keeps both possibilities; dividing by voltage would wrongly discard the closed switch.",
+  },
   { group: "Algebra", title: "Numeric roots", source: "unknown x\nsolve(x^5 - x - 1 == 0)", summary: "No formula with roots solves x⁵ − x − 1 = 0, so solve gives the roots as decimals." },
 
   {
@@ -335,7 +349,7 @@ draw(pose, segment(hand, target), hand, target)`,
   { group: "Series and transforms", title: "Partial fractions, then integrate", source: "unknown x\npartfrac(1/(x^3 + 1))\n\n# Simple fractions are easy to integrate\nintegrate(1/(x^3 + 1))", summary: "partfrac splits 1/(x³ + 1) into simpler fractions. integrate uses those fractions to give a log and an arctan." },
   { group: "Series and transforms", title: "Laplace and back", source: "unknown s, t\nF = laplace(t*exp(-2t) + sin(3t), t, s)\nF\n\n# And back\nilaplace(F, s, t)", summary: "laplace turns a function of t into a function of s. ilaplace undoes the transform, and gives back t·e^(−2t) + sin(3t)." },
   { group: "Series and transforms", title: "Exact step response of an RC", source: "# The circuit, and its transfer function H\nunknown s, x\nrc = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6))\nH = transfer(rc, \"out\")\nH\n\n# H/s is the transform of the output for a 1 V step\ny = ilaplace(H/s, s, x)\ny\n\nplot(y, 0, 0.01)", summary: "H(s)/s is the transform of the output for a 1 V step. ilaplace gives the exact output, which rises toward 1 V with the time constant RC = 2 ms." },
-  { group: "Series and transforms", title: "Damped spring: y'' + y'/2 + 4y = 0", source: "unknown t, x\ny = desolve([1, 1/2, 4], 0, [1, 0], t)\ny\n\n# It swings and dies out\nplot(replace(y, t, x), 0, 12)", summary: "desolve solves the differential equation with y(0) = 1 and y'(0) = 0. The answer is a cosine that shrinks as e^(−t/4)." },
+  { group: "Series and transforms", title: "Damped spring: y'' + y'/2 + 4y = 0", source: "unknown t, x\ny(t) = desolve([1, 1/2, 4], 0, [1, 0], t)\ny(t)\n\n# It swings and dies out\nplot(y(x), 0, 12)", summary: "desolve solves the differential equation with y(0) = 1 and y'(0) = 0. The answer is a cosine that shrinks as e^(−t/4)." },
   { group: "Bode plots", title: "Poles and zeros: analog and digital", source: "unknown s\npzmap((s + 1)/(s^2 + s + 4), butter(4, 1000, 8000))\n\n# The exact poles of the first one\npoles((s + 1)/(s^2 + s + 4))", summary: "pzmap draws the poles and zeros of a filter. poles gives the exact poles of (s + 1)/(s² + s + 4)." },
   { group: "Bode plots", title: "RC low-pass: Bode plot and scope", source: "# The corner is at 1/(2*pi*R*C) = 79.6 Hz\nrc = schematic(voltage_source(\"in\", 0, square(5, 20)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\"))\nbode(rc, \"out\")\n\n# 20 Hz passes\nscope(rc)\n\n# 500 Hz is smoothed into a small triangle\nscope(schematic(voltage_source(\"in\", 0, square(5, 500)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\")))", summary: "bode draws the gain and phase at every frequency. Past the corner at 79.6 Hz, the gain drops. The scope shows a 20 Hz square wave passing, and a 500 Hz one shrinking to a small triangle." },
   { group: "Bode plots", title: "Analog RC vs digital Butterworth", source: "# The same 79.6 Hz cutoff: the analog RC, and digital filters of order 1 and 3 at 8 kHz\nunknown s\ncutoff = approx(500/(2*pi))\nbode(500/(s + 500), butter(1, cutoff, 8000), butter(3, cutoff, 8000))", summary: "butter designs a digital filter. With the same 79.6 Hz cutoff, the 3rd-order filter drops faster than the RC." },

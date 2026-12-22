@@ -37,6 +37,7 @@
 (load "logic_simplify.lisp")
 (load "sets.lisp")
 (load "inequalities.lisp")
+(load "real_quantifiers.lisp")
 (load "optimization.lisp")
 (load "options.lisp")
 (load "bar_plots.lisp")

@@ -70,13 +70,13 @@ rows = [[row[1], row[2]] for row in table[2..9]]
 visitors = column(table, "visitors")
 
 unknown hour, weekend
-model = regression(rows, visitors, [hour, weekend], "poisson")
-model
+model(hour, weekend) = regression(rows, visitors, [hour, weekend], "poisson")
+model(hour, weekend)
 
 # A weekend multiplies the visitors by
-approx(exp(derive(ln(model), weekend)), 3)
+approx(exp(derive(ln(model(hour, weekend)), weekend)), 3)
 
-plot([replace(model, weekend, 0), replace(model, weekend, 1)], 8, 20)`,
+plot([model(hour, 0), model(hour, 1)], 8, 20)`,
     summary: "regression finds the formula that predicts a number from several others. With \"poisson\", made for counts, each factor multiplies the result. The answer is a formula, so you can plot it and derive it.",
   },
   {
@@ -100,14 +100,14 @@ points = [[0, 90], [5, 74], [10, 62.5], [20, 46], [30, 36.5], [45, 28.5], [60, 2
 
 # The room, the start above it, and the speed
 unknown room, start, speed, minutes
-cup = room + start*exp(-speed*minutes)
-distance = sum([(replace(cup, minutes, p[1]) - p[2])^2 for p in points])
+cup(minutes, room, start, speed) = room + start*exp(-speed*minutes)
+distance = sum([(cup(p[1], room, start, speed) - p[2])^2 for p in points])
 
 best = find_minimum(distance, [room, start, speed], [20, 60, 0.05])
 best
 
-fitted = replace(replace(replace(cup, room, best[2][1]), start, best[2][2]), speed, best[2][3])
-plot(fitted, 0, 90)`,
+fitted(minutes) = cup(minutes, best[2][1], best[2][2], best[2][3])
+plot(fitted(minutes), 0, 90)`,
     summary: "find_minimum searches the lowest value of a formula of several unknowns. Here the formula is the squared distance to measured points, so the lowest value gives the curve of a cooling cup.",
   },
 ];

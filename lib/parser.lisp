@@ -24,9 +24,13 @@
 
 ; The parser is not reentrant: it keeps its place here.
 (define remaining-tokens '())
+(define quantifier-parse-depth 0)
+(define parsing-let-binding false)
 
 (define parse-math
   (function (text)
+    (set quantifier-parse-depth 0)
+    (set parsing-let-binding false)
     (set remaining-tokens (read-tokens text))
     (define program (parse-block '()))
     (if (not (= (first (peek-token)) 'end)) (reject-token "a statement"))
@@ -267,10 +271,12 @@
   (function ()
     (define left (parse-range))
     (if (and (= (first (peek-token)) 'sign)
-             (contains-item comparison-signs (get-second (peek-token))))
-        (do (define operator (make-symbol (get-second (take-token))))
+             (or (contains-item comparison-signs (get-second (peek-token)))
+                 (and (> quantifier-parse-depth 0) (is-next 'sign "="))))
+        (do (define sign (get-second (take-token)))
+            (define operator (make-symbol (if (= sign "=") "==" sign)))
             (list operator left (parse-range)))
-    (if (accept-token 'keyword 'in) (list 'in left (parse-range))
+    (if (and (not parsing-let-binding) (accept-token 'keyword 'in)) (list 'in left (parse-range))
         left))))
 
 ; 1..n + 1 is 1..(n + 1).
@@ -341,15 +347,71 @@
               (expect-token 'sign "]"))
           (do (take-token)
               (set tree
-                (prepend 'call (prepend tree (parse-enclosed parse-expression ")"))))))))
+                (prepend 'call (prepend tree (parse-enclosed parse-nested-expression ")"))))))))
     tree))
+
+; A quantifier binds through the rest of its expression; parentheses end its scope.
+(define parse-real-quantifier
+  (function ()
+    (define callee (if (= (get-second (take-token)) "∀") 'for_all 'there_exists))
+    (define names (parse-separated expect-name))
+    (expect-token 'sign ":")
+    (skip-newlines)
+    (set quantifier-parse-depth (+ quantifier-parse-depth 1))
+    (define body (parse-expression))
+    (set quantifier-parse-depth (- quantifier-parse-depth 1))
+    (fold-items (function (inside name) (list 'call callee name inside))
+                body (reverse-items names))))
+
+; Parentheses and call arguments delimit their own expressions, so membership
+; inside them cannot consume the `in` that ends a surrounding let binding.
+(define parse-nested-expression
+  (function ()
+    (define outer parsing-let-binding)
+    (set parsing-let-binding false)
+    (define value (parse-expression))
+    (set parsing-let-binding outer)
+    value))
+
+; Local definitions share a lexical scope and may refer to earlier definitions.
+(define parse-let
+  (function ()
+    (define bindings '())
+    (define more true)
+    (while more
+      (define name (expect-name))
+      (define parameters (if (accept-token 'sign "(") (parse-enclosed expect-name ")") nothing))
+      (expect-token 'sign "=")
+      (define outer parsing-let-binding)
+      (set parsing-let-binding true)
+      (define value (parse-expression))
+      (set parsing-let-binding outer)
+      (set bindings (prepend (if (= parameters nothing) (list 'assign name value)
+                                (list 'function name parameters value)) bindings))
+      (set more (accept-token 'sign ","))
+      (skip-newlines))
+    (expect-token 'keyword 'in)
+    (skip-newlines)
+    (list 'local (prepend 'block (join-lists (reverse-items bindings) (list (parse-expression)))))))
+
+(define parse-partial
+  (function ()
+    (expect-token 'sign "(")
+    (define name (expect-name))
+    (expect-token 'sign ":")
+    (define value (parse-expression))
+    (expect-token 'sign ")")
+    (list 'call 'derive value name)))
 
 (define parse-atom
   (function ()
+    (if (or (is-next 'sign "∀") (is-next 'sign "∃")) (return (parse-real-quantifier)))
+    (if (accept-token 'keyword 'let) (return (parse-let)))
+    (if (accept-token 'sign "∂") (return (parse-partial)))
     (define kind (first (peek-token)))
     (if (or (= kind 'value) (= kind 'name)) (get-second (take-token))
     (if (accept-token 'sign "(")
-        (do (define inside (parse-expression))
+        (do (define inside (parse-nested-expression))
             (expect-token 'sign ")")
             inside)
     (if (accept-token 'sign "[") (parse-collection 'items "]")

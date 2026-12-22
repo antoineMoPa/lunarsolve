@@ -60,3 +60,10 @@
 (math "unknown x")
 (latex "solve(x^2 == 2)" "\\left[-\\sqrt{2},\\; \\sqrt{2}\\right]")
 (math "solve(x < 1)" "(-infinity, 1)")
+
+(group "keeps vanishing linear pivots in systems")
+(math "unknown r, a, x, y")
+(math "solve([(r-1)*(a-2) == 0, a*(r-2) == 0], [r,a])" "[[r == 1, a == 0], [r == 2, a == 2]]")
+(math "solve([x*y == 0, x+y == 1], [x,y])" "[[x == 0, y == 1], [x == 1, y == 0]]")
+(math "solve([x*y == 1, y == 0], [x,y])" "[]")
+(math "solve([x*y == 0, y == 0], [x,y])" "[[y == 0]]")

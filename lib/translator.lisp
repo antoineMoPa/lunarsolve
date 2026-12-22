@@ -86,6 +86,8 @@
 
 (define translate-tree
   (function (kind parts)
+    (if (= kind 'local)
+        (return (list (list 'function '() (translate-body '() (first parts))))))
     (if (= kind 'block)
         (if (is-empty parts) nothing (prepend 'do (map-items translate parts)))
     (if (= kind 'call) (translate-call (first parts) (rest parts))
@@ -140,6 +142,9 @@
 ; for_all(n in 0..10, n^2 >= n), or for_all(x, x^2 >= 0) over the real numbers.
 (define translate-quantifier
   (function (callee arguments)
+    (if (> (count-items arguments) 2)
+        (return (translate-quantifier callee
+          (list (first arguments) (prepend 'call (prepend callee (rest arguments)))))))
     (if (or (not (= (count-items arguments) 2))
             (not (or (is-symbol (first arguments))
                      (and (is-tree 'in (first arguments)) (is-symbol (get-second (first arguments)))))))

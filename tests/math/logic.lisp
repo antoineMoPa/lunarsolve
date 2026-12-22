@@ -17,6 +17,7 @@
 (math "(p implies q) == (not q implies not p)" "true")
 (math "(p and q) == (p or q)" "(p and q) iff (p or q)")
 (math "(p iff q) == (p iff not q)" "false")
+; Explicit substitution regression: rebuilding the expression must simplify it.
 (math "replace(p and (q or x < 3), x, 2)" "p")
 (math-contains "p and 3" "expected true or false, got 3")
 (math-contains "if p and q\n1\nend" "cannot decide if p and q")

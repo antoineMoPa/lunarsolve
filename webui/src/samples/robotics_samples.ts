@@ -8,14 +8,17 @@ const SOLVER_GROUP = "Robotics: build an IK solver";
 
 // Lessons 1 to 5: two links of length 2 and 1, in the plane.
 const PLANE_ARM = `unknown q1, q2
-elbow = [2*cos(q1), 2*sin(q1)]
-hand = elbow + [cos(q1 + q2), sin(q1 + q2)]
-put_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))`;
+elbow(q1) = [2*cos(q1), 2*sin(q1)]
+hand(q1, q2) = elbow(q1) + [cos(q1 + q2), sin(q1 + q2)]`;
+
+// The explicit derivatives can be called with symbolic or numeric joint angles.
+const PLANE_JACOBIAN = `# Differentiate the hand coordinates to get these two columns.
+J(q1, q2) = [[-2*sin(q1) - sin(q1 + q2), -sin(q1 + q2)], [2*cos(q1) + cos(q1 + q2), cos(q1 + q2)]]`;
 
 const DRAW_PLANE_ARM = `# The arm as shapes, for draw
 function build_arm(q)
-  middle = put_angles(elbow, q)
-  tip = put_angles(hand, q)
+  middle = approx(elbow(q[1]))
+  tip = approx(hand(q[1], q[2]))
   return [segment([0, 0], middle), segment(middle, tip), middle, tip]
 end`;
 
@@ -54,7 +57,7 @@ const SOLVER_LESSONS: Sample[] = [
 # The arm has two rigid bars, the links. A joint at the start of each link turns it. The first link has length 2 and makes the angle $q_1$ with the x axis. The second has length 1, and $q_2$ starts from the first link, so it points at $q_1 + q_2$. Add the two links.
 
 ${PLANE_ARM}
-hand
+hand(q1, q2)
 
 ${DRAW_PLANE_ARM}
 
@@ -62,7 +65,7 @@ ${DRAW_PLANE_ARM}
 
 a = slider(0.5, -3, 3, 0.1)
 b = slider(1, -3, 3, 0.1)
-put_angles(hand, [a, b])
+approx(hand(a, b))
 
 draw(build_arm([a, b]))`,
     summary: "The angles of the joints give the position of the hand: add one cosine and one sine per link. Inverse kinematics asks the opposite question: which angles put the hand on a target?",
@@ -73,8 +76,9 @@ draw(build_arm([a, b]))`,
 # Turn one joint a little: where does the hand go? The derivative by $q_1$ answers for joint 1, the derivative by $q_2$ for joint 2. Each one is a column of the Jacobian $J$.
 
 ${PLANE_ARM}
-J = jacobian(hand, [q1, q2])
-J
+jacobian(hand(q1, q2), [q1, q2])
+
+${PLANE_JACOBIAN}
 
 ${DRAW_PLANE_ARM}
 
@@ -82,8 +86,8 @@ ${DRAW_PLANE_ARM}
 
 a = slider(0.5, -3, 3, 0.1)
 b = slider(1, -3, 3, 0.1)
-now = put_angles(J, [a, b])
-tip = put_angles(hand, [a, b])
+now = approx(J(a, b))
+tip = approx(hand(a, b))
 by_joint_1 = segment(tip, tip + [now[1][1], now[2][1]])
 by_joint_2 = segment(tip, tip + [now[1][2], now[2][2]])
 draw(build_arm([a, b]), by_joint_1, by_joint_2)
@@ -92,7 +96,7 @@ draw(build_arm([a, b]), by_joint_1, by_joint_2)
 
 turn = [0.02, -0.01]
 approx(now*turn, 4)
-approx(put_angles(hand, [a, b] + turn) - tip, 4)`,
+approx(approx(hand(a + turn[1], b + turn[2])) - tip, 4)`,
     summary: "The Jacobian holds one column per joint: the direction and speed of the hand when only that joint turns. For a small turn dq, the hand moves by about J·dq.",
   },
   {
@@ -101,21 +105,21 @@ approx(put_angles(hand, [a, b] + turn) - tip, 4)`,
 # $J\,dq$ is the move of the hand. We want that move to be the miss, $target - hand$. So solve $J\,dq = miss$ for $dq$: a linear system.
 
 ${PLANE_ARM}
-J = jacobian(hand, [q1, q2])
+${PLANE_JACOBIAN}
 
 q = [0.3, 1]
 target = [1, 2]
-miss = target - put_angles(hand, q)
+miss = target - approx(hand(q[1], q[2]))
 miss
 
-dq = solve(put_angles(J, q), miss)
+dq = solve(approx(J(q[1], q[2])), miss)
 approx(dq, 4)
 
 ${DRAW_PLANE_ARM}
 
 # The hand lands closer, but not on the target: $J$ is only right for small moves, and the hand moves on curves.
 
-miss_after = target - put_angles(hand, q + dq)
+miss_after = target - approx(hand(q[1] + dq[1], q[2] + dq[2]))
 approx([norm(miss), norm(miss_after)], 4)
 
 draw(build_arm(q), build_arm(q + dq), target)`,
@@ -127,17 +131,17 @@ draw(build_arm(q), build_arm(q + dq), target)`,
 # Measure the miss, solve $J\,dq = miss$, turn the joints, and start again. This is Newton's method.
 
 ${PLANE_ARM}
-J = jacobian(hand, [q1, q2])
+${PLANE_JACOBIAN}
 
 function find_poses(target, start)
   q = start
   poses = [q]
   for k in 1..10
-    miss = target - put_angles(hand, q)
+    miss = target - approx(hand(q[1], q[2]))
     if norm(miss) < 1e-6
       return poses
     end
-    q = approx(q + solve(put_angles(J, q), miss))
+    q = approx(q + solve(approx(J(q[1], q[2])), miss))
     poses = append(poses, q)
   end
   return poses
@@ -150,7 +154,7 @@ poses
 
 # The distance left after each step. Near the end, the number of correct digits about doubles every time.
 
-[approx(norm([1, 2] - put_angles(hand, q)), 3) for q in poses]
+[approx(norm([1, 2] - approx(hand(q[1], q[2]))), 3) for q in poses]
 
 ${DRAW_PLANE_ARM}
 
@@ -165,13 +169,13 @@ draw([build_arm(q) for q in poses], [1, 2])`,
 # Straight arm, $q_2 = 0$: both joints push the hand in the same direction, and no turn moves it along the arm. The determinant of $J$ is 0 there, for any $q_1$.
 
 ${PLANE_ARM}
-J = jacobian(hand, [q1, q2])
-simplify(replace(det(J), q2, 0))
+${PLANE_JACOBIAN}
+simplify(det(J(q1, 0)))
 
 # Bend the elbow by only 0.01 and take one step.
 
 straight = [0.5, 0.01]
-approx(solve(put_angles(J, straight), [1, 2] - put_angles(hand, straight)), 4)
+approx(solve(approx(J(straight[1], straight[2])), [1, 2] - approx(hand(straight[1], straight[2]))), 4)
 
 # The step turns the elbow by 174 radians, almost 28 full turns. The fix is to make big turns expensive. Choose the $dq$ that makes this smallest:
 # $$|J\,dq - miss|^2 + \lambda^2 |dq|^2$$
@@ -180,7 +184,7 @@ approx(solve(put_angles(J, straight), [1, 2] - put_angles(hand, straight)), 4)
 function find_step(J, miss, damping)
   return approx(transpose(J)*solve(J*transpose(J) + damping^2*identity(2), miss))
 end
-find_step(put_angles(J, straight), [1, 2] - put_angles(hand, straight), 0.5)
+find_step(approx(J(straight[1], straight[2])), [1, 2] - approx(hand(straight[1], straight[2])), 0.5)
 
 ${DRAW_PLANE_ARM}
 
@@ -189,7 +193,7 @@ ${DRAW_PLANE_ARM}
 target = [2.5, 2.5]
 q = straight
 for k in 1..30
-  q = approx(q + find_step(put_angles(J, q), target - put_angles(hand, q), 0.5))
+  q = approx(q + find_step(approx(J(q[1], q[2])), target - approx(hand(q[1], q[2])), 0.5))
 end
 q
 

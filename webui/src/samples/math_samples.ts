@@ -85,6 +85,61 @@ there_exists(x, x^2 == 2)`,
     summary: "for_all tests a claim on every n from 0 to 100: n² + n + 41 is prime up to n = 39, and fails at n = 40. With an unknown, for_all and there_exists reason on every real x.",
   },
 
+  {
+    group: "Logic", title: "One delivery price for every parcel",
+    source: `# A shop's delivery contract charges $3 plus $2 per kilogram.
+# Parcels weigh between 0 and 2 kg. What flat delivery price covers every parcel?
+unknown price
+delivery_cost(kg) = 3 + 2*kg
+covers_cost(price) = ∀kg: (kg >= 0 and kg <= 2) implies price >= delivery_cost(kg)
+solve(covers_cost(price), price)
+
+# Charging $6 loses money on some parcels; $7 covers them all.
+[covers_cost(6), covers_cost(7)]`,
+    summary: "A fictional delivery contract costs $3 + $2/kg, for parcels up to 2 kg. Find a single price that never falls below that cost: $7 or more. ∀ means every allowed parcel weight. Try changing the 2 kg limit to 3 kg: the minimum becomes $9.",
+  },
+  {
+    group: "Logic", title: "Can a thrown ball reach the shelf?",
+    source: `# Throw a ball upward from 1 m at 8 m/s.
+# Simplified model: height = 1 + 8*t - 5*t^2 metres, with t in seconds.
+# Ignore air resistance. Is there a time after release at the shelf's height?
+unknown shelf
+height(t) = 1 + 8*t - 5*t^2
+reachable(shelf) = shelf >= 0 and (∃t: t >= 0 and height(t) == shelf)
+solve(reachable(shelf), shelf)
+
+# A 3 m shelf is reachable; a 5 m shelf is not.
+[reachable(3), reachable(5)]`,
+    summary: "In this simple vertical-flight model, a ball starts at 1 m with upward speed 8 m/s. ∃ asks whether some time t >= 0 puts it at the shelf. Reachable shelf heights are 0 through 21/5 m (4.2 m), including the peak.",
+  },
+  {
+    group: "Logic", title: "Cut packing foam after measuring",
+    source: `# A box is 30 cm wide. Each item is between 20 and 30 cm wide.
+# Can we cut 0 to 10 cm of foam to fill the remaining width?
+# Measure each item first, then choose the foam: true.
+∀width: (width >= 20 and width <= 30) implies (∃foam: foam >= 0 and foam <= 10 and width + foam == 30)
+
+# Cut one foam width in advance that fits EVERY item: false.
+∃foam: foam >= 0 and foam <= 10 and (∀width: (width >= 20 and width <= 30) implies width + foam == 30)`,
+    summary: "A 30 cm box needs a different foam filler for each item: 10 cm for a 20 cm item, 5 cm for a 25 cm item. ∀width then ∃foam lets you measure first. Reversing them asks for one fixed filler for all widths, which cannot work.",
+  },
+  {
+    group: "Logic", title: "Calibrate a temperature sensor",
+    source: `# A simulated sensor reads 2*T + 10 when the temperature is T degrees C.
+# Correct it using gain*reading + offset. Which gain permits an exact correction?
+unknown gain, offset
+possible = ∃offset: let reading(t) = 2*t + 10 in ∀temperature: gain*reading(temperature) + offset == temperature
+solve(possible, gain)
+
+# With gain = 1/2, find the offset that works at EVERY temperature.
+correct = ∀temperature: (2*temperature + 10)/2 + offset == temperature
+solve(correct, offset)
+
+# A raw reading of 70 becomes 30 degrees C.
+70/2 - 5`,
+    summary: "For this known linear sensor model, recover temperature by halving the reading and subtracting 5. The identity must hold at every temperature, so coefficient matching gives gain = 1/2 and offset = -5. This is exact model correction, not a fit to noisy measurements.",
+  },
+
   { group: "Sets", title: "Venn diagram", source: "a = {1, 2, 3, 4}; b = {3, 4, 5}\nvenn(a, b)\n\n# The union, the shared part, and what only a has\n[union(a, b), intersect(a, b), difference(a, b)]", summary: "venn draws two sets as circles. union, intersect and difference give {1, 2, 3, 4, 5}, {3, 4} and {1, 2}." },
   { group: "Sets", title: "Inequalities", source: "unknown x\nsolve(x^2 < 4)\n\n# The sign changes at -2 and at 1\nsolve((x - 1)/(x + 2) <= 0)\n\n# The distances to 1 and to 0 add up to less than 3\nsolve(abs(x - 1) + abs(x) < 3)", summary: "solve also handles inequalities, and answers with intervals. x² < 4 holds for −2 < x < 2." },
   { group: "Sets", title: "Build sets with a rule", source: "{k^2 for k in -5..5}\n\n# With a condition\n{n for n in 1..50 if is_prime(n)}\n\n# Every part of a set\nsubsets({1, 2, 3})", summary: "A set can come from a rule: {k² for k in −5..5} keeps each square once. An if filters the primes, and subsets lists the 8 subsets of {1, 2, 3}." },
