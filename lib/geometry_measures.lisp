@@ -10,10 +10,12 @@
 
 (define math:distance
   (function (left right)
-    (define p (if (is-point left) left (expect-point "distance" right)))
-    (define other (if (is-point left) right left))
+    (define p (if (is-any-point left) left (expect-any-point "distance" right)))
+    (define other (if (is-any-point left) right left))
+    (if (and (is-space-point p) (is-shape other))
+        (fail "distance to a shape works in the plane. In space, it takes two points"))
     (note-conditions
-      (if (is-point other) (build-square-root (measure-squared-distance p other))
+      (if (is-any-point other) (build-square-root (measure-squared-distance p other))
       (if (is-straight other) (measure-distance-to-straight p other)
       (if (is-call-to 'circle other)
           (math:abs (subtract (build-square-root (measure-squared-distance p (get-second other)))
@@ -72,9 +74,11 @@
 
 (define math:angle
   (function (p vertex q)
-    (expect-different-points "angle" p vertex)
-    (expect-different-points "angle" q vertex)
-    (define across (math:abs (measure-turn vertex p q)))
+    (map-items (function (point) (expect-any-point "angle" point)) (list p vertex q))
+    (if (or (= (measure-squared-distance p vertex) 0) (= (measure-squared-distance q vertex) 0))
+        (fail "angle needs its vertex apart from the other two points, got" (format-math vertex) "twice"))
+    (define across
+      (if (is-space-point vertex) (measure-space-turn vertex p q) (math:abs (measure-turn vertex p q))))
     (define along (tidy-formula (measure-dot vertex p q)))
     (define sign (find-sign along))
     (if (= sign nothing) (fail "angle needs numbers: unknowns do not tell a sharp angle from a wide one"))
@@ -82,6 +86,12 @@
         (do
           (define sharp (math:atan (math:simplify (divide across along))))
           (if (= sign 1) sharp (add 'π sharp))))))
+
+; Twice the area of the triangle p q r in space: the length of a cross product.
+(define measure-space-turn
+  (function (p q r)
+    (define normal (math:cross (subtract-points q p) (subtract-points r p)))
+    (build-square-root (multiply normal normal))))
 
 ; ---- Equations ----
 

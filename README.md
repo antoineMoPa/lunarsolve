@@ -157,6 +157,14 @@ eigenvalues([[2, 1], [1, 2]])    # [1, 3]. Also charpoly(m, x), nullspace(m)
 eigenvectors([[2, 1], [1, 2]])   # [[1, [[-1, 1]]], [3, [[1, 1]]]]: [value, [vectors]]
 unknown t
 expm([[0, t], [-t, 0]])          # e^m: [[cos(t), sin(t)], [-sin(t), cos(t)]]
+v = vec3(1, 2, 3)                # the same as [1, 2, 3]. Also vec2, vec4
+[v.x, v[2], v.xy, v[2..3]]       # [1, 2, [1, 2], [2, 3]]: components and slices
+v*v                              # 14, the dot product. Also dot, cross, norm, normalize
+v .* [3, 2, 1]                   # [3, 4, 3], item by item. Also ./ and .^
+derive([cos(t), sin(t), t], t)   # [-sin(t), cos(t), 1], item by item: a velocity
+m = transform_matrix([1, 2, 3], [0, 0, pi/2], 2)   # 4x4: position, angles about x y z, scale
+transform_point(m, [1, 0, 0])    # [1, 4, 3]. inverse(m) goes back
+translation(1, 2, 3)*rotation([0, 0, 1], pi/2)     # also scaling, rotation_x, rotation_y, rotation_z
 
 # Plots, in lunarsolve --web
 plot(sin(x), x/3)          # or a list: plot([sin(x), x/3])

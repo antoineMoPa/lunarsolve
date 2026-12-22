@@ -81,9 +81,10 @@
 
 ; ** is another way to write ^
 ; // is the whole-number division
-(define two-character-signs '("**" "==" "!=" "<=" ">=" "=>" ".." "//"))
+; .* ./ .^ work item by item
+(define two-character-signs '("**" "==" "!=" "<=" ">=" "=>" ".." "//" ".*" "./" ".^"))
 
-(define one-character-signs '("+" "-" "*" "/" "^" "=" "<" ">" "(" ")" "[" "]" "{" "}" ","))
+(define one-character-signs '("+" "-" "*" "/" "^" "=" "<" ">" "(" ")" "[" "]" "{" "}" "," "."))
 
 (define is-digit
   (function (character) (and (>= character "0") (<= character "9"))))

@@ -17,17 +17,29 @@ fn every_example_runs() {
     let docs = api.list_docs_as_json();
     let docs = docs["docs"].as_array().unwrap();
     assert!(docs.len() > 100, "{} entries", docs.len());
-    for doc in docs {
-        let example = doc["example"].as_str().unwrap();
-        if example.is_empty() {
-            continue;
-        }
-        // A fresh session, so the unknowns of one example do not leak into the next.
-        let mut session = Session::load_library().unwrap();
-        let result = session.run_cell(example);
-        assert!(result.error.is_none(), "{example}: {:?}", result.error);
-        assert!(!result.outputs.is_empty(), "{example} shows nothing");
-    }
+    let examples: Vec<String> = docs
+        .iter()
+        .map(|doc| doc["example"].as_str().unwrap().to_string())
+        .filter(|example| !example.is_empty())
+        .collect();
+    let workers: Vec<_> = (0..EXAMPLE_WORKERS)
+        .map(|worker| {
+            let own: Vec<String> = examples.iter().skip(worker).step_by(EXAMPLE_WORKERS).cloned().collect();
+            std::thread::spawn(move || own.iter().for_each(|example| assert_example_runs(example)))
+        })
+        .collect();
+    let failed = workers.into_iter().filter_map(|worker| worker.join().err()).count();
+    assert_eq!(failed, 0, "an example failed, see the message above");
+}
+
+const EXAMPLE_WORKERS: usize = 4;
+
+/// Runs in a fresh session, so the unknowns of one example do not leak into the next.
+fn assert_example_runs(example: &str) {
+    let mut session = Session::load_library().unwrap();
+    let result = session.run_cell(example);
+    assert!(result.error.is_none(), "{example}: {:?}", result.error);
+    assert!(!result.outputs.is_empty(), "{example} shows nothing");
 }
 
 #[test]

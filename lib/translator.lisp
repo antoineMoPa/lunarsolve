@@ -47,6 +47,7 @@
 ; The lisp functions of library.lisp that calculate with numbers and unknowns.
 (define operator-functions
   '((+ add) (- subtract) (* multiply) (/ divide) (// divide-whole) (^ raise)
+    (.* multiply-pointwise) (./ divide-pointwise) (.^ raise-pointwise)
     (== equate) (!= differ) (< is-below) (<= is-at-most) (> is-above) (>= is-at-least)
     (index get-list-item) (range build-range) (in is-member) (implies build-implication) (iff build-equivalence)))
 
@@ -89,6 +90,7 @@
         (if (is-empty parts) nothing (prepend 'do (map-items translate parts)))
     (if (= kind 'call) (translate-call (first parts) (rest parts))
     (if (= kind 'items) (prepend 'list (prepend ''[] (map-items translate parts)))
+    (if (= kind 'component) (list 'get-vector-components (translate (first parts)) (get-second parts))
     (if (= kind 'set-items) (list 'build-set (prepend 'list (map-items translate parts)))
     (if (= kind 'collect) (translate-collection parts)
     (if (or (= kind 'and) (= kind 'or)) (translate-and-or kind (first parts) (get-second parts))
@@ -110,7 +112,7 @@
     (if (= kind 'rule) (translate-rule (rest (first parts)) (get-second parts) (get-third parts))
     (if (and (= kind '-) (= (count-items parts) 1))
         (list 'subtract 0 (translate (first parts)))
-        (prepend (find-operator-function kind) (map-items translate parts)))))))))))))))))))))
+        (prepend (find-operator-function kind) (map-items translate parts))))))))))))))))))))))
 
 ; b runs only when a does not decide: the code keeps a in a hidden variable.
 (define translate-and-or
@@ -162,10 +164,22 @@
                        fzero integral ode plot_points
                        limit minimize maximize market option_plot explore slider grid_map wall
                        circle polygon centroid collinear concyclic convex_hull
-                       ik_steps inverse_kinematics train_network))
+                       ik_steps inverse_kinematics train_network
+                       vec2 vec3 vec4 translation scaling transform_matrix))
+
+; Functions of a program that replace one of the library, like f(x) = ... named vec3. Their calls
+; get plain arguments.
+(define replaced-names '())
+
+(define note-replaced-name
+  (function (name)
+    (if (not (or is-in-function is-loading-library (contains-item replaced-names name)))
+        (set replaced-names (prepend name replaced-names)))))
 
 (define translate-call
   (function (callee arguments)
+    (if (contains-item replaced-names callee)
+        (return (prepend (translate callee) (map-items translate arguments))))
     ; derive(1/x) and integrate(1/x) leave out the variable when there is only one.
     (if (and (or (= callee 'derive) (= callee 'integrate) (= callee 'partfrac)) (= (count-items arguments) 1))
         (list 'call-with-only-variable (translate callee) (translate (first arguments)))
@@ -213,6 +227,8 @@
     ; from_minterms(cases, unknowns) has no free cases.
     (if (and (= callee 'from_minterms) (= (count-items arguments) 2))
         (return (join-lists arguments (list '(items)))))
+    ; rotate(shape, angle, center) turns in the plane, without an axis.
+    (if (and (= callee 'rotate) (= (count-items arguments) 3)) (return (join-lists arguments (list nothing))))
     (if (and (= callee 'visit_order) (= (count-items arguments) 2)) (return (join-lists arguments (list "breadth"))))
     (if (and (not (is-empty found)) (= (count-items arguments) 1))
         (join-lists arguments (list (get-second (first found))))
@@ -233,6 +249,7 @@
 (define translate-function
   (function (name parameters body)
     (check-definition name)
+    (note-replaced-name name)
     (list 'define (name-variable name)
       (list 'function (map-items name-variable parameters)
         (translate-body parameters body)))))

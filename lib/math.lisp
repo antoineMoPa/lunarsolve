@@ -16,6 +16,7 @@
 (load "eigen.lisp")
 (load "geometry.lisp")
 (load "geometry_pictures.lisp")
+(load "vectors.lisp")
 (load "point_sets.lisp")
 (load "elimination.lisp")
 (load "geometry_proofs.lisp")
@@ -122,7 +123,7 @@
 ; library that a program changed, like i or e, get their first value back.
 (define math:clear
   (function ()
-    (restore-globals "math:" '(rule-table symbol-docs shape-conditions))
+    (restore-globals "math:" '(rule-table symbol-docs shape-conditions replaced-names))
     "Cleared: variables, functions, unknowns and rules are forgotten"))
 (set protected-names (prepend 'clear protected-names))
 (remember-globals)

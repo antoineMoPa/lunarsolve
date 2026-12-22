@@ -197,10 +197,12 @@
 
 (define get-list-items (function (value) (rest (expect-math-list value))))
 
-; Positions start at 1.
+; Positions start at 1. A list of positions, like the range of v[1..2], gives a list.
 (define get-list-item
   (function (value position)
     (define items (get-list-items value))
+    (if (is-math-list position)
+        (return (build-list (map-items (function (each) (get-list-item value each)) (rest position)))))
     (if (not (and (is-integer position) (>= position 1) (<= position (count-items items))))
         (fail "the list has no item" (format-math position)))
     (while (> position 1)
@@ -380,6 +382,12 @@
   "length([1, 2, 3])")
 
 (define math:length (function (items) (count-items (get-list-items items))))
+(document 'is_list "Lists" "is_list(value)" "True for a list, a vector or a matrix."
+  '(("value" "anything"))
+  "is_list([1, 2])")
+
+(define math:is_list (function (value) (is-math-list value)))
+
 (document 'append "Lists" "append(list, item)" "A new list with item at the end."
   '(("list" "a list")
    ("item" "the value to add"))
@@ -656,6 +664,8 @@ Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softma
 Lists: sum product cumsum differences mean median min max sort reverse linspace range length append
 Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
   inverse pinv rank rref solve matmul
+Vectors: v.x v.xy v[1..2], u*v (dot), u .* v (also ./ .^), vec2 vec3 vec4 normalize, and 4x4 transforms: transform_matrix
+  translation scaling rotation rotation_x rotation_y rotation_z transform_point
 Robotics: dh inverse_kinematics ik_steps arm
 Neural networks: train_network network_error
 Constants: e pi i (the imaginary unit: (1 + 2i)*(3 - i), sqrt(-4), re im conj arg abs)

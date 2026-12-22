@@ -1,14 +1,14 @@
 ; Turns math text into a tree.
 ;
 ; Expressions, from the loosest to the tightest:
-; a iff b | a implies b | a or b | a and b | not a | a == b, a in b | a..b | a + b | a * b, a / b, a // b | -a | a ^ b | f(a) list[1]
+; a iff b | a implies b | a or b | a and b | not a | a == b, a in b | a..b | a + b | a * b, a / b, a // b, a .* b, a ./ b | -a | a ^ b, a .^ b | f(a) list[1] v.x
 ;   So -x^2 is -(x^2), and 2^3^2 is 2^(3^2).
 ;   A number multiplies what follows it: 2x^2 is 2*(x^2), and 2(x + 1) is 2*(x + 1).
 ;
 ; Trees:
 ;   1  "text"  true  nothing  x              values and names
 ;   (+ a b) (- a) (== a b) (and a b)...   operators
-;   (call f arguments...)  (items a...)  (index list position)
+;   (call f arguments...)  (items a...)  (index list position)  (component v "xy")
 ;   (unknown declarations...)  (assign x value)  (function f (parameters...) body)
 ;   (return value)  (if condition then else)  (while condition body)
 ;   (set-items a...)                      {a, b}
@@ -284,10 +284,11 @@
 (define parse-product
   (function ()
     (define left (finish-scaled (parse-unary)))
-    (while (or (is-next 'sign "*") (is-next 'sign "/") (is-next 'sign "//"))
+    (while (or (is-next 'sign "*") (is-next 'sign "/") (is-next 'sign "//")
+               (is-next 'sign ".*") (is-next 'sign "./"))
       (define operator (make-symbol (get-second (take-token))))
       (define right (parse-unary))
-      (if (not (= operator '*)) (reject-scaled right "a/(2*x) or (a/2)*x"))
+      (if (not (contains-item '("*" ".*") (format-value operator))) (reject-scaled right "a/(2*x) or (a/2)*x"))
       (set left (list operator left (finish-scaled right))))
     left))
 
@@ -316,10 +317,11 @@
 (define parse-power
   (function ()
     (define base (parse-postfix))
-    (if (accept-token 'sign "^")
-        (do (define exponent (parse-unary))
+    (if (or (is-next 'sign "^") (is-next 'sign ".^"))
+        (do (define operator (make-symbol (get-second (take-token))))
+            (define exponent (parse-unary))
             (reject-scaled exponent "a^(2*x) or (a^2)*x")
-            (list '^ base exponent))
+            (list operator base exponent))
     (if (and (is-number base) (or (is-next 'sign "(") (= (first (peek-token)) 'times)))
         (do (if (= (first (peek-token)) 'times) (take-token))
             (list 'scaled base (parse-power)))
@@ -328,13 +330,18 @@
 (define parse-postfix
   (function ()
     (define tree (parse-atom))
-    (while (or (and (is-next 'sign "(") (not (is-number tree))) (is-next 'sign "["))
+    (while (and (not (and (is-number tree) (not (is-next 'sign "["))))
+                (or (is-next 'sign "(") (is-next 'sign "[") (is-next 'sign ".")))
+      (if (accept-token 'sign ".")
+          (if (= (first (peek-token)) 'name)
+              (set tree (list 'component tree (format-value (get-second (take-token)))))
+              (reject-token "a component like v.x"))
       (if (accept-token 'sign "[")
           (do (set tree (list 'index tree (parse-expression)))
               (expect-token 'sign "]"))
           (do (take-token)
               (set tree
-                (prepend 'call (prepend tree (parse-enclosed parse-expression ")")))))))
+                (prepend 'call (prepend tree (parse-enclosed parse-expression ")"))))))))
     tree))
 
 (define parse-atom

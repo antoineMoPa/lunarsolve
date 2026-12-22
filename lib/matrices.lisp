@@ -138,6 +138,9 @@
 
 (define add-lists
   (function (left right)
+    ; 0 is also the zero vector: -v is 0 - v, and sum starts from 0.
+    (if (= left 0) (return right))
+    (if (= right 0) (return left))
     (if (not (and (is-math-list left) (is-math-list right)))
         (fail "cannot calculate with" (format-math (if (is-math-list left) left right))))
     (if (not (= (count-items left) (count-items right)))
@@ -178,8 +181,37 @@
                                    (transpose-rows (get-matrix-rows right))))
             (fail-multiplication left right))
     (if (and (is-vector left) (is-vector right))
-        (fail "cannot multiply two vectors, use dot(u, v)")
+        ; u*v is the dot product, as M*v is a matrix product.
+        (if (= (count-items left) (count-items right))
+            (multiply-and-sum (rest left) (rest right))
+            (fail-multiplication left right))
         (fail-multiplication left right)))))))))
+
+; a .* b, a ./ b and a .^ b: item by item. A number or a formula goes with every item.
+(define combine-pointwise
+  (function (combine left right)
+    (define combine-each (function (a b) (combine-pointwise combine a b)))
+    (if (not (or (is-math-list left) (is-math-list right))) (combine left right)
+    (if (not (is-math-list left))
+        (build-list (map-items (function (item) (combine-each left item)) (rest right)))
+    (if (not (is-math-list right))
+        (build-list (map-items (function (item) (combine-each item right)) (rest left)))
+        (do
+          (if (not (have-same-shape left right))
+              (fail "item by item needs the same shape on both sides, got a"
+                    (describe-shape left) "and a" (describe-shape right)))
+          (build-list (combine-items combine-each (rest left) (rest right)))))))))
+
+(define have-same-shape
+  (function (left right)
+    (if (not (and (is-math-list left) (is-math-list right)))
+        (and (not (is-math-list left)) (not (is-math-list right)))
+        (and (= (count-items left) (count-items right))
+             (not (contains-item (combine-items have-same-shape (rest left) (rest right)) false))))))
+
+(define multiply-pointwise (function (left right) (combine-pointwise multiply left right)))
+(define divide-pointwise (function (left right) (combine-pointwise divide left right)))
+(define raise-pointwise (function (left right) (combine-pointwise raise left right)))
 
 ; M^n for an integer n. A negative n goes through the inverse.
 (define raise-matrix
@@ -200,7 +232,7 @@
 
 ; ---- Vectors ----
 
-(document 'dot "Matrices" "dot(u, v)" "The dot product of two vectors."
+(document 'dot "Matrices" "dot(u, v)" "The dot product of two vectors, like u*v."
   '(("u" "a vector")
    ("v" "a vector of the same length"))
   "dot([1, 2, 3], [4, 5, 6])")

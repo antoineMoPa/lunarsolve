@@ -21,18 +21,17 @@
 (define build-square-root (function (formula) (tidy-formula (raise (tidy-formula formula) 1/2))))
 
 (define add-points
-  (function (p q) (build-point (add (get-x p) (get-x q)) (add (get-y p) (get-y q)))))
+  (function (p q) (build-list (combine-points add p q))))
 
 (define scale-point
-  (function (factor p) (build-point (multiply factor (get-x p)) (multiply factor (get-y p)))))
+  (function (factor p) (build-list (map-items (function (item) (multiply factor item)) (rest p)))))
 
 (define subtract-points (function (p q) (add-points p (scale-point -1 q))))
 
 ; The dot product of the arrows p -> q and p -> r.
 (define measure-dot
   (function (p q r)
-    (add (multiply (subtract (get-x q) (get-x p)) (subtract (get-x r) (get-x p)))
-         (multiply (subtract (get-y q) (get-y p)) (subtract (get-y r) (get-y p))))))
+    (multiply-and-sum (combine-points subtract q p) (combine-points subtract r p))))
 
 ; ---- Lines ----
 
@@ -267,13 +266,13 @@
 ; ---- Points ----
 
 (document 'midpoint "Geometry" "midpoint(p, q)" "The point halfway between p and q."
-  '(("p, q" "two points"))
+  '(("p, q" "two points, of the plane or of space"))
   "midpoint([0, 0], [3, 2])")
 
 (define math:midpoint
   (function (p q)
-    (expect-point "midpoint" p)
-    (expect-point "midpoint" q)
+    (expect-any-point "midpoint" p)
+    (expect-any-point "midpoint" q)
     (note-conditions (tidy-point (scale-point 1/2 (add-points p q))) (list p q) '())))
 
 (document 'centroid "Geometry" "centroid(p, q, r, ...)" "The mean of points: where the medians of a triangle meet. The center of mass of a polygon's area."
@@ -519,7 +518,7 @@
   (function (name value move factor)
     (define move-part (function (part) (move-shape name part move factor)))
     (note-conditions
-      (if (is-point value) (tidy-point (move value))
+      (if (is-any-point value) (tidy-point (move value))
       (if (is-math-list value) (prepend '[] (map-items move-part (rest value)))
       (if (not (is-shape value)) (fail name "expects a point or a shape, got" (format-math value))
       (if (is-call-to 'circle value)
@@ -535,22 +534,26 @@
 
 (document 'translate "Geometry" "translate(shape, arrow)" "Moves a shape without turning it."
   '(("shape" "a point, a shape or a list of them")
-   ("arrow" "how far to go, like [3, 0]"))
+   ("arrow" "how far to go, like [3, 0], or [3, 0, 1] in space"))
   "translate(circle([0, 0], 1), [3, 0])")
 
 (define math:translate
   (function (shape arrow)
-    (expect-point "translate" arrow)
+    (expect-any-point "translate" arrow)
     (move-shape "translate" shape (function (point) (add-points point arrow)) 1)))
 
-(document 'rotate "Geometry" "rotate(shape, angle, center)" "Turns a shape counterclockwise around center."
+(document 'rotate "Geometry" "rotate(shape, angle, center, axis)" "Turns a shape counterclockwise around center. In space, about an axis through center."
   '(("shape" "a point, a shape or a list of them")
    ("angle" "in radians, like pi/3")
-   ("center" "the point that stays in place"))
+   ("center" "the point that stays in place")
+   ("axis" "for points of space only: a direction like [0, 0, 1]"))
   "rotate([2, 0], pi/3, [0, 0])")
 
 (define math:rotate
-  (function (shape angle center)
+  (function (shape angle center axis)
+    (if (not (= axis nothing)) (return (rotate-in-space shape angle center axis)))
+    (if (is-space-point center)
+        (fail "rotate in space needs an axis too, like rotate([1, 0, 0], pi/2, [0, 0, 0], [0, 0, 1])"))
     (expect-point "rotate" center)
     (define cosine (math:cos angle))
     (define sine (math:sin angle))
@@ -562,6 +565,14 @@
                        (add (multiply sine (get-x arrow)) (multiply cosine (get-y arrow))))))
       1)))
 
+(define rotate-in-space
+  (function (shape angle center axis)
+    (if (not (is-space-point center))
+        (fail "rotate about an axis needs a center like [0, 0, 0], got" (format-math center)))
+    (define turn (build-matrix (build-rotation-rows "rotate" axis angle)))
+    (move-shape "rotate" shape
+      (function (point) (add-points center (multiply turn (subtract-points point center)))) 1)))
+
 (document 'reflect "Geometry" "reflect(shape, mirror)" "The mirror image of a shape."
   '(("shape" "a point, a shape or a list of them")
    ("mirror" "a line, or a point to turn halfway around"))
@@ -570,7 +581,7 @@
 (define math:reflect
   (function (shape mirror)
     (define find-middle
-      (if (is-point mirror) (function (point) mirror)
+      (if (is-any-point mirror) (function (point) mirror)
           (do (define line (convert-to-line (expect-straight "reflect" mirror)))
               (function (point) (find-foot line point)))))
     (move-shape "reflect" shape
@@ -584,7 +595,7 @@
 
 (define math:scale
   (function (shape factor center)
-    (expect-point "scale" center)
+    (expect-any-point "scale" center)
     (if (= (find-sign (expect-formula factor)) 0) (fail "scale needs a factor other than 0"))
     (move-shape "scale" shape
       (function (point) (add-points center (scale-point factor (subtract-points point center)))) factor)))

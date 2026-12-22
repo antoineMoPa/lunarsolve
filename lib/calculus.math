@@ -7,11 +7,13 @@
 
 ## derive(formula, unknown)
 ## The derivative of formula.
-## formula: what to derive
+## formula: what to derive. A vector or a matrix goes item by item
 ## unknown: the variable. Optional when formula has only one unknown
 ## example: unknown x; derive(x^3)
 ## group: Calculus
 rule derive(c, x) if not is_unknown(x) => error("derive needs an unknown as its second argument")
+# A vector changes item by item: the derivative of a position is a velocity.
+rule derive(v, x) if is_list(v) => [derive(item, x) for item in v]
 rule derive(c, x) if is_free(c, x) => 0
 rule derive(x, x) => 1
 rule derive(u + v, x) => derive(u, x) + derive(v, x)

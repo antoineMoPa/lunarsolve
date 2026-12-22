@@ -10,6 +10,7 @@ import { chromium, type Browser, type Page } from "playwright-core";
 
 import { NETWORK_SAMPLES } from "../../src/samples/network_samples.ts";
 import { ROBOTICS_SAMPLES } from "../../src/samples/robotics_samples.ts";
+import { VECTOR_SAMPLES } from "../../src/samples/vector_samples.ts";
 
 const program = process.env.LUNARSOLVE ?? fileURLToPath(new URL("../../../target/release/lunarsolve", import.meta.url));
 let server: ChildProcess | undefined;
@@ -56,7 +57,7 @@ async function takeScreenshot(name: string): Promise<void> {
   await notebook.screenshot({ path: join(folder, `${name.replaceAll(/\W+/g, "_")}.png`) });
 }
 
-for (const { title, source } of [...ROBOTICS_SAMPLES, ...NETWORK_SAMPLES]) {
+for (const { title, source } of [...ROBOTICS_SAMPLES, ...NETWORK_SAMPLES, ...VECTOR_SAMPLES]) {
   test(`opens "${title}" as several cells, with no error`, async () => {
     await openSample(title);
     const cellCount = await page.locator(".cell").count();

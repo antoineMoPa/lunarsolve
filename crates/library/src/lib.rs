@@ -12,7 +12,7 @@ macro_rules! include_library {
     };
 }
 
-const FILES: [(&str, &str); 76] = include_library![
+const FILES: [(&str, &str); 77] = include_library![
     "activations.lisp",
     "automata.lisp",
     "bar_plots.lisp",
@@ -89,6 +89,7 @@ const FILES: [(&str, &str); 76] = include_library![
     "transforms.math",
     "translator.lisp",
     "vector_calculus.lisp",
+    "vectors.lisp",
 ];
 
 pub fn build_main_path() -> PathBuf {

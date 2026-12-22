@@ -12,7 +12,7 @@
 (math "norm([3, 4])" "5")
 (math "norm([1, 1])" "sqrt(2)")
 (math "[1, 2] + [1, 2, 3]" "cannot add a vector of 2 and a vector of 3")
-(math "[1, 2] * [3, 4]" "cannot multiply two vectors, use dot(u, v)")
+(math "[1, 2] * [3, 4]" "11")
 
 (group "does matrix arithmetic")
 (math "unknown x, y, a, b, c, d")

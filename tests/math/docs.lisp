@@ -1,9 +1,9 @@
 ; docs: help name, and documentation written with ## lines.
 (group "help shows the parameters of a function")
 (math "help derive"
-  "derive(formula, unknown)\n  The derivative of formula.\n\n  formula  what to derive\n  unknown  the variable. Optional when formula has only one unknown\n\n  Example: unknown x; derive(x^3)")
+  "derive(formula, unknown)\n  The derivative of formula.\n\n  formula  what to derive. A vector or a matrix goes item by item\n  unknown  the variable. Optional when formula has only one unknown\n\n  Example: unknown x; derive(x^3)")
 (math "help(derive)"
-  "derive(formula, unknown)\n  The derivative of formula.\n\n  formula  what to derive\n  unknown  the variable. Optional when formula has only one unknown\n\n  Example: unknown x; derive(x^3)")
+  "derive(formula, unknown)\n  The derivative of formula.\n\n  formula  what to derive. A vector or a matrix goes item by item\n  unknown  the variable. Optional when formula has only one unknown\n\n  Example: unknown x; derive(x^3)")
 
 (group "help names keywords and constants")
 (math-contains "help for" "for k in first..last ... end\n")

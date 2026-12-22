@@ -38,6 +38,22 @@
     (and (is-vector value) (= (count-vector-items value) 3)
          (not (has-item (function (item) (not (is-formula item))) (rest value))))))
 
+(define is-any-point (function (value) (or (is-point value) (is-space-point value))))
+
+(define expect-any-point
+  (function (name value)
+    (if (not (is-any-point value))
+        (fail name "expects a point like [1, 2] or [1, 2, 3], got" (format-math value)))
+    value))
+
+; Works on the coordinates of two points, in the plane or in space.
+(define combine-points
+  (function (combine p q)
+    (if (not (= (count-items p) (count-items q)))
+        (fail "a point of the plane and a point of space do not mix, got"
+              (format-math p) "and" (format-math q)))
+    (combine-items combine (rest p) (rest q))))
+
 (define expect-point
   (function (name value)
     (if (not (is-point value)) (fail name "expects a point like [1, 2], got" (format-math value)))
@@ -76,7 +92,7 @@
         (math:simplify (math:expand formula))))))
 
 (define tidy-point
-  (function (point) (build-point (math:simplify (get-x point)) (math:simplify (get-y point)))))
+  (function (point) (build-list (map-items math:simplify (rest point)))))
 
 ; Twice the signed area of the triangle p q r. Above 0 when p, q, r turn counterclockwise,
 ; 0 when they are on one line.
@@ -89,8 +105,8 @@
 
 (define measure-squared-distance
   (function (p q)
-    (tidy-formula
-      (add (raise (subtract (get-x p) (get-x q)) 2) (raise (subtract (get-y p) (get-y q)) 2)))))
+    (define gaps (combine-points subtract p q))
+    (tidy-formula (sum-items (map-items (function (gap) (raise gap 2)) gaps)))))
 
 ; ---- Conditions ----
 ; circumcenter(p, q, r) divides by measure-turn(p, q, r), so with unknown coordinates it only

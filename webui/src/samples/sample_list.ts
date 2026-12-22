@@ -3,6 +3,7 @@
 import { CALCULUS_SAMPLES, FINANCE_SAMPLES, HEATMAP_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
 import { NETWORK_SAMPLES } from "./network_samples.ts";
 import { ROBOTICS_SAMPLES } from "./robotics_samples.ts";
+import { VECTOR_SAMPLES } from "./vector_samples.ts";
 
 export interface Sample {
   group: string;
@@ -216,6 +217,8 @@ number_to_text(power_mod(cipher, d, n))`,
   { group: "Matrices", title: "Symbolic determinant", source: "unknown a, b, c, d\ndet([[a, b], [c, d]])", summary: "With letters, det gives the formula itself: ad − bc." },
   { group: "Matrices", title: "Fibonacci by matrix power", source: "[[1, 1], [1, 0]]^10", summary: "The powers of [[1, 1], [1, 0]] hold the Fibonacci numbers. The 10th power is [[89, 55], [55, 34]]." },
   { group: "Matrices", title: "Cross product", source: "cross([1, 0, 0], [0, 1, 0])", summary: "cross gives the vector at right angles to both: x × y = z, so [1, 0, 0] × [0, 1, 0] = [0, 0, 1]." },
+
+  ...VECTOR_SAMPLES,
 
   { group: "Signal processing", title: "FFT", source: "fft([1, 2, 3, 4])", summary: "fft splits a signal into frequencies, with exact values: [10, −2 + 2i, −2, −2 − 2i]. The first value is the sum of the signal." },
   { group: "Signal processing", title: "FFT and back", source: "ifft(fft([1, 2, 3, 4]))", summary: "ifft undoes fft, so the signal comes back exactly: [1, 2, 3, 4]." },
