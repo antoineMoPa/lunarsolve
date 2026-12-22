@@ -65,30 +65,54 @@
                 (return (keep-items is-between roots))))))
     '()))
 
-(define list-absolute-values
+; Functions with another formula on each side of a 0 of what they hold.
+(define piecewise-names '(abs relu step))
+
+(define list-piecewise-parts
   (function (formula x)
-    (keep-items (function (part) (and (is-call-to 'abs part) (contains-variable part x)))
+    (keep-items
+      (function (part)
+        (and (is-list part) (contains-item piecewise-names (first part)) (contains-variable part x)))
       (rest (math:list_parts formula)))))
 
+; What abs(u), relu(u) or step(u) is where u is above 0, or below it.
+(define pick-piece
+  (function (part is-above-zero)
+    (define inside (get-second part))
+    (if (is-call-to 'abs part) (if is-above-zero inside (multiply -1 inside))
+    (if (is-call-to 'relu part) (if is-above-zero inside 0)
+        (if is-above-zero 1 0)))))
+
+; Every 0 between two numbers. Fails when solve cannot find them, because a missing one gives a
+; wrong integral.
+(define list-crossings
+  (function (inside x low high)
+    (if (or (not (= (list-polynomial-coefficients inside x) nothing))
+            (contains-call-to 'sin inside x) (contains-call-to 'cos inside x))
+        (list-zeros-between inside x low high)
+        (keep-items
+          (function (root) (do (define place (find-real-value root)) (and (> place low) (< place high))))
+          (list-real-zeros inside x)))))
+
 ; abs(u) is u or -u between two zeros of u, so each stretch gets a formula without it.
-(define integrate-without-absolute-values
+(define integrate-by-pieces
   (function (formula x a b low high)
-    (define parts (list-absolute-values formula x))
+    (define parts (list-piecewise-parts formula x))
     (define zeros
-      (fold-items (function (found part) (merge-roots found (list-zeros-between (get-second part) x low high))) '() parts))
+      (fold-items (function (found part) (merge-roots found (list-crossings (get-second part) x low high))) '() parts))
     (define total 0)
     (define start a)
     (map-items
       (function (end)
         (define middle (pick-between start end))
         (define piece formula)
-        (map-items
-          (function (part)
-            (define inside (get-second part))
-            (define sign (approximate-formula (math:replace inside x middle) 15))
-            (if (not (is-number sign)) (fail "cannot find the sign of" (format-math inside)))
-            (set piece (math:replace piece part (if (< sign 0) (multiply -1 inside) inside))))
-          parts)
+        (define left (list-piecewise-parts piece x))
+        (while (not (is-empty left))
+          (define part (first left))
+          (define sign (approximate-formula (math:replace (get-second part) x middle) 15))
+          (if (not (is-number sign)) (fail "cannot find the sign of" (format-math (get-second part))))
+          (set piece (math:simplify (math:replace piece part (pick-piece part (>= sign 0)))))
+          (set left (list-piecewise-parts piece x)))
         (define value (integrate-between piece x start end))
         (if (and (is-infinite total) (is-infinite value) (not (= total value))) (fail "this integral does not converge"))
         (if (not (is-infinite total)) (set total (if (is-infinite value) value (add total value))))
@@ -129,8 +153,8 @@
     (define has-numbers (and (is-number low) (is-number high)))
     (if (and has-numbers (> low high)) (return (multiply -1 (integrate-between formula x b a))))
     (define clean (math:simplify (expect-formula formula)))
-    (if (and has-numbers (not (is-empty (list-absolute-values clean x))))
-        (return (integrate-without-absolute-values clean x a b low high)))
+    (if (and has-numbers (not (is-empty (list-piecewise-parts clean x))))
+        (return (integrate-by-pieces clean x a b low high)))
     (define antiderivative (math:find_integral clean x 4))
     (if (= antiderivative nothing) (set antiderivative (math:find_integral (math:expand clean) x 4)))
     (if (= antiderivative nothing)

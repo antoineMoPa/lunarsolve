@@ -25,28 +25,28 @@
       (if (is-call-to 'asin formula) (list (subtract inside 1) (add inside 1)) '()))))
     (fold-items (function (found part) (merge-roots found (list-breaking-parts part x))) own (rest formula))))
 
-; abs(u) -> u and -u: one formula without abs for each choice of signs.
-(define remove-absolute-values
-  (function (formula)
-    (define found (keep-items (function (part) (is-call-to 'abs part)) (rest (math:list_parts formula))))
+; abs(u) -> u and -u, relu(u) -> u and 0, step(u) -> 1 and 0: one formula for each choice of sides.
+(define remove-piecewise-parts
+  (function (formula x)
+    (define found (list-piecewise-parts formula x))
     (if (is-empty found) (return (list formula)))
     (define part (get-last-item found))
     (join-lists
-      (remove-absolute-values (math:replace formula part (get-second part)))
-      (remove-absolute-values (math:replace formula part (multiply -1 (get-second part)))))))
+      (remove-piecewise-parts (math:replace formula part (pick-piece part true)) x)
+      (remove-piecewise-parts (math:replace formula part (pick-piece part false)) x))))
 
-(define maximum-absolute-values 5)
+(define maximum-piecewise-parts 5)
 
 (define list-real-zeros
   (function (formula x)
-    (define parts (keep-items (function (part) (is-call-to 'abs part)) (rest (math:list_parts formula))))
-    (if (> (count-items parts) maximum-absolute-values) (fail "solve handles up to" maximum-absolute-values "absolute values"))
+    (if (> (count-items (list-piecewise-parts formula x)) maximum-piecewise-parts)
+        (fail "solve handles up to" maximum-piecewise-parts "calls of abs, relu, min and max"))
     (keep-items (function (root) (not (= (find-real-value root) nothing)))
       (fold-items
         (function (found choice)
           (define clean (math:simplify choice))
           (if (contains-variable clean x) (merge-roots found (solve-formula clean x)) found))
-        '() (remove-absolute-values formula)))))
+        '() (remove-piecewise-parts formula x)))))
 
 (define solve-comparison
   (function (comparison x)

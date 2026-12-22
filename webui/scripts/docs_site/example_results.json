@@ -578,6 +578,26 @@
   ],
   "error": null
  },
+ "# A cup of coffee cools: minutes and degrees\npoints = [[0, 90], [5, 74], [10, 62.5], [20, 46], [30, 36.5], [45, 28.5], [60, 25]]\n\n# The room, the start above it, and the speed\nunknown room, start, speed, minutes\ncup = room + start*exp(-speed*minutes)\ndistance = sum([(replace(cup, minutes, p[1]) - p[2])^2 for p in points])\n\nbest = find_minimum(distance, [room, start, speed], [20, 60, 0.05])\nbest\n\nfitted = replace(replace(replace(cup, room, best[2][1]), start, best[2][2]), speed, best[2][3])\nplot(fitted, 0, 90)": {
+  "cells": [
+   [],
+   [],
+   [
+    {
+     "kind": "formula",
+     "text": "[0.1984165, [22.02346, 67.81381, 0.05191634]]",
+     "latex": "\\left[0.1984165,\\; \\left[22.02346,\\; 67.81381,\\; 0.05191634\\right]\\right]"
+    }
+   ],
+   [
+    {
+     "kind": "picture",
+     "of": "plot"
+    }
+   ]
+  ],
+  "error": null
+ },
  "# A made-up company, in millions: replace these with a yearly report\nrevenue = 1000; debt = 300; cash = 200; share_count = 50\nmargin = slider(20, 0, 50)\ngrowth = slider(12, 0, 30)\ndiscount = slider(9, 6, 15, 0.5)\ntax = 25/100\nforever = 2/100\n# Each 1 of new yearly sales needs 0.5 of investment\ninvestment = 1/2\n\n# Growth fades to 2% over 10 years. Free cash = profit after tax - investment\nfunction value_share(first_growth, wanted)\n  sales = revenue\n  total = 0\n  for year in 1..10\n    rate = first_growth + (forever - first_growth)*(year - 1)/9\n    free = sales*(1 + rate)*margin/100*(1 - tax) - sales*rate*investment\n    sales = sales*(1 + rate)\n    total = total + free/(1 + wanted)^year\n  end\n  later = sales*(1 + forever)*margin/100*(1 - tax) - sales*forever*investment\n  total = total + later/(wanted - forever)/(1 + wanted)^10\n  return (total - debt + cash)/share_count\nend\n\n[\"worth per share\", approx(value_share(growth/100, discount/100), 4)]\n\nunknown d\n# The same company, for each return that you ask for (d, in %)\nplot(value_share(growth/100, d/100), 6, 15)": {
   "cells": [
    [],
@@ -661,6 +681,31 @@
      "kind": "formula",
      "text": "[]",
      "latex": "\\left[\\right]"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# About 4 events a year. Most are small, and a few are huge\nyears = random_totals(poisson(4), pareto(5/2, 1000), 20000)\nhistogram([min(total, 40000) for total in years], 40)\n\n# An average year, in theory and in the simulation\n[approx(expectation(poisson(4))*expectation(pareto(5/2, 1000)), 5), approx(mean(years), 5)]\n\n# A year out of 200 goes above the first number. The second is the average of such years\n[approx(quantile(years, 199/200), 4), approx(tail_mean(years, 199/200), 4)]": {
+  "cells": [
+   [
+    {
+     "kind": "picture",
+     "of": "bars"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[6666.7, 6714.4]",
+     "latex": "\\left[6666.7,\\; 6714.4\\right]"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[23860, 34590]",
+     "latex": "\\left[23860,\\; 34590\\right]"
     }
    ]
   ],
@@ -835,12 +880,63 @@
   ],
   "error": null
  },
+ "# Hour of the day, 1 for a weekend, and how many visitors came\ntable = [[\"hour\", \"weekend\", \"visitors\"], [9, 0, 12], [12, 0, 19], [15, 0, 33], [18, 0, 50], [9, 1, 21], [12, 1, 40], [15, 1, 61], [18, 1, 104]]\nrows = [[row[1], row[2]] for row in table[2..9]]\nvisitors = column(table, \"visitors\")\n\nunknown hour, weekend\nmodel = regression(rows, visitors, [hour, weekend], \"poisson\")\nmodel\n\n# A weekend multiplies the visitors by\napprox(exp(derive(ln(model), weekend)), 3)\n\nplot([replace(model, weekend, 0), replace(model, weekend, 1)], 8, 20)": {
+  "cells": [
+   [],
+   [
+    {
+     "kind": "formula",
+     "text": "exp(0.16690092*hour + 0.68433655*weekend + 0.94528635)",
+     "latex": "e^{0.16690092 \\, \\mathrm{hour} + 0.68433655 \\, \\mathrm{weekend} + 0.94528635}"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "1.98",
+     "latex": "1.98"
+    }
+   ],
+   [
+    {
+     "kind": "picture",
+     "of": "plot"
+    }
+   ]
+  ],
+  "error": null
+ },
  "# Move the cuts with the sliders, or switch to the surface\nunknown x, y, z\nheatmap(sin(x)*cos(y) + sin(y)*cos(z) + sin(z)*cos(x))": {
   "cells": [
    [
     {
      "kind": "picture",
      "of": "plot"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# Nothing below 500, then all of x above it, up to 1500\nunknown x\npaid = min(max(x - 500, 0), 1500)\nplot(paid, 0, 3000)\n\n# Its exact average, when x is exponential with a mean of 1000\nintegrate(paid*density(exponential(1/1000), x), x, 0, infinity)\n\n# The x that gives 1000\nsolve(paid == 1000)": {
+  "cells": [
+   [
+    {
+     "kind": "picture",
+     "of": "plot"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "1000*exp(-1/2) - 1000*exp(-2)",
+     "latex": "1000 \\, e^{-\\frac{1}{2}} - 1000 \\, e^{-2}"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[1500]",
+     "latex": "\\left[1500\\right]"
     }
    ]
   ],
@@ -893,6 +989,33 @@
     {
      "kind": "picture",
      "of": "search"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# Sales of 5 products since launch, year after year. Newer ones have shorter rows\nsales = [[100, 180, 220, 235, 240], [110, 205, 250, 268], [95, 170, 212], [130, 241], [120]]\n\n# How much a product grows from each year to the next\napprox(growth_factors(sales), 4)\n\n# Every row up to year 5, if they keep growing like that\napprox(complete_rows(sales), 4)\n\n# The error to expect on each final total, and on their sum\napprox(projection_errors(sales), 3)": {
+  "cells": [
+   [],
+   [
+    {
+     "kind": "formula",
+     "text": "[1.83, 1.229, 1.07, 1.021]",
+     "latex": "\\left[1.83,\\; 1.229,\\; 1.07,\\; 1.021\\right]"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[[100, 180, 220, 235, 240], [110, 205, 250, 268, 273.7], [95, 170, 212, 226.9, 231.7], [130, 241, 296.1, 316.9, 323.7], [120, 219.6, 269.8, 288.8, 294.9]]",
+     "latex": "\\begin{pmatrix}100 & 180 & 220 & 235 & 240 \\\\ 110 & 205 & 250 & 268 & 273.7 \\\\ 95 & 170 & 212 & 226.9 & 231.7 \\\\ 130 & 241 & 296.1 & 316.9 & 323.7 \\\\ 120 & 219.6 & 269.8 & 288.8 & 294.9\\end{pmatrix}"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[[0, 0.202, 0.761, 4.23, 7.53], 9.29]",
+     "latex": "\\left[\\left[0,\\; 0.202,\\; 0.761,\\; 4.23,\\; 7.53\\right],\\; 9.29\\right]"
     }
    ]
   ],
@@ -1009,6 +1132,31 @@
     {
      "kind": "picture",
      "of": "bode"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "# The share of batteries that fail in each year of use\nfailing = [2/100, 3/100, 5/100, 9/100, 16/100, 28/100, 45/100, 70/100, 1]\nworking = cumprod([1 - share for share in failing])\nbar_plot(approx(working, 3))\n\n# Half a battery-year in the first year, then what still works\napprox(1/2 + sum(working), 3)\n\n# 100 a year for each battery that still works, at 4% a year: its worth today\napprox(present_value(100*working, 4/100), 5)": {
+  "cells": [
+   [
+    {
+     "kind": "picture",
+     "of": "bars"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "5.7",
+     "latex": "5.7"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "455.43",
+     "latex": "455.43"
     }
    ]
   ],
@@ -1344,6 +1492,18 @@
   ],
   "error": null
  },
+ "approx(gamma_share(5/2, 2))": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "0.4505840486",
+     "latex": "0.4505840486"
+    }
+   ]
+  ],
+  "error": null
+ },
  "approx(gelu(1))": {
   "cells": [
    [
@@ -1411,6 +1571,18 @@
      "kind": "formula",
      "text": "3.14159265358979323846264338328",
      "latex": "3.14159265358979323846264338328"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "approx(quantile(lognormal(7, 1), 95/100))": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "5680.835676",
+     "latex": "5680.835676"
     }
    ]
   ],
@@ -2185,8 +2357,8 @@
    [
     {
      "kind": "formula",
-     "text": "[10.03, 10]",
-     "latex": "\\left[10.03,\\; 10\\right]"
+     "text": "[10.08, 10]",
+     "latex": "\\left[10.08,\\; 10\\right]"
     }
    ]
   ],
@@ -2211,6 +2383,18 @@
      "kind": "formula",
      "text": "[1, 2, 3, 2, 3, 3, 3, 1, 1, 2]",
      "latex": "\\left[1,\\; 2,\\; 3,\\; 2,\\; 3,\\; 3,\\; 3,\\; 1,\\; 1,\\; 2\\right]"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "column([[\"year\", \"sales\"], [2024, 120], [2025, 150]], \"sales\")": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[120, 150]",
+     "latex": "\\left[120,\\; 150\\right]"
     }
    ]
   ],
@@ -2246,6 +2430,18 @@
     {
      "kind": "picture",
      "of": "geometry"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "complete_rows([[100, 150, 165], [110, 170], [120]])": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[[100, 150, 165], [110, 170, 187], [120, 1280/7, 1408/7]]",
+     "latex": "\\begin{pmatrix}100 & 150 & 165 \\\\ 110 & 170 & 187 \\\\ 120 & \\frac{1280}{7} & \\frac{1408}{7}\\end{pmatrix}"
     }
    ]
   ],
@@ -2499,6 +2695,18 @@
   ],
   "error": null
  },
+ "cumprod([1, 2, 3, 4])": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[1, 2, 6, 24]",
+     "latex": "\\left[1,\\; 2,\\; 6,\\; 24\\right]"
+    }
+   ]
+  ],
+  "error": null
+ },
  "cumsum([1, 2, 3, 4])": {
   "cells": [
    [
@@ -2518,6 +2726,18 @@
      "kind": "formula",
      "text": "1/2",
      "latex": "\\frac{1}{2}"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "cumulative(weibull(2, 10), 5)": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "-exp(-1/4) + 1",
+     "latex": "-e^{-\\frac{1}{4}} + 1"
     }
    ]
   ],
@@ -2659,6 +2879,18 @@
      "kind": "formula",
      "text": "63/256",
      "latex": "\\frac{63}{256}"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "density(negative_binomial(3, 1/2), 2)": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "3/16",
+     "latex": "\\frac{3}{16}"
     }
    ]
   ],
@@ -2956,6 +3188,18 @@
   ],
   "error": null
  },
+ "expectation(gamma_distribution(3, 10))": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "30",
+     "latex": "30"
+    }
+   ]
+  ],
+  "error": null
+ },
  "expectation(uniform(0, 10))": {
   "cells": [
    [
@@ -3161,6 +3405,18 @@
      "kind": "formula",
      "text": "[1, 1/2, 1/4, 1/8]",
      "latex": "\\left[1,\\; \\frac{1}{2},\\; \\frac{1}{4},\\; \\frac{1}{8}\\right]"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "fit_distribution([120, 340, 95, 800, 210], lognormal)": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "lognormal(5.4404067, 0.76419192)",
+     "latex": "\\operatorname{lognormal}\\left(5.4404067, 0.76419192\\right)"
     }
    ]
   ],
@@ -3383,6 +3639,18 @@
      "kind": "formula",
      "text": "false",
      "latex": "\\text{false}"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "growth_factors([[100, 150, 165], [110, 170], [120]])": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[32/21, 11/10]",
+     "latex": "\\left[\\frac{32}{21},\\; \\frac{11}{10}\\right]"
     }
    ]
   ],
@@ -3983,6 +4251,18 @@
   ],
   "error": null
  },
+ "log_likelihood(normal(0, 1), [1/2, -1, 2])": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "-5.3818156",
+     "latex": "-5.3818156"
+    }
+   ]
+  ],
+  "error": null
+ },
  "log(1000)": {
   "cells": [
    [
@@ -4073,6 +4353,18 @@
   ],
   "error": null
  },
+ "mean(random_totals(poisson(3), exponential(1/100), 1000))": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "305.5635222",
+     "latex": "305.5635222"
+    }
+   ]
+  ],
+  "error": null
+ },
  "measure(ket(\"+\"), 100)": {
   "cells": [
    [
@@ -4090,8 +4382,8 @@
    [
     {
      "kind": "formula",
-     "text": "[[0, 481], [1, 519]]",
-     "latex": "\\begin{pmatrix}\\text{0} & 481 \\\\ \\text{1} & 519\\end{pmatrix}"
+     "text": "[[0, 504], [1, 496]]",
+     "latex": "\\begin{pmatrix}\\text{0} & 504 \\\\ \\text{1} & 496\\end{pmatrix}"
     }
    ]
   ],
@@ -4843,6 +5135,18 @@
   ],
   "error": null
  },
+ "projection_errors([[100, 150, 165, 168], [110, 170, 186], [120, 175], [130]])": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[[0, 0.1175245126, 0.8878678604, 7.081149439], 7.183577271]",
+     "latex": "\\left[\\left[0,\\; 0.1175245126,\\; 0.8878678604,\\; 7.081149439\\right],\\; 7.183577271\\right]"
+    }
+   ]
+  ],
+  "error": null
+ },
  "psk_bits([1 + 0.1i, -0.9i], 4)": {
   "cells": [
    [
@@ -4921,6 +5225,18 @@
      "kind": "formula",
      "text": "7/4",
      "latex": "\\frac{7}{4}"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "quantile(pareto(2, 1000), 99/100)": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "10000",
+     "latex": "10000"
     }
    ]
   ],
@@ -5748,6 +6064,18 @@
   ],
   "error": null
  },
+ "tail_mean([1, 2, 3, 4, 5, 6, 7, 8, 9, 100], 8/10)": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "109/2",
+     "latex": "\\frac{109}{2}"
+    }
+   ]
+  ],
+  "error": null
+ },
  "tan(pi/3)": {
   "cells": [
    [
@@ -5833,6 +6161,37 @@
     {
      "kind": "text",
      "text": "true, for example n = 5"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "times = [12, 31, 8, 45, 22, 160, 19, 27, 74, 15, 38, 9, 52, 24, 97, 18, 33, 14, 61, 28]\nhistogram(times)\n\n# The best of each kind, and how well it explains the data: higher is better\nkinds = [normal, exponential, gamma_distribution, lognormal]\nfits = [fit_distribution(times, kind) for kind in kinds]\n[[fit, log_likelihood(fit, times)] for fit in fits]\n\n# The lognormal wins. The time that 95% stay below\napprox(quantile(fits[4], 95/100), 4)\n\nunknown x\nplot([density(fits[1], x), density(fits[4], x)], 0, 180)": {
+  "cells": [
+   [
+    {
+     "kind": "picture",
+     "of": "bars"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "[[normal(39.35, 35.657082), -99.8577263], [exponential(0.025412961), -93.4499195], [gamma_distribution(1.7563531, 22.404379), -91.83912707], [lognormal(3.361572, 0.76578847), -90.27322434]]",
+     "latex": "\\begin{pmatrix}\\operatorname{normal}\\left(39.35, 35.657082\\right) & -99.8577263 \\\\ \\operatorname{exponential}\\left(0.025412961\\right) & -93.4499195 \\\\ \\operatorname{gamma}\\left(1.7563531, 22.404379\\right) & -91.83912707 \\\\ \\operatorname{lognormal}\\left(3.361572, 0.76578847\\right) & -90.27322434\\end{pmatrix}"
+    }
+   ],
+   [
+    {
+     "kind": "formula",
+     "text": "101.6",
+     "latex": "101.6"
+    }
+   ],
+   [
+    {
+     "kind": "picture",
+     "of": "plot"
     }
    ]
   ],
@@ -7312,6 +7671,18 @@
   ],
   "error": null
  },
+ "unknown x\nregression([0, 1, 2, 3], [1, 3, 4, 9], x, \"poisson\")": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "exp(0.65738599*x + 0.20566408)",
+     "latex": "e^{0.65738599 \\, x + 0.20566408}"
+    }
+   ]
+  ],
+  "error": null
+ },
  "unknown x\nshort = normal(0, 1)\nwide = normal(1, 2)\nplot(density(short, x), density(wide, x), cumulative(short, x), -6, 6)\n\n# The chance to be within 2 of the mean\napprox(probability_between(short, -2, 2))": {
   "cells": [
    [
@@ -7557,6 +7928,18 @@
      "kind": "formula",
      "text": "x - 1",
      "latex": "x - 1"
+    }
+   ]
+  ],
+  "error": null
+ },
+ "unknown x, y\nfind_minimum((x - 1)^2 + exp(y) - y, [x, y], [0, 1])": {
+  "cells": [
+   [
+    {
+     "kind": "formula",
+     "text": "[1, [1, 0]]",
+     "latex": "\\left[1,\\; \\left[1,\\; 0\\right]\\right]"
     }
    ]
   ],

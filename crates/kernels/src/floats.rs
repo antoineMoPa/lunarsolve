@@ -13,6 +13,9 @@
 //!   (floats-round floats digits)             rounded to that many significant digits
 //!   (floats-select xs positions)             the items of xs at those positions (a gather)
 //!   (floats-histogram xs edges)              how many xs fall in [edge i, edge i+1), per bin
+//!   (floats-cumsum floats)                   the running sums
+//!   (floats-find-positions xs edges)         for each x, how many of the rising edges are <= x
+//!   (gamma-floats count shape seed)          random numbers of the gamma distribution, scale 1
 //!   (floats-get-decimal floats index digits) the item at full precision (17 significant digits),
 //!                                            printed with that many digits. nothing when not finite
 //!
@@ -26,7 +29,7 @@ use crate::signal::values::{build_vector, read_items, round_to_rational};
 use lunarsolve_vm::native::NativeFunction;
 use lunarsolve_vm::value::Value;
 
-pub static NATIVES: [NativeFunction; 26] = [
+pub static NATIVES: [NativeFunction; 29] = [
     NativeFunction { name: "floats", call: build_floats },
     NativeFunction { name: "is-floats", call: |a| Ok(Value::Boolean(matches!(a, [Value::Floats(_)]))) },
     NativeFunction { name: "floats-to-list", call: convert_floats_to_vector },
@@ -53,6 +56,9 @@ pub static NATIVES: [NativeFunction; 26] = [
     NativeFunction { name: "floats-sum-groups", call: sum_float_groups },
     NativeFunction { name: "floats-min-position", call: find_smallest_float_position },
     NativeFunction { name: "floats-round", call: round_floats_to_digits },
+    NativeFunction { name: "floats-cumsum", call: |a| with_one(a, "floats-cumsum", |f| Ok(build_floats_value(add_up_floats(f)))) },
+    NativeFunction { name: "floats-find-positions", call: find_positions_between_edges },
+    NativeFunction { name: "gamma-floats", call: build_gamma_floats },
 ];
 
 /// Generic float functions for formulas, for `numeric::register_float_functions`.
@@ -311,6 +317,63 @@ fn count_floats_in_bins(arguments: &[Value]) -> Result<Value, String> {
         }
     }
     Ok(build_floats_value(counts))
+}
+
+fn add_up_floats(numbers: &[f64]) -> Vec<f64> {
+    let mut total = 0.0;
+    numbers.iter().map(|number| { total += number; total }).collect()
+}
+
+/// (floats-find-positions floats edges): with edges 1 2 3, the number 2.5 gives 2.
+fn find_positions_between_edges(arguments: &[Value]) -> Result<Value, String> {
+    let [floats, edges] = arguments else {
+        return Err("floats-find-positions: expects floats and edges".to_string());
+    };
+    let (numbers, edges) = (read_floats(floats)?, read_floats(edges)?);
+    if edges.windows(2).any(|pair| !(pair[0] <= pair[1])) {
+        return Err("floats-find-positions: expects edges from low to high".to_string());
+    }
+    Ok(build_floats_value(
+        numbers.iter().map(|number| edges.partition_point(|edge| edge <= number) as f64).collect(),
+    ))
+}
+
+/// Marsaglia and Tsang: a cube of a normal number, kept or drawn again. Shapes below 1 go through
+/// shape + 1.
+fn draw_gamma(random: &mut RandomNumbers, shape: f64) -> f64 {
+    if shape < 1.0 {
+        let share = random.next_unit().max(f64::MIN_POSITIVE);
+        return draw_gamma(random, shape + 1.0) * share.powf(1.0 / shape);
+    }
+    let d = shape - 1.0 / 3.0;
+    let c = 1.0 / (9.0 * d).sqrt();
+    loop {
+        let normal = draw_gaussian(random);
+        let cube = (1.0 + c * normal).powi(3);
+        if cube <= 0.0 {
+            continue;
+        }
+        let share = random.next_unit().max(f64::MIN_POSITIVE);
+        if share.ln() < 0.5 * normal * normal + d - d * cube + d * cube.ln() {
+            return d * cube;
+        }
+    }
+}
+
+fn build_gamma_floats(arguments: &[Value]) -> Result<Value, String> {
+    let [count, shape, seed] = arguments else {
+        return Err("gamma-floats: expects a count, a shape and a seed or nothing".to_string());
+    };
+    let shape = read_float(shape, "gamma-floats")?;
+    if !(shape > 0.0 && shape.is_finite()) {
+        return Err("gamma-floats: expects a shape above 0".to_string());
+    }
+    let count = read_index(count, "gamma-floats")?;
+    let mut random = match seed {
+        Value::Nothing => RandomNumbers::start_new(),
+        seed => RandomNumbers::start_with_seed(read_index(seed, "gamma-floats")? as u64 + 1),
+    };
+    Ok(build_floats_value((0..count).map(|_| draw_gamma(&mut random, shape)).collect()))
 }
 
 /// Box–Muller: a normal number with mean 0 and deviation 1.

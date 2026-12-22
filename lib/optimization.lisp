@@ -19,9 +19,27 @@
         (fail name "works with one unknown. With several, use critical_points(formula, [x, y])"))
     (define domain (if (= size 3) (expect-set name (get-third arguments)) (build-all-reals)))
     (if (= domain empty-set) (fail name "needs a set that is not empty"))
+    (set domain (keep-real-values formula x domain))
+    (if (= domain empty-set) (fail name "found no real value of" (format-math formula)))
     (if (or (contains-call-to 'sin formula x) (contains-call-to 'cos formula x))
         (check-bounded-domain name domain))
     (list formula x domain)))
+
+; ln(u) is real only for u > 0, and a root like sqrt(u) only for u >= 0. This handles each u that is
+; a polynomial.
+(define keep-real-values
+  (function (formula x domain)
+    (if (or (not (is-list formula)) (not (contains-variable formula x))) (return domain))
+    (define inside (get-second formula))
+    (define name
+      (if (is-call-to 'ln formula) '>
+      (if (and (is-call-to '^ formula) (is-number (get-third formula)) (not (is-integer (get-third formula))))
+          (if (< (get-third formula) 0) '> '>=)
+          nothing)))
+    (if (and (not (= name nothing)) (contains-variable inside x)
+             (not (= (list-polynomial-coefficients inside x) nothing)))
+        (set domain (intersect-sets domain (solve-comparison (list name inside 0) x))))
+    (fold-items (function (kept part) (if (= kept empty-set) kept (keep-real-values part x kept))) domain (rest formula))))
 
 ; sin and cos repeat: without bounds, they have no end of candidates.
 (define check-bounded-domain
@@ -204,7 +222,14 @@
           (if (has-item (function (value) (= (find-real-value value) nothing)) values) nothing
               (do
                 (define here matrix)
-                (combine-items (function (name value) (set here (math:replace here name value))) names values)
-                (list '[] (build-list values) (name-critical-point here)))))
+                (define height formula)
+                (combine-items
+                  (function (name value)
+                    (set here (math:replace here name value))
+                    (set height (math:replace height name value)))
+                  names values)
+                ; ln(-1) is not real, so nothing is critical there.
+                (if (= (find-real-value height) nothing) nothing
+                    (list '[] (build-list values) (name-critical-point here))))))
         solutions))
     (build-list (keep-items (function (row) (not (= row nothing))) rows))))

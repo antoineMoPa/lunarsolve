@@ -40,7 +40,19 @@
   '(("x" "a number, a formula or a list"))
   "relu(-3)")
 
-(define math:relu (function (x) (apply-activation 'relu (list x))))
+(define math:relu
+  (function (x)
+    (define inside (find-inner-relu x))
+    (if (= inside nothing) (apply-activation 'relu (list x)) (math:relu inside))))
+
+; relu(relu(u) - 3) is relu(u - 3): the inner one changes nothing where the outer one is above 0.
+(define find-inner-relu
+  (function (formula)
+    (if (not (and (is-call-to '+ formula) (= (count-items formula) 3))) (return nothing))
+    (define shift (keep-items is-number (rest formula)))
+    (define inner (keep-items (function (term) (is-call-to 'relu term)) (rest formula)))
+    (if (or (is-empty shift) (is-empty inner) (> (first shift) 0)) nothing
+        (add (get-second (first inner)) (first shift)))))
 (document 'leaky_relu "Activations" "leaky_relu(x, a)" "x above 0, a*x below."
   '(("x" "a number, a formula or a list")
    ("a" "the slope below 0. Optional: 1/100"))

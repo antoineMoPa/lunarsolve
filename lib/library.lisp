@@ -661,13 +661,17 @@ Functions: derive integrate expand simplify plot sin cos exp ln sqrt abs atan fl
 Integers: gcd lcm mod quotient is_prime next_prime primes factor divisors factorial binomial
   fibonacci totient power_mod inverse_mod bezout xor bitand bitor, and a // b rounds down
 Activations: relu leaky_relu sigmoid tanh softplus gelu silu elu erf step softmax
-Lists: sum product cumsum differences mean median min max sort reverse linspace range length append
+Lists: sum product cumsum cumprod differences mean median min max sort reverse linspace range length append
 Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
   inverse pinv rank rref solve matmul
 Vectors: v.x v.xy v[1..2], u*v (dot), u .* v (also ./ .^), vec2 vec3 vec4 normalize, and 4x4 transforms: transform_matrix
   translation scaling rotation rotation_x rotation_y rotation_z transform_point
 Robotics: dh inverse_kinematics ik_steps arm
 Neural networks: train_network network_error
+Data: load_table column fit_distribution log_likelihood regression find_minimum random_totals tail_mean
+  growth_factors complete_rows projection_errors
+Distributions: normal lognormal uniform exponential gamma_distribution weibull pareto poisson
+  negative_binomial binomial_distribution, for density cumulative quantile random_sample
 Constants: e pi i (the imaginary unit: (1 + 2i)*(3 - i), sqrt(-4), re im conj arg abs)
 Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
 Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")

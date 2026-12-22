@@ -2,6 +2,7 @@
 
 import { findNameAtPosition } from "../docs/word_at_position.ts";
 import { createButton, createElement } from "../shared/dom_helpers.ts";
+import { convertPastedTable } from "../tables/pasted_table.ts";
 
 export interface SourceInputActions {
   runSource(source: string): void;
@@ -31,6 +32,7 @@ export class SourceInput {
     });
     this.box.addEventListener("input", () => this.fitHeight());
     this.box.addEventListener("keydown", (event) => this.handleKey(event));
+    this.box.addEventListener("paste", (event) => this.pasteTable(event));
     this.box.addEventListener("click", () => this.openDocOfClickedName());
     this.setSource(source);
   }
@@ -88,6 +90,19 @@ export class SourceInput {
   private insertText(text: string): void {
     this.box.setRangeText(text, this.box.selectionStart, this.box.selectionEnd, "end");
     this.fitHeight();
+  }
+
+  /** Cells of a spreadsheet arrive as a list. Other texts paste as they are. */
+  private pasteTable(event: ClipboardEvent): void {
+    const clipboard = event.clipboardData;
+    if (!clipboard || this.isWritingText) return;
+    const list = convertPastedTable(clipboard.getData("text/plain"), clipboard.getData("text/html"));
+    if (list === null) return;
+    event.preventDefault();
+    // In an empty cell the table gets a name, ready for column(table, 1).
+    const text = this.box.value.trim() === "" ? `table = ${list}` : list;
+    // Unlike setRangeText, insertText keeps Ctrl+Z. It fires "input", which fits the height.
+    if (!document.execCommand("insertText", false, text)) this.insertText(text);
   }
 
   private handleKey(event: KeyboardEvent): void {

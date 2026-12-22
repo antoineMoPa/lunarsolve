@@ -79,6 +79,7 @@ limit(sin(x)/x, x, 0)      # 1. Also infinity, and "left" or "right" as a side
 unknown k, n
 sum(k^2, k, 1, n)          # n^3/3 + n^2/2 + n/6
 sum(1/k^2, k, 1, infinity) # pi^2/6
+max(x - 5, 0)              # relu(x - 5). min and max of unknowns plot, integrate and solve
 minimize(x^2 + x)          # [-1/4, [-1/2]]: the value, and where. Also maximize, critical_points
 gradient(x^2*y, [x, y])    # [2*x*y, x^2]. Also jacobian, hessian, divergence, curl, laplacian
 
@@ -112,6 +113,19 @@ coins = binomial_distribution(20, 1/2)
 probability_between(normal(0, 1), -1, 1)       # erf(sqrt(2)/2), approx gives 0.6826894921
 linear_fit([[0, 1], [1, 3], [2, 4]], x)        # 3*x/2 + 7/6
 bar_plot(frequencies([1, 2, 2, 3]))            # a bar chart. Also histogram(data)
+quantile(pareto(2, 1000), 99/100)              # 10000. Also lognormal, gamma_distribution, weibull,
+                                               # negative_binomial, exponential, uniform, poisson
+
+# Data: tables, fits and predictions
+table = [["year", "sales"], [2024, 120], [2025, 150], [2026, 210]]
+                                               # or paste cells from a spreadsheet, or load_table("sales.csv")
+column(table, "sales")                         # [120, 150, 210]
+fit_distribution([12, 31, 8, 45], lognormal)   # by maximum likelihood. log_likelihood compares fits
+regression([0, 1, 2, 3], [1, 3, 4, 9], x, "poisson")   # a formula. Also "gamma", "tweedie", "logistic"
+find_minimum((x - 1)^2 + abs(y), [x, y], [5, 5])       # [0, [1, 0]]: the value, and where
+totals = random_totals(poisson(3), lognormal(7, 1), 10000)   # sums of a random number of amounts
+tail_mean(totals, 99/100)                      # the average of the worst 1%
+complete_rows([[100, 150, 165], [110, 170], [120]])    # short rows grow like the older ones (chain ladder)
 
 # Polynomials and groups
 factor(x^4 + 4)                                # [[x^2 - 2*x + 2, 1], [x^2 + 2*x + 2, 1]]

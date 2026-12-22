@@ -1,6 +1,7 @@
 // Every sample runs alone: it declares its own unknowns and functions.
 
 import { CALCULUS_SAMPLES, FINANCE_SAMPLES, HEATMAP_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
+import { DATA_SAMPLES } from "./data_samples.ts";
 import { NETWORK_SAMPLES } from "./network_samples.ts";
 import { ROBOTICS_SAMPLES } from "./robotics_samples.ts";
 import { VECTOR_SAMPLES } from "./vector_samples.ts";
@@ -151,6 +152,7 @@ draw(k, tangents(p, k), p, c)`,
   ...CALCULUS_SAMPLES,
 
   ...STRUCTURE_SAMPLES,
+  ...DATA_SAMPLES,
   ...FINANCE_SAMPLES,
 
   { group: "Plots", title: "Two curves", source: "unknown x\nplot(sin(x), x/3)", summary: "plot draws several formulas of x on the same axes, here sin(x) and x/3. The curves cross where sin(x) = x/3." },

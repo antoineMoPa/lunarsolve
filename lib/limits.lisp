@@ -320,12 +320,17 @@
   (function (name groups)
     (if (= name 'exp) (return (expand-exponential groups)))
     (if (= name 'ln) (return (expand-logarithm groups)))
-    (if (= name 'abs)
+    (if (contains-item '(abs relu step) name)
         (do
           (define parts (split-leading-term groups))
-          (if (= parts nothing) (return (if (is-empty groups) '() nothing)))
+          (if (and (= parts nothing) (is-empty groups))
+              (return (if (= name 'step) (build-constant-expansion 1) '())))
+          (if (= parts nothing) (return nothing))
           (define sign (find-coefficient-sign (get-second (get-second parts))))
-          (return (if (= sign nothing) nothing (scale-expansion groups sign)))))
+          (if (= sign nothing) (return nothing))
+          (return (if (= name 'abs) (scale-expansion groups sign)
+                  (if (= sign -1) '()
+                  (if (= name 'relu) groups (build-constant-expansion 1)))))))
     ; tanh and sigmoid are fractions of exponentials.
     (if (or (= name 'tanh) (= name 'sigmoid))
         (do

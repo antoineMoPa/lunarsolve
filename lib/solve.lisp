@@ -76,6 +76,8 @@
         (if (= (math:simplify formula) 0)
             (fail "every value of" (format-math x) "solves this equation")
             (return '()))))
+    (if (or (contains-call-to 'relu formula x) (contains-call-to 'step formula x))
+        (return (solve-by-pieces formula x)))
     (define cleared (clear-denominators formula x))
     (define coefficients (list-polynomial-coefficients (first cleared) x))
     (define roots
@@ -91,6 +93,26 @@
                (function (denominator) (= (math:simplify (math:replace denominator x root)) 0))
                (get-second cleared))))
       roots)))
+
+; relu(u) and step(u) have one formula where u is above 0, and another below. A root counts when it
+; solves the formula as it was written.
+(define solve-by-pieces
+  (function (formula x)
+    (define is-zero-somewhere false)
+    (define found
+      (fold-items
+        (function (roots choice)
+          (define clean (math:simplify choice))
+          (if (contains-variable clean x) (merge-roots roots (solve-formula clean x))
+              (do (if (= clean 0) (set is-zero-somewhere true)) roots)))
+        '() (remove-piecewise-parts formula x)))
+    (if is-zero-somewhere
+        (if (has-item (function (piece) (not (= (get-low piece) (get-high piece))))
+                      (list-pieces (solve-comparison (list '== formula 0) x)))
+            (fail "a whole range of" (format-math x) "solves this equation. To get it, write <= or >= instead of ==")))
+    (keep-items
+      (function (root) (not (is-clearly-nonzero (math:simplify (math:replace formula x root)))))
+      found)))
 
 ; ---- Fractions ----
 

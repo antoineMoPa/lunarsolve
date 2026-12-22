@@ -15,6 +15,8 @@
 ; sqrt(2) and 7/5 compare by their decimals once the exact difference is not a plain number.
 (define is-item-before
   (function (name left right)
+    (if (or (is-infinity right) (is-minus-infinity left)) (return (not (= left right))))
+    (if (or (is-infinity left) (is-minus-infinity right)) (return false))
     (define below (is-below (expect-formula left) (expect-formula right)))
     (if (or (= below true) (= below false)) below
         (do
@@ -24,7 +26,9 @@
 
 (define sort-math-items
   (function (name items)
-    (sort-items (function (left right) (is-item-before name left right)) items)))
+    (if (has-item (function (item) (not (is-number item))) items)
+        (sort-items (function (left right) (is-item-before name left right)) items)
+        (sort-numbers items))))
 
 ; Library names stay free for programs: sum = 0 makes sum a variable, like total = 0.
 
@@ -59,6 +63,17 @@
     (define total 0)
     (build-list
       (map-items (function (item) (do (set total (add total item)) total))
+                 (get-list-items items)))))
+
+(document 'cumprod "Lists" "cumprod(list)" "The running products: item k is the product of the first k items."
+  '(("list" "a list of numbers or formulas"))
+  "cumprod([1, 2, 3, 4])")
+
+(define math:cumprod
+  (function (items)
+    (define total 1)
+    (build-list
+      (map-items (function (item) (do (set total (multiply total item)) total))
                  (get-list-items items)))))
 
 (document 'differences "Lists" "differences(list)" "The differences of neighbors: item k is list[k + 1] - list[k]. Undoes cumsum, apart from the first item."
@@ -98,24 +113,48 @@
         (get-list-item sorted (+ half 1))
         (divide (add (get-list-item sorted half) (get-list-item sorted (+ half 1))) 2))))
 
-(document 'min "Lists" "min(list)" "The smallest item. Also min(a, b, ...)."
-  '(("list" "a list of real numbers"))
+; With unknowns, max(a, b) is a formula: b + relu(a - b). It plots, derives and integrates.
+(define pick-larger-item
+  (function (name left right)
+    (if (is-order-open name left right)
+        (if (is-number left) (add left (math:relu (subtract right left)))
+            (add right (math:relu (subtract left right))))
+    (if (is-item-before name left right) right left))))
+
+(define pick-smaller-item
+  (function (name left right)
+    (if (is-order-open name left right)
+        (if (is-number left) (subtract right (math:relu (subtract right left)))
+            (subtract left (math:relu (subtract left right))))
+    (if (is-item-before name right left) right left))))
+
+; True when the values of the unknowns decide which one comes first. Complex numbers have no order.
+(define is-order-open
+  (function (name left right)
+    (if (or (is-infinite left) (is-infinite right)) (return false))
+    (define below (is-below (expect-formula left) (expect-formula right)))
+    (and (not (or (= below true) (= below false)))
+         (not (is-empty (list-variables (list '+ left right))))
+         (not (contains-variable (list '+ left right) 'ⅈ)))))
+
+(document 'min "Lists" "min(list)" "The smallest item. Also min(a, b, ...). With unknowns, a formula with relu."
+  '(("list" "a list of real numbers or formulas"))
   "min([3, -1, 2])")
 
 (define math:min
   (function (arguments)
     (define values (list-variadic-items "min" arguments))
-    (fold-items (function (best item) (if (is-item-before "min" item best) item best))
+    (fold-items (function (best item) (pick-smaller-item "min" best item))
                 (first values) (rest values))))
 
-(document 'max "Lists" "max(list)" "The largest item. Also max(a, b, ...)."
-  '(("list" "a list of real numbers"))
+(document 'max "Lists" "max(list)" "The largest item. Also max(a, b, ...). With unknowns, a formula with relu: max(x, 0) is relu(x)."
+  '(("list" "a list of real numbers or formulas"))
   "max([3, -1, 2])")
 
 (define math:max
   (function (arguments)
     (define values (list-variadic-items "max" arguments))
-    (fold-items (function (best item) (if (is-item-before "max" best item) item best))
+    (fold-items (function (best item) (pick-larger-item "max" best item))
                 (first values) (rest values))))
 
 ; ---- Order ----
