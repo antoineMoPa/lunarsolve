@@ -1,13 +1,12 @@
 // heatmap(f) with three unknowns, drawn by the graphics card: a cloud, thicker where the values
 // are far from 0, the solid that holds every value beyond a level, or three cuts through the box.
 
-import * as THREE from "three";
-
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { Grid, PlotDescription, PlotSource } from "../engine/engine_client.ts";
 import { formatReading } from "./axis_ticks.ts";
 import type { ColorScale } from "./color_scale.ts";
-import { VOLUME_FRAGMENT_SHADER, VOLUME_VERTEX_SHADER } from "./volume_shaders.ts";
+import { AXES, findBoxEntry, isInsideBox, locateOnRay, replaceAxis, type Axis, type Ray, type Vector } from "./space_math.ts";
+import { releaseItems, type TextureItem, type VolumeItem } from "./space_renderer.ts";
 
 const READING_STEPS = 200;
 
@@ -24,15 +23,15 @@ const FADED_STRENGTH = 0.08;
 
 export class VolumeView {
   readonly element = createElement("div", { class: "plot-volume" });
-  readonly box: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
   private mode: Mode = "cloud";
   /** Until a person picks one, the first values pick the mode. */
   private hasChosenMode = false;
   private readonly levels = { cloud: 0.5, surface: 0.4 };
   /** Where the cuts are, around the middle of the box. */
-  private readonly cuts = new THREE.Vector3();
+  private cuts: Vector = [0, 0, 0];
   private grid: Grid | null = null;
-  private readonly colors: THREE.DataTexture;
+  private field: TextureItem | null = null;
+  private readonly colors: TextureItem;
   private readonly slider = createElement("input", { type: "range", min: "0.01", max: "0.99", step: "0.005" });
   private readonly reading = createElement("output");
   private readonly levelControl = createElement("label", {}, this.slider, this.reading);
@@ -45,29 +44,15 @@ export class VolumeView {
     private readonly plot: PlotDescription,
     private readonly source: PlotSource,
     private readonly scale: ColorScale,
-    private readonly halfSize: THREE.Vector3,
+    private readonly halfSize: Vector,
     private readonly requestDrawing: () => void,
   ) {
     this.colors = scale.createTexture();
-    this.box = new THREE.Mesh(new THREE.BoxGeometry(2 * halfSize.x, 2 * halfSize.y, 2 * halfSize.z), new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3,
-      vertexShader: VOLUME_VERTEX_SHADER,
-      fragmentShader: VOLUME_FRAGMENT_SHADER,
-      // The far sides are always in view, also from inside the box.
-      side: THREE.BackSide,
-      transparent: true,
-      depthTest: false,
-      uniforms: {
-        field: { value: null }, colors: { value: this.colors }, halfSize: { value: halfSize }, fieldSide: { value: 1 },
-        hasBothSides: { value: scale.hasBothSides }, mode: { value: 0 }, cuts: { value: this.cuts }, level: { value: 0 }, light: { value: new THREE.Vector3(0, 0, 1) },
-      },
-    }));
-    this.box.visible = false;
     this.slider.addEventListener("input", () => {
       if (this.mode !== "cuts") this.levels[this.mode] = Number(this.slider.value);
       this.showControls();
     });
-    this.cutControls = plot.axes.map((name, axis) => this.createCutControl(name, axis as 0 | 1 | 2));
+    this.cutControls = plot.axes.map((name, axis) => this.createCutControl(name, axis as Axis));
     this.element.append(createElement("div", { class: "plot-modes" }, ...this.buttons.map(({ button }) => button)),
       this.levelControl, ...this.cutControls);
     this.showControls();
@@ -83,33 +68,33 @@ export class VolumeView {
       const fillsBox = this.measureLayers(grid, [0, (grid.sides[0] ?? 1) - 1]) >= FADED_STRENGTH;
       this.chooseMode(fillsBox && this.measureLayers(grid, [middle]) >= FADED_STRENGTH ? "cuts" : "cloud");
     }
-    this.getTexture()?.dispose();
-    this.setUniform("field", this.createTexture(grid));
-    this.setUniform("fieldSide", grid.sides[0] ?? 1);
-    this.box.visible = true;
+    if (this.field) releaseItems([this.field]);
+    this.field = this.createFieldTexture(grid);
   }
 
-  /** The light follows the camera, a little from the upper left. */
-  followCamera(camera: THREE.Camera): void {
-    this.setUniform("light", new THREE.Vector3(-0.5, 0.65, 0.8).normalize().applyQuaternion(camera.quaternion));
+  /** What to draw now. Null before the first values. */
+  describeVolume(): VolumeItem | null {
+    if (!this.field) return null;
+    return {
+      field: this.field, colors: this.colors, halfSize: this.halfSize, hasBothSides: this.scale.hasBothSides,
+      mode: MODES.indexOf(this.mode), cuts: this.cuts, level: this.mode === "cuts" ? 0 : this.levels[this.mode],
+    };
   }
 
   disposeTextures(): void {
-    this.getTexture()?.dispose();
-    this.colors.dispose();
+    releaseItems(this.field ? [this.field, this.colors] : [this.colors]);
   }
 
   /** What a ray from the camera shows: the surface it meets, or the strongest value of the cloud. */
-  readRay(ray: THREE.Ray): { point: THREE.Vector3; value: number } | null {
-    const bounds = new THREE.Box3(this.halfSize.clone().negate(), this.halfSize);
-    const start = bounds.containsPoint(ray.origin) ? ray.origin.clone() : ray.intersectBox(bounds, new THREE.Vector3());
-    if (!start) return null;
-    if (this.mode === "cuts") return this.readCuts(ray, bounds);
-    const step = (2 * this.halfSize.length()) / READING_STEPS;
-    let strongest: { point: THREE.Vector3; value: number; strength: number } | null = null;
+  readRay(ray: Ray): { point: Vector; value: number } | null {
+    const start = findBoxEntry(ray, this.halfSize);
+    if (start === null) return null;
+    if (this.mode === "cuts") return this.readCuts(ray);
+    const step = (2 * Math.hypot(...this.halfSize)) / READING_STEPS;
+    let strongest: { point: Vector; value: number; strength: number } | null = null;
     for (let index = 0; index < READING_STEPS; index += 1) {
-      const point = start.clone().addScaledVector(ray.direction, step * index);
-      if (index > 0 && !bounds.containsPoint(point)) break;
+      const point = locateOnRay(ray, start + step * index);
+      if (index > 0 && !isInsideBox(point, this.halfSize)) break;
       const value = this.readValue(point);
       const strength = Math.abs(this.scale.measureStrength(value));
       if (this.mode === "surface") {
@@ -120,14 +105,13 @@ export class VolumeView {
   }
 
   /** The nearest cut with a value. */
-  private readCuts(ray: THREE.Ray, bounds: THREE.Box3): { point: THREE.Vector3; value: number } | null {
-    const reach = bounds.clone().expandByScalar(1e-4);
-    return ([0, 1, 2] as const)
-      .map((axis) => (this.cuts.getComponent(axis) - ray.origin.getComponent(axis)) / ray.direction.getComponent(axis))
+  private readCuts(ray: Ray): { point: Vector; value: number } | null {
+    return AXES
+      .map((axis) => (this.cuts[axis] - ray.origin[axis]) / ray.direction[axis])
       .filter((depth) => depth > 0)
       .sort((left, right) => left - right)
-      .map((depth) => ray.at(depth, new THREE.Vector3()))
-      .filter((point) => reach.containsPoint(point))
+      .map((depth) => locateOnRay(ray, depth))
+      .filter((point) => isInsideBox(point, this.halfSize, 1e-4))
       .map((point) => ({ point, value: this.readValue(point) }))
       .find(({ value }) => !Number.isNaN(value)) ?? null;
   }
@@ -144,13 +128,13 @@ export class VolumeView {
     return count === 0 ? 0 : total / count;
   }
 
-  private createCutControl(name: string, axis: 0 | 1 | 2): HTMLElement {
+  private createCutControl(name: string, axis: Axis): HTMLElement {
     const [start, end] = this.plot.ranges[axis] ?? [-1, 1];
     const input = createElement("input", { type: "range", min: "0", max: "1", step: "0.005", value: "0.5", "aria-label": `Cut along ${name}` });
     const reading = createElement("output");
     const moveCut = () => {
       const place = Number(input.value);
-      this.cuts.setComponent(axis, (2 * place - 1) * this.halfSize.getComponent(axis));
+      this.cuts = replaceAxis(this.cuts, axis, (2 * place - 1) * this.halfSize[axis]);
       reading.textContent = `${name} = ${formatReading(Number((start + (end - start) * place).toPrecision(3)))}`;
       this.requestDrawing();
     };
@@ -160,11 +144,11 @@ export class VolumeView {
   }
 
   /** Between the eight nearest points of the grid. */
-  private readValue(point: THREE.Vector3): number {
+  private readValue(point: Vector): number {
     if (!this.grid) return NaN;
     const { sides: [side = 1], values } = this.grid;
-    const places = ([0, 1, 2] as const).map((axis) => {
-      const position = Math.max(0, Math.min(1, (point.getComponent(axis) / this.halfSize.getComponent(axis) + 1) / 2)) * (side - 1);
+    const places = AXES.map((axis) => {
+      const position = Math.max(0, Math.min(1, (point[axis] / this.halfSize[axis] + 1) / 2)) * (side - 1);
       const low = Math.min(side - 2, Math.floor(position));
       return { low, ratio: position - low, stride: side ** axis };
     });
@@ -188,7 +172,6 @@ export class VolumeView {
   }
 
   private showControls(): void {
-    this.setUniform("mode", MODES.indexOf(this.mode));
     this.levelControl.hidden = this.mode === "cuts";
     for (const control of this.cutControls) control.hidden = this.mode !== "cuts";
     for (const { mode, button } of this.buttons) button.setAttribute("aria-pressed", String(mode === this.mode));
@@ -200,33 +183,15 @@ export class VolumeView {
     const value = formatReading(Number(this.scale.findValue(level).toPrecision(3)));
     this.reading.textContent = this.mode === "cloud" ? `thickness ${Math.round(level * 100)}%`
       : this.scale.hasBothSides ? `beyond ±${value}` : `above ${value}`;
-    this.setUniform("level", level);
   }
 
-  private setUniform(name: string, value: unknown): void {
-    const uniform = this.box.material.uniforms[name];
-    if (uniform) uniform.value = value;
-  }
-
-  private getTexture(): THREE.Texture | null {
-    return this.box.material.uniforms["field"]?.value as THREE.Texture | null;
-  }
-
-  /** Half floats, which every graphics card can blend between points. */
-  private createTexture({ sides, values }: Grid): THREE.Data3DTexture {
-    const texels = new Uint16Array(values.length * 2);
-    const one = THREE.DataUtils.toHalfFloat(1);
+  private createFieldTexture({ sides, values }: Grid): TextureItem {
+    const texels = new Float32Array(values.length * 2);
     values.forEach((value, index) => {
       if (Number.isNaN(value)) return;
-      texels[index * 2] = THREE.DataUtils.toHalfFloat(this.scale.measureStrength(value));
-      texels[index * 2 + 1] = one;
+      texels[index * 2] = this.scale.measureStrength(value);
+      texels[index * 2 + 1] = 1;
     });
-    const texture = new THREE.Data3DTexture(texels, sides[0], sides[1], sides[2]);
-    texture.format = THREE.RGFormat;
-    texture.type = THREE.HalfFloatType;
-    texture.minFilter = texture.magFilter = THREE.LinearFilter;
-    texture.unpackAlignment = 1;
-    texture.needsUpdate = true;
-    return texture;
+    return { kind: "field", sides: [sides[0] ?? 1, sides[1] ?? 1, sides[2] ?? 1], texels };
   }
 }

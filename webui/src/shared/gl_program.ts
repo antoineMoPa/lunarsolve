@@ -1,4 +1,4 @@
-// What the two WebGL2 views share: a program from two shaders, and the full-screen triangle.
+// What the WebGL2 views share: a program from two shaders, and the full-screen triangle.
 
 /** One triangle that covers the screen, so the vertex shader needs no buffer. */
 export const FULL_SCREEN_VERTEX_SHADER = `#version 300 es

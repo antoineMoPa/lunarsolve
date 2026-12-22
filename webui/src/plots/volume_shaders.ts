@@ -1,14 +1,18 @@
 // Walks through the box from front to back, for each pixel. `field` holds how strong each value
 // is, from -1 to 1, in red, and 1 in green where there is a value.
 
-export const VOLUME_VERTEX_SHADER = `
+export const VOLUME_VERTEX_SHADER = `#version 300 es
+uniform mat4 camera;
+uniform vec3 halfSize;
 out vec3 spot;
 void main() {
-  spot = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // The 14 corners of a box as one strip of triangles: bit gl_VertexID tells the side along each axis.
+  ivec3 sides = (ivec3(0x287a, 0x02af, 0x31e3) >> gl_VertexID) & 1;
+  spot = (vec3(sides) * 2.0 - 1.0) * halfSize;
+  gl_Position = camera * vec4(spot, 1.0);
 }`;
 
-export const VOLUME_FRAGMENT_SHADER = `
+export const VOLUME_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 precision highp sampler3D;
 in vec3 spot;
@@ -24,6 +28,7 @@ uniform int mode;
 uniform vec3 cuts;
 uniform float level;
 uniform vec3 light;
+uniform vec3 eye;
 
 const int STEPS = 220;
 
@@ -48,9 +53,9 @@ vec3 shadeSurface(vec3 point, vec3 normal, vec3 ray) {
 }
 
 void main() {
-  vec3 ray = normalize(spot - cameraPosition);
-  vec3 nearSides = (-sign(ray) * halfSize - cameraPosition) / ray;
-  vec3 farSides = (sign(ray) * halfSize - cameraPosition) / ray;
+  vec3 ray = normalize(spot - eye);
+  vec3 nearSides = (-sign(ray) * halfSize - eye) / ray;
+  vec3 farSides = (sign(ray) * halfSize - eye) / ray;
   float start = max(0.0, max(nearSides.x, max(nearSides.y, nearSides.z)));
   float end = min(farSides.x, min(farSides.y, farSides.z));
   if (end <= start) discard;
@@ -58,10 +63,10 @@ void main() {
 
   if (mode == 2) {
     // The nearest cut with a value on this ray.
-    vec3 depths = (cuts - cameraPosition) / ray;
+    vec3 depths = (cuts - eye) / ray;
     for (int index = 0; index < 3; index++) {
       float depth = min(depths.x, min(depths.y, depths.z));
-      vec2 found = readField(cameraPosition + ray * depth);
+      vec2 found = readField(eye + ray * depth);
       if (depth >= start - 1e-4 && depth <= end + 1e-4 && found.g > 0.0) {
         result = vec4(pickColor(found.r), 1.0);
         return;
@@ -72,7 +77,7 @@ void main() {
   }
 
   if (mode == 1) {
-    vec3 entry = cameraPosition + ray * start;
+    vec3 entry = eye + ray * start;
     if (readStrength(entry) >= level) {
       // The box cuts the solid: the flat side shows the values inside.
       vec3 side = step(max(nearSides.x, max(nearSides.y, nearSides.z)) - 1e-5, nearSides);
@@ -82,12 +87,12 @@ void main() {
     float before = start;
     for (int index = 1; index <= STEPS; index++) {
       float after = min(end, start + size * float(index));
-      if (readStrength(cameraPosition + ray * after) >= level) {
+      if (readStrength(eye + ray * after) >= level) {
         for (int halving = 0; halving < 8; halving++) {
           float middle = (before + after) / 2.0;
-          if (readStrength(cameraPosition + ray * middle) >= level) after = middle; else before = middle;
+          if (readStrength(eye + ray * middle) >= level) after = middle; else before = middle;
         }
-        vec3 point = cameraPosition + ray * after;
+        vec3 point = eye + ray * after;
         vec3 reach = 2.0 * halfSize / fieldSide;
         vec3 slope = vec3(
           readStrength(point + vec3(reach.x, 0, 0)) - readStrength(point - vec3(reach.x, 0, 0)),
@@ -109,7 +114,7 @@ void main() {
   for (int index = 0; index < STEPS; index++) {
     float depth = start + size * (float(index) + offset);
     if (depth > end || cover > 0.99) break;
-    vec2 found = readField(cameraPosition + ray * depth);
+    vec2 found = readField(eye + ray * depth);
     float strength = abs(found.r);
     // level 0 is thin and 1 is thick.
     float part = 1.0 - exp(-size * exp(mix(0.0, 5.0, level)) * strength * strength);

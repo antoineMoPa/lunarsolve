@@ -1,10 +1,9 @@
 // Turns values into colors, and draws the bar that explains them.
 
-import * as THREE from "three";
-
 import { createElement } from "../shared/dom_helpers.ts";
 import type { Range } from "../engine/engine_client.ts";
 import { listTicks } from "./axis_ticks.ts";
+import type { TextureItem } from "./space_renderer.ts";
 
 /** Gray is 0. Both sides get lighter away from it, at the same pace. */
 const BELOW_ZERO = ["#383838", "#1757ac", "#338ced", "#b6d5f8"];
@@ -13,6 +12,7 @@ const ABOVE_ZERO = ["#383838", "#9c2f30", "#e5605c", "#fbc9c2"];
 const ONE_SIDE = ["#0e3d7e", "#1b64be", "#338ced", "#84b9f3", "#e3f0fe"];
 const STEPS = 512;
 
+/** From 0 to 255. */
 type Color = [red: number, green: number, blue: number];
 
 export class ColorScale {
@@ -49,13 +49,10 @@ export class ColorScale {
   }
 
   /** The colors from low to high, for a shader. */
-  createTexture(): THREE.DataTexture {
+  createTexture(): TextureItem {
     const texels = new Uint8Array((STEPS + 1) * 4).fill(255);
     for (let step = 0; step <= STEPS; step += 1) texels.set(this.table.subarray(step * 3, step * 3 + 3), step * 4);
-    const texture = new THREE.DataTexture(texels, STEPS + 1, 1);
-    texture.minFilter = texture.magFilter = THREE.LinearFilter;
-    texture.needsUpdate = true;
-    return texture;
+    return { kind: "colors", sides: [STEPS + 1, 1, 1], texels };
   }
 
   /** Values beyond the scale get its end colors. */
@@ -74,9 +71,15 @@ function mixStops(stops: string[], ratio: number): Color {
   return [mixPart(0), mixPart(1), mixPart(2)];
 }
 
-function readHexColor(text: string): Color {
+export function readHexColor(text: string): Color {
   const number = Number.parseInt(text.slice(1), 16);
   return [number >> 16, (number >> 8) & 255, number & 255];
+}
+
+/** From sRGB to the linear parts, from 0 to 1, that lights multiply. */
+export function decodeColor([red, green, blue]: Color): Color {
+  const decodePart = (part: number) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4);
+  return [decodePart(red), decodePart(green), decodePart(blue)];
 }
 
 /** A vertical bar of the colors, with the values next to it. */

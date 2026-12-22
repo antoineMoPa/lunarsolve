@@ -3,7 +3,7 @@
 import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { LifeDescription } from "../engine/engine_client.ts";
 import type { PlotView } from "../plots/plot_view.ts";
-import { buildProgram, drawFullScreen, FULL_SCREEN_VERTEX_SHADER } from "./gl_program.ts";
+import { buildProgram, drawFullScreen, FULL_SCREEN_VERTEX_SHADER } from "../shared/gl_program.ts";
 import { LIFE_DRAW_SHADER, LIFE_STEP_SHADER } from "./life_shaders.ts";
 
 const HEIGHT = 380;

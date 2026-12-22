@@ -120,7 +120,9 @@ result = walk_downhill(start, 60, 0.1)
 w = result[1]
 errors = result[2]
 approx([errors[1], errors[11], errors[31], errors[61]], 3)
+
 plot_points([[k - 1, errors[k]] for k in 1..61], "error")
+
 ${DRAW_FIT}`,
     summary: "Gradient descent moves every weight against the slope of the error, a little at a time. It is simple and it works, but it needs many steps. Large networks learn with variants of it.",
   },
@@ -184,6 +186,7 @@ result = train(start, 25)
 w = result[1]
 errors = result[2]
 [approx(errors[1 + 5k], 3) for k in 0..5]
+
 ${DRAW_FIT}
 
 # The library uses the same method, with 500 random examples. Both networks follow the sine between -3 and 3, and both go wrong outside: no example told them what to do there.

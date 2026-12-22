@@ -95,6 +95,7 @@ there_exists(x, x^2 == 2)`,
 
 # Homology tells them apart
 homology(torus())
+
 homology(klein_bottle())`,
     summary: "The torus and the Klein bottle both have an Euler characteristic of 0. homology tells them apart: the first homology of the Klein bottle has a Z/2 part, and the torus has none.",
   },
@@ -168,6 +169,7 @@ option_plot(spread, now, paid)
 
 # What it is worth now, and the share price where it breaks even
 ["worth now", approx(option_price(spread, now), 5)]
+
 ["breakeven", approx(breakevens(spread, paid), 6)]`,
     summary: "A call spread buys a call at one strike and sells one at a higher strike. option_plot shows the profit at each price of the share, now and at expiry. The sliders change the market and the strikes.",
   },

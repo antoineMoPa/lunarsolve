@@ -5,7 +5,7 @@ import { createButton, createElement } from "../shared/dom_helpers.ts";
 import type { BitplotDescription } from "../engine/engine_client.ts";
 import type { PlotView } from "../plots/plot_view.ts";
 import { buildBitplotShader } from "./bitplot_shaders.ts";
-import { buildProgram, drawFullScreen, FULL_SCREEN_VERTEX_SHADER } from "./gl_program.ts";
+import { buildProgram, drawFullScreen, FULL_SCREEN_VERTEX_SHADER } from "../shared/gl_program.ts";
 
 const HEIGHT = 380;
 /** t counts milliseconds and starts again at this value, like the original xor-explorer. */

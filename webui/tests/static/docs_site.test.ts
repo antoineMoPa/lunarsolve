@@ -87,9 +87,27 @@ test("a function page runs its example, and the reader can edit and run it again
 test("the guide runs every block without an error", async () => {
   const { page, problems } = await openDocsPage("docs/guide/");
   assert.ok(await page.locator(".run").count() > 10);
+  // Every cell shows one result, under its code.
+  const counts = await page.locator(".run-cell .run-outputs").evaluateAll((all) => all.map((outputs) => outputs.children.length));
+  assert.ok(counts.length > 100, `${counts.length} cells`);
+  assert.equal(Math.max(...counts), 1);
   // Reading files needs lunarsolve itself: the README says so next to load_image.
   const errors = (await page.locator(".run-outputs .error").allTextContents()).filter((error) => !error.includes("not available in the browser"));
   assert.deepEqual(errors, []);
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
+test("an example with text shows each cell with its own results, and the reader can edit it", async () => {
+  const { page, problems } = await openDocsPage("docs/examples/robotics-build-an-ik-solver/8-the-full-solver-in-3d/");
+  assert.ok(await page.locator(".run-cell .text-view").count() >= 3, "the text cells show as text");
+  assert.equal(await page.locator(".run-cell canvas").count() > 0, true);
+  const cells = await page.locator(".run-cell").count();
+  await page.getByRole("button", { name: "Edit the code, then run it" }).click();
+  await page.getByRole("button", { name: "Run the code" }).click();
+  await page.waitForFunction(() => document.querySelector(".run:not(.running) .run-editor[hidden]"));
+  assert.equal(await page.locator(".run-cell").count(), cells, "the same code gives the same cells");
+  assert.equal(await page.locator(".run-outputs .error").count(), 0);
   assert.deepEqual(problems, []);
   await page.close();
 });

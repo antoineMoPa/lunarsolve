@@ -51,7 +51,7 @@ export enum PlotThemeName {
 
 const THEMES: Record<PlotThemeName, PlotTheme> = { [PlotThemeName.Dark]: DARK_THEME, [PlotThemeName.Light]: LIGHT_THEME };
 
-/** Call it before the first plot: the 3D renderer keeps the panel color it started with. */
+/** Call it before the first plot: the lines of a 3D plot keep the colors they started with. */
 export function usePlotTheme(name: PlotThemeName): void {
   plotTheme = THEMES[name];
   ({ panel: PANEL_COLOR, grid: GRID_COLOR, axis: AXIS_COLOR, label: LABEL_COLOR, text: TEXT_COLOR } = plotTheme);

@@ -63,6 +63,7 @@ ${DRAW_PLANE_ARM}
 a = slider(0.5, -3, 3, 0.1)
 b = slider(1, -3, 3, 0.1)
 put_angles(hand, [a, b])
+
 draw(build_arm([a, b]))`,
     summary: "The angles of the joints give the position of the hand: add one cosine and one sine per link. Inverse kinematics asks the opposite question: which angles put the hand on a target?",
   },
@@ -106,6 +107,7 @@ q = [0.3, 1]
 target = [1, 2]
 miss = target - put_angles(hand, q)
 miss
+
 dq = solve(put_angles(J, q), miss)
 approx(dq, 4)
 
@@ -115,6 +117,7 @@ ${DRAW_PLANE_ARM}
 
 miss_after = target - put_angles(hand, q + dq)
 approx([norm(miss), norm(miss_after)], 4)
+
 draw(build_arm(q), build_arm(q + dq), target)`,
     summary: "The hand should move by miss = target − hand, and a small turn dq moves it by J·dq. So one step solves the linear system J·dq = miss. The hand lands closer, not exactly on the target.",
   },
@@ -140,10 +143,13 @@ function find_poses(target, start)
   return poses
 end
 
-# One row per step, then the distance left after each. Near the end, the number of correct digits about doubles at every step.
+# One row per step.
 
 poses = find_poses([1, 2], [0.3, 1])
 poses
+
+# The distance left after each step. Near the end, the number of correct digits about doubles every time.
+
 [approx(norm([1, 2] - put_angles(hand, q)), 3) for q in poses]
 
 ${DRAW_PLANE_ARM}
@@ -186,6 +192,7 @@ for k in 1..30
   q = approx(q + find_step(put_angles(J, q), target - put_angles(hand, q), 0.5))
 end
 q
+
 draw(build_arm(q), target)`,
     summary: "When the arm is straight, the Jacobian loses a direction and a Newton step explodes. Damped least squares also charges for the size of the turn, so the steps stay small, even with a target out of reach.",
   },
@@ -272,6 +279,7 @@ ${BUILD_SPACE_ARM}
 target = [1.5, 1, 2]
 q = find_angles(target, [0.5, 0.5, 0.5])
 q
+
 draw(build_arm(find_frames(q)), target)
 
 # The library does the same work in one line. Compare the angles for the first target. From another start, an arm can reach the same target with other angles. dh takes the turn around z, the shift along z, the shift along x, and the turn around x.
@@ -306,6 +314,7 @@ target = [1.5, 1, 2]
 steps = ik_steps(T, [q1, q2, q3], target)
 q = steps[size(steps)[1]]
 q
+
 draw(arm(links, [q1, q2, q3], q), target)`,
     summary: "ik_steps moves the joints by pinv(J)·(target − position) until the end effector reaches the target. arm turns the joint values into points and segments for draw.",
   },
@@ -333,6 +342,7 @@ T = links[1]*links[2]*links[3]
 # Two angles and a length
 q = inverse_kinematics(T, [q1, q2, d3], [1, 2, 1/2])
 q
+
 draw(arm(links, [q1, q2, d3], q), [1, 2, 1/2])`,
     summary: "A SCARA arm turns in the horizontal plane and slides down to pick parts. d3 is a prismatic joint: an unknown offset d instead of an angle.",
   },

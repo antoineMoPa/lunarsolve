@@ -33,6 +33,8 @@ export interface FunctionPage {
   path: string;
   /** The examples whose source calls this function. */
   examples: ExamplePage[];
+  /** The example of the docs, one result per cell. */
+  cells: string[];
   run: ExampleRun | null;
 }
 
@@ -53,9 +55,10 @@ export type RunOutput =
   | { kind: typeof RunOutputKind.Formula; text: string; latex: string }
   | { kind: typeof RunOutputKind.Text; text: string }
   | { kind: typeof RunOutputKind.Picture; of: PictureKind };
-export interface ExampleRun { outputs: RunOutput[]; error: string | null }
+/** The outputs of each cell. After an error, the cells that follow did not run. */
+export interface ExampleRun { cells: RunOutput[][]; error: string | null }
 
-export interface GuideSection { title: string; slug: string; source: string }
+export interface GuideSection { title: string; slug: string; source: string; cells: string[] }
 
 export interface DocsSite {
   exampleGroups: GroupOf<ExamplePage>[];
@@ -83,14 +86,14 @@ export async function loadDocsSite(engineFolder: string, readmeFile: string, sav
   const engine = await startNodeEngine(engineFolder);
   const findRun = (source: string): ExampleRun | null => savedRuns[source] ?? null;
 
+  const splitter = engine();
   const docs = listFunctionDocs(engine);
   const functionGroups = groupPages(docs, (doc) => doc.group, (doc, group): FunctionPage => {
     const slug = slugifyName(doc.name);
-    return { doc, group, slug, path: `functions/${slug}`, examples: [], run: doc.example ? findRun(toCellSource(doc.example)) : null };
+    return { doc, group, slug, path: `functions/${slug}`, examples: [], cells: splitIntoStatements(splitter, toCellSource(doc.example)), run: doc.example ? findRun(toCellSource(doc.example)) : null };
   });
   const functions = functionGroups.flatMap((group) => group.pages);
 
-  const splitter = engine();
   const exampleGroups = groupPages(SAMPLES, (sample) => sample.group, (sample, group): ExamplePage => {
     const slug = slugifyTitle(sample.title);
     return { sample, group, slug, path: `examples/${group.slug}/${slug}`, functions: [], cells: splitIntoCells(splitter, sample.source), run: findRun(sample.source) };
@@ -101,11 +104,38 @@ export async function loadDocsSite(engineFolder: string, readmeFile: string, sav
     for (const page of example.functions) page.examples.push(example);
   }
   requireUniquePaths([...examples, ...functions]);
-  return { exampleGroups, examples, functionGroups, functions, guide: readGuide(readmeFile) };
+  return { exampleGroups, examples, functionGroups, functions, guide: readGuide(readmeFile, splitter) };
 }
 
 function splitIntoCells(engine: WasmEngine, source: string): string[] {
   return (JSON.parse(engine.split_into_cells(source)) as { cells: string[] }).cells;
+}
+
+/**
+ * One cell per result. A line that shows nothing (a comment, unknown, an assignment, a function) goes with the next one.
+ * An indented comment goes on with the comment of the line above.
+ */
+export function splitIntoStatements(engine: WasmEngine, source: string): string[] {
+  const lines = source.replace(/\n(?=[ \t]+#)/g, "\r").split("\n");
+  // With an empty line after each line, the engine only keeps the lines of a block together.
+  const statements = splitIntoCells(engine, lines.join("\n\n")).map((statement) => statement.replace(/\n\s*\n/g, "\n").replaceAll("\r", "\n"));
+  const cells: string[] = [];
+  let quiet: string[] = [];
+  for (const statement of statements) {
+    quiet.push(statement);
+    if (showsNothing(statement)) continue;
+    cells.push(quiet.join("\n"));
+    quiet = [];
+  }
+  if (quiet.length > 0) cells.push(quiet.join("\n"));
+  return cells;
+}
+
+function showsNothing(statement: string): boolean {
+  const code = statement.split("\n").map((line) => line.replace(/#.*$/, "")).join("\n").trim();
+  // `a = [0, 0]; b = [4, 0]` is two statements: the last one decides.
+  const last = code.split(";").at(-1)!.trim();
+  return last === "" || /^(unknown|function|clear)\b/.test(code) || /^[\p{L}_][\p{L}\p{N}_]*\s*(\([^()=]*\))?\s*=(?!=)/u.test(last);
 }
 
 /** Two titles with the same slug would write one page over the other. */
@@ -160,11 +190,19 @@ function listFunctionDocs(startEngine: () => WasmEngine): SymbolDoc[] {
   return (JSON.parse(startEngine().list_docs()) as { docs: SymbolDoc[] }).docs.filter((doc) => doc.group !== HIDDEN_GROUP);
 }
 
+export interface ExampleSource { source: string; cells: string[] }
+
 /** Every source that the docs pages show with its results: the samples, and the examples of the functions. */
-export async function listExampleSources(engineFolder: string): Promise<{ sources: string[]; startEngine: () => WasmEngine }> {
+export async function listExampleSources(engineFolder: string): Promise<{ examples: ExampleSource[]; startEngine: () => WasmEngine }> {
   const startEngine = await startNodeEngine(engineFolder);
-  const functionExamples = listFunctionDocs(startEngine).filter((doc) => doc.example).map((doc) => toCellSource(doc.example));
-  return { sources: [...new Set([...SAMPLES.map((sample) => sample.source), ...functionExamples])], startEngine };
+  const splitter = startEngine();
+  const examples = new Map<string, string[]>();
+  for (const doc of listFunctionDocs(startEngine).filter((doc) => doc.example)) {
+    const source = toCellSource(doc.example);
+    examples.set(source, splitIntoStatements(splitter, source));
+  }
+  for (const { source } of SAMPLES) examples.set(source, splitIntoCells(splitter, source));
+  return { examples: [...examples].map(([source, cells]) => ({ source, cells })), startEngine };
 }
 
 /** A Docs example such as `unknown x; expand((x + 1)^3)` puts its lines on one line. */
@@ -172,15 +210,17 @@ export function toCellSource(example: string): string {
   return example.split(/;\s*/).join("\n");
 }
 
-export function runExample(engine: WasmEngine, source: string): ExampleRun {
-  const run: ExampleRun = { outputs: [], error: null };
+export function runExample(engine: WasmEngine, cells: string[]): ExampleRun {
+  const run: ExampleRun = { cells: [], error: null };
   try {
-    for (const cell of splitIntoCells(engine, source)) {
+    for (const cell of cells) {
+      const outputs: RunOutput[] = [];
+      run.cells.push(outputs);
       const result = JSON.parse(engine.run_cell(cell, false)) as CellResult;
       for (const output of result.outputs) {
-        if (output.kind === "formula") run.outputs.push({ kind: RunOutputKind.Formula, text: output.text, latex: output.latex });
-        else if (output.kind === "text") run.outputs.push({ kind: RunOutputKind.Text, text: output.text });
-        else run.outputs.push({ kind: RunOutputKind.Picture, of: output.kind });
+        if (output.kind === "formula") outputs.push({ kind: RunOutputKind.Formula, text: output.text, latex: output.latex });
+        else if (output.kind === "text") outputs.push({ kind: RunOutputKind.Text, text: output.text });
+        else outputs.push({ kind: RunOutputKind.Picture, of: output.kind });
       }
       if (result.error) {
         run.error = result.error.message;
@@ -197,7 +237,7 @@ export function runExample(engine: WasmEngine, source: string): ExampleRun {
  * The Language section of the README: one code block whose parts start with a `# Title` comment,
  * then a few paragraphs of notes after it.
  */
-function readGuide(readmeFile: string): DocsSite["guide"] {
+function readGuide(readmeFile: string, engine: WasmEngine): DocsSite["guide"] {
   const readme = readFileSync(readmeFile, "utf8");
   const section = (readme.split(README_GUIDE_START)[1] ?? "").split("\n## ")[0] ?? "";
   const fence = /```[a-z]*\n([\s\S]*?)\n```/.exec(section);
@@ -208,7 +248,7 @@ function readGuide(readmeFile: string): DocsSite["guide"] {
     const [first = "", ...rest] = part.split("\n");
     const title = first.startsWith("# ") ? first.slice(2).trim() : "";
     const source = title ? rest.join("\n") : part;
-    return { title: title || "More", slug: slugifyTitle(title || "more"), source };
+    return { title: title || "More", slug: slugifyTitle(title || "more"), source, cells: splitIntoStatements(engine, source) };
   });
   return { intro, sections, notes };
 }

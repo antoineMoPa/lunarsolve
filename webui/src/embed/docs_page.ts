@@ -8,6 +8,7 @@ import "../quantum/quantum.css";
 import "../circuits/circuits.css";
 import "../geometry/geometry.css";
 import "../search/search.css";
+import "../text/text.css";
 import "./docs_site.css";
 
 import type { EngineSession } from "../engine/engine_client.ts";
@@ -31,7 +32,7 @@ function openPageSession(): Promise<EngineSession> {
 async function runPageBlocks(): Promise<void> {
   const blocks = [...document.querySelectorAll<HTMLElement>(".run")].map((element) => new ExampleBlock(element, openPageSession));
   // In order: a later block of the guide can use the variables of an earlier one.
-  for (const block of blocks) await block.runSource();
+  for (const block of blocks) await block.runCells();
 }
 
 void runPageBlocks();

@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 
 import { DOCS_FOLDER, type SiteInfo } from "./html_pages.ts";
-import { RunOutputKind, toCellSource, type DocsSite, type ExamplePage, type ExampleRun, type FunctionPage } from "./site_sources.ts";
+import { isTextSource, readTextSource } from "../../src/text/text_source.ts";
+import { RunOutputKind, type DocsSite, type ExamplePage, type ExampleRun, type FunctionPage } from "./site_sources.ts";
 
 export function writeExampleMarkdown(page: ExamplePage): string {
   const { sample } = page;
@@ -13,14 +14,14 @@ export function writeExampleMarkdown(page: ExamplePage): string {
 
 ${sample.summary ?? ""}
 
-${writeCodeAndResults(sample.source, page.run)}
+${writeCodeAndResults(page.cells, page.run)}
 ${functions.length ? `Functions: ${functions.join(", ")}\n` : ""}`.replace(/\n{3,}/g, "\n\n");
 }
 
 export function writeFunctionMarkdown(page: FunctionPage): string {
   const { doc } = page;
   const parameters = doc.parameters.map((parameter) => `- \`${parameter.name}\`: ${parameter.text}`).join("\n");
-  const example = doc.example ? `## Example\n\n${writeCodeAndResults(toCellSource(doc.example), page.run)}` : "";
+  const example = doc.example ? `## Example\n\n${writeCodeAndResults(page.cells, page.run)}` : "";
   const users = page.examples.map((user) => `- [${user.sample.title}](../examples/${user.group.slug}/${user.slug}.md)`).join("\n");
   return `# ${doc.name}
 
@@ -123,9 +124,13 @@ export function writeRobots(site: SiteInfo): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${site.url}sitemap.xml\n`;
 }
 
-function writeCodeAndResults(source: string, run: ExampleRun | null): string {
-  const results = (run?.outputs ?? []).map((output) =>
-    output.kind === RunOutputKind.Picture ? `(a ${output.of}: the page draws it)` : output.text);
-  const error = run?.error ? `\nError: ${run.error}` : "";
-  return `\`\`\`\n${source}\n\`\`\`\n${results.length || error ? `\nResult:\n\n\`\`\`\n${results.join("\n")}${error}\n\`\`\`\n` : ""}`;
+/** Each cell, with its results after it. */
+function writeCodeAndResults(cells: string[], run: ExampleRun | null): string {
+  return cells.map((source, index) => {
+    if (isTextSource(source)) return `${readTextSource(source)}\n`;
+    const results = (run?.cells[index] ?? []).map((output) =>
+      output.kind === RunOutputKind.Picture ? `(a ${output.of}: the page draws it)` : output.text);
+    if (run?.error && index === run.cells.length - 1) results.push(`Error: ${run.error}`);
+    return `\`\`\`\n${source}\n\`\`\`\n${results.length > 0 ? `\nResult:\n\n\`\`\`\n${results.join("\n")}\n\`\`\`\n` : ""}`;
+  }).join("\n");
 }

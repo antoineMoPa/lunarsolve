@@ -5,7 +5,9 @@
 import katex from "katex";
 
 import { encodeSheetHash } from "../../src/notebook/sheet_link.ts";
-import { RunOutputKind, toCellSource, type DocsSite, type ExamplePage, type ExampleRun, type FunctionPage, type GroupOf, type PictureKind } from "./site_sources.ts";
+import { isTextSource, readTextSource } from "../../src/text/text_source.ts";
+import { renderRichText } from "./rich_text_html.ts";
+import { RunOutputKind, type DocsSite, type ExamplePage, type ExampleRun, type FunctionPage, type GroupOf, type PictureKind, type RunOutput } from "./site_sources.ts";
 
 /** The folder of the docs, under the root of the site where the notebook is. */
 export const DOCS_FOLDER = "docs";
@@ -47,7 +49,7 @@ export function renderExamplePage(site: SiteInfo, docs: DocsSite, page: ExampleP
   const main = `${renderCrumbs(root, [["Examples", "examples/"], [page.group.name, `examples/#${page.group.slug}`]])}
 <h1>${escapeHtml(sample.title)}</h1>
 ${sample.summary ? `<p class="docs-summary">${escapeHtml(sample.summary)}</p>` : ""}
-${renderRunBlock(root, sample.source, page.run, page.cells)}
+${renderRunBlock(root, page.cells, page.run)}
 <div class="docs-meta">${functions.length ? `<span>Functions: ${functions.join(" ")}</span>` : ""}<a class="docs-md" href="../${page.slug}.md">as Markdown</a></div>
 ${renderNeighbors(root, page)}`;
   return renderPage(site, {
@@ -71,7 +73,7 @@ export function renderFunctionPage(site: SiteInfo, docs: DocsSite, page: Functio
   const root = findRoot(page.path);
   const parameters = doc.parameters.length === 0 ? "" : `<table class="docs-parameters">${doc.parameters
     .map((parameter) => `<tr><td><code>${escapeHtml(parameter.name)}</code></td><td>${escapeHtml(parameter.text)}</td></tr>`).join("")}</table>`;
-  const example = doc.example ? `<h2>Example</h2>\n${renderRunBlock(root, toCellSource(doc.example), page.run)}` : "";
+  const example = doc.example ? `<h2>Example</h2>\n${renderRunBlock(root, page.cells, page.run)}` : "";
   const users = page.examples.length === 0 ? "" : `<h2>Examples that call ${escapeHtml(doc.name)}</h2>
 <ul class="docs-list">${page.examples.map((user) => `<li><a href="${root}${DOCS_FOLDER}/${user.path}/">${escapeHtml(user.sample.title)}</a>${user.sample.summary ? `<span class="docs-list-note">${escapeHtml(user.sample.summary)}</span>` : ""}</li>`).join("")}</ul>`;
   const main = `${renderCrumbs(root, [["Functions", "functions/"], [page.group.name, `functions/#${page.group.slug}`]])}
@@ -88,7 +90,7 @@ ${users}
     section: DocsSection.Functions,
     side: renderSide(root, "Functions", docs.functionGroups, page.group, page.path, (fn) => fn.doc.name, true),
     main,
-    notebookCells: doc.example ? [toCellSource(doc.example)] : null,
+    notebookCells: doc.example ? page.cells : null,
     structuredData: {
       "@context": "https://schema.org", "@type": "TechArticle", headline: doc.signature, description: doc.summary,
       url: `${site.url}${DOCS_FOLDER}/${page.path}/`,
@@ -131,7 +133,7 @@ export function renderFunctionIndex(site: SiteInfo, docs: DocsSite): string {
 export function renderGuidePage(site: SiteInfo, docs: DocsSite): string {
   const root = findRoot("guide");
   const { guide } = docs;
-  const sections = guide.sections.map((section) => `<h2 id="${section.slug}">${escapeHtml(section.title)}</h2>\n${renderRunBlock(root, section.source, null)}`);
+  const sections = guide.sections.map((section) => `<h2 id="${section.slug}">${escapeHtml(section.title)}</h2>\n${renderRunBlock(root, section.cells, null)}`);
   return renderPage(site, {
     path: "guide",
     title: "The language",
@@ -208,19 +210,31 @@ ${parts.main}
 }
 
 /**
- * The code, with "Open in notebook", and the results that the build computed: formulas in KaTeX, and a box of
- * the right size for each picture. docs.js replaces them with the engine's results.
+ * The cells, with "Open in notebook": the code of each one, then the results that the build computed, as formulas in
+ * KaTeX and a box of the right size for each picture. docs.js replaces them with the engine's results.
  */
-function renderRunBlock(root: string, source: string, run: ExampleRun | null, cells = [source]): string {
-  const outputs = run === null ? `<div class="run-waiting short">Loading the engine…</div>` : run.outputs.map((output) => {
-    if (output.kind === RunOutputKind.Formula) return `<div class="formula"><div class="formula-body">${renderLatex(output.latex)}</div></div>`;
-    if (output.kind === RunOutputKind.Text) return `<div class="output-text">${escapeHtml(output.text)}</div>`;
-    return `<div class="run-waiting">Loading the engine to draw the ${escapeHtml(describePicture(output.of))}…</div>`;
-  }).join("") + (run.error ? `<div class="error" role="alert">${escapeHtml(run.error)}</div>` : "");
+function renderRunBlock(root: string, cells: string[], run: ExampleRun | null): string {
   return `<div class="run">
-<div class="run-code"><div class="run-tools"><a href="${root}${encodeSheetHash(cells)}">Open in notebook</a></div><pre class="run-source">${escapeHtml(source)}</pre></div>
-<div class="run-outputs">${outputs}</div>
+<div class="run-tools"><a href="${root}${encodeSheetHash(cells)}">Open in notebook</a></div>
+<div class="run-cells">
+${cells.map((source, index) => renderCell(source, run, index)).join("\n")}
+</div>
 </div>`;
+}
+
+function renderCell(source: string, run: ExampleRun | null, index: number): string {
+  if (isTextSource(source)) {
+    return `<div class="run-cell"><pre class="run-source" hidden>${escapeHtml(source)}</pre><div class="text-view">${renderRichText(readTextSource(source))}</div></div>`;
+  }
+  const outputs = run === null ? `<div class="run-waiting short">Loading the engine…</div>` : (run.cells[index] ?? []).map(renderOutput).join("");
+  const error = run?.error && index === run.cells.length - 1 ? `<div class="error" role="alert">${escapeHtml(run.error)}</div>` : "";
+  return `<div class="run-cell"><pre class="run-source">${escapeHtml(source)}</pre><div class="run-outputs">${outputs}${error}</div></div>`;
+}
+
+function renderOutput(output: RunOutput): string {
+  if (output.kind === RunOutputKind.Formula) return `<div class="formula"><div class="formula-body">${renderLatex(output.latex)}</div></div>`;
+  if (output.kind === RunOutputKind.Text) return `<div class="output-text">${escapeHtml(output.text)}</div>`;
+  return `<div class="run-waiting">Loading the engine to draw the ${escapeHtml(describePicture(output.of))}…</div>`;
 }
 
 /** Every kind of picture has a name: a new kind of output fails the type check until it gets one. */

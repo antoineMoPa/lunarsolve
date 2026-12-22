@@ -90,16 +90,12 @@ test("the solver of lesson 8 follows a dragged target", async () => {
     return null;
   });
   assert.ok(grab, "the target shows a grab cursor");
-  const cell = page.locator(".cell").filter({ has: page.locator("canvas") }).first();
-  const readAngles = () => cell.locator(".outputs > *").first().textContent();
-  const before = await readAngles();
+  // The angles are in the cell above the picture.
+  const before = await page.evaluate(() => document.querySelector(".cell .outputs .formula")?.textContent);
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x - 30, grab.y + 15, { steps: 3 });
-  await page.waitForFunction((old) => {
-    const cell = [...document.querySelectorAll(".cell")].find((cell) => cell.querySelector("canvas"));
-    return cell?.querySelector(".outputs > *")?.textContent !== old;
-  }, before);
+  await page.waitForFunction((old) => document.querySelector(".cell .outputs .formula")?.textContent !== old, before);
   await page.mouse.up();
   await takeScreenshot("dragged");
   assert.deepEqual(problems, []);
