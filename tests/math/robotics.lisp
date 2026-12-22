@@ -28,3 +28,29 @@
 (math "draw([0, 0, 0], segment([0, 0, 0], [1, 2, 3]))" "geometry: point (0, 0, 0), segment")
 (math "draw([1, 2, 3], [1, 2])" "draw shows shapes of the plane or of space, not both: give every point 3 coordinates, or 2")
 (math "segment([1, 2, 3], [1, 2, 3])" "segment needs two different points, got [1, 2, 3] twice")
+
+; The solver of the lessons in webui/src/samples/robotics_samples.ts: plain math, with no dh, pinv or ik_steps.
+(group "a solver in plain math")
+(math "turn_z(q) = [[cos(q), -sin(q), 0, 0], [sin(q), cos(q), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+turn_x(q) = [[1, 0, 0, 0], [0, cos(q), -sin(q), 0], [0, sin(q), cos(q), 0], [0, 0, 0, 1]]
+shift(x, y, z) = [[1, 0, 0, x], [0, 1, 0, y], [0, 0, 1, z], [0, 0, 0, 1]]
+read_axis(frame) = [frame[1][3], frame[2][3], frame[3][3]]
+read_origin(frame) = [frame[1][4], frame[2][4], frame[3][4]]
+function find_frames(q)
+  shoulder = approx(turn_z(q[1])*shift(0, 0, 1)*turn_x(pi/2))
+  elbow = approx(shoulder*turn_z(q[2])*shift(2, 0, 0))
+  return [identity(4), shoulder, elbow, approx(elbow*turn_z(q[3])*shift(3/2, 0, 0))]
+end
+function find_step(q, target)
+  frames = find_frames(q)
+  hand = read_origin(frames[4])
+  J = transpose([cross(read_axis(frames[k]), hand - read_origin(frames[k])) for k in 1..3])
+  return transpose(J)*solve(J*transpose(J) + 0.1^2*identity(3), target - hand)
+end
+q = [1/2, 1/2, 1/2]
+for k in 1..12
+  q = approx(q + find_step(q, [1.5, 1, 2]))
+end
+unknown q1, q2, q3
+T = dh(q1, 1, 0, pi/2)*dh(q2, 0, 2, 0)*dh(q3, 0, 3/2, 0)
+norm(q - inverse_kinematics(T, [q1, q2, q3], [1.5, 1, 2])) < 1e-8" "true")

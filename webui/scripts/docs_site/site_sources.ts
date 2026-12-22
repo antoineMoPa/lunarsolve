@@ -20,6 +20,8 @@ export interface ExamplePage {
   path: string;
   /** The documented functions that the source calls, in the order of the docs. */
   functions: FunctionPage[];
+  /** The source as the notebook opens it: an empty line starts a new cell. */
+  cells: string[];
   /** Null when docs:results has not run this source yet: the page still runs it in the browser. */
   run: ExampleRun | null;
 }
@@ -88,9 +90,10 @@ export async function loadDocsSite(engineFolder: string, readmeFile: string, sav
   });
   const functions = functionGroups.flatMap((group) => group.pages);
 
+  const splitter = engine();
   const exampleGroups = groupPages(SAMPLES, (sample) => sample.group, (sample, group): ExamplePage => {
     const slug = slugifyTitle(sample.title);
-    return { sample, group, slug, path: `examples/${group.slug}/${slug}`, functions: [], run: findRun(sample.source) };
+    return { sample, group, slug, path: `examples/${group.slug}/${slug}`, functions: [], cells: splitIntoCells(splitter, sample.source), run: findRun(sample.source) };
   });
   const examples = exampleGroups.flatMap((group) => group.pages);
   for (const example of examples) {
@@ -99,6 +102,10 @@ export async function loadDocsSite(engineFolder: string, readmeFile: string, sav
   }
   requireUniquePaths([...examples, ...functions]);
   return { exampleGroups, examples, functionGroups, functions, guide: readGuide(readmeFile) };
+}
+
+function splitIntoCells(engine: WasmEngine, source: string): string[] {
+  return (JSON.parse(engine.split_into_cells(source)) as { cells: string[] }).cells;
 }
 
 /** Two titles with the same slug would write one page over the other. */
@@ -168,8 +175,7 @@ export function toCellSource(example: string): string {
 export function runExample(engine: WasmEngine, source: string): ExampleRun {
   const run: ExampleRun = { outputs: [], error: null };
   try {
-    const cells = (JSON.parse(engine.split_into_cells(source)) as { cells: string[] }).cells;
-    for (const cell of cells) {
+    for (const cell of splitIntoCells(engine, source)) {
       const result = JSON.parse(engine.run_cell(cell, false)) as CellResult;
       for (const output of result.outputs) {
         if (output.kind === "formula") run.outputs.push({ kind: RunOutputKind.Formula, text: output.text, latex: output.latex });

@@ -11,6 +11,10 @@ test("evaluates nested formulas", () => {
   assert.equal(compileCurveFormula(circle)(3, 4), 21);
   assert.equal(compileCurveFormula(["*", 2, "x", ["cos", "π"], ["abs", "y"]])(3, -4), -24);
   assert.equal(compileCurveFormula(["ln", ["exp", "y"]])(0, 2), 2);
+  assert.equal(compileCurveFormula(["tanh", "x"])(0.5, 0), Math.tanh(0.5));
+  assert.equal(compileCurveFormula(["sigmoid", "x"])(0, 0), 0.5);
+  assert.equal(compileCurveFormula(["relu", "x"])(-2, 0), 0);
+  assert.equal(compileCurveFormula(["softplus", "x"])(1000, 0), 1000);
 });
 
 test("what it does not know is not finite, and draws nothing", () => {

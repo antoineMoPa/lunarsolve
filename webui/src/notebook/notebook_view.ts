@@ -328,6 +328,33 @@ export class NotebookView implements AssistantNotebook {
     }, () => this.runWholeNotebook());
   }
 
+  /** Adds a program at the end of the notebook: an empty line starts a new cell. Then shows its first cell. */
+  addProgram(source: string, whenDone?: () => void): void {
+    if (!/\n\s*\n/.test(source)) return this.addCell(source, whenDone);
+    // Shows the program at once, until its cells take its place.
+    const placeholder = createPendingCell(source);
+    this.cellList.append(placeholder);
+    this.scroller.scrollTo({ top: this.scroller.scrollHeight });
+    this.startJob(async () => {
+      let sources: string[];
+      try {
+        sources = await (await this.prepareSession()).splitIntoCells(source);
+      } catch (error) {
+        // Without this, the button of the sample would stay busy.
+        if (!(error instanceof SessionEndedError)) whenDone?.();
+        throw error;
+      } finally {
+        placeholder.remove();
+      }
+      const firstIndex = this.cells.length;
+      const showFirstCell = () => {
+        this.cells[firstIndex]?.element.scrollIntoView({ block: "start" });
+        whenDone?.();
+      };
+      sources.forEach((cell, index) => this.addCell(cell, index === sources.length - 1 ? showFirstCell : undefined));
+    }, () => this.addProgram(source, whenDone));
+  }
+
   private async runAddedCell(source: string, run: number, whenDone: (() => void) | undefined, handOver: () => void): Promise<void> {
     const session = await this.prepareSession();
     const result = await session.runCell(source, true);

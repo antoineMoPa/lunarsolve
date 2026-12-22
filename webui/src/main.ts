@@ -46,7 +46,7 @@ document.body.append(notebook.topBar, workspace, phone.element);
 function runFromSidePane(source: string, whenDone?: () => void): void {
   // The answer is under the sheet.
   if (phone.isShown) phone.closeSheet();
-  notebook.addCell(source, whenDone);
+  notebook.addProgram(source, whenDone);
 }
 
 // Notebook in the first frame, Samples and Docs against the right edge. Samples and Docs close;

@@ -6,7 +6,10 @@ export type PlaneFunction = (x: number, y: number) => number;
 
 const FUNCTIONS = new Map<string, (value: number) => number>([
   ["sin", Math.sin], ["cos", Math.cos], ["tan", Math.tan], ["exp", Math.exp], ["ln", Math.log], ["abs", Math.abs], ["atan", Math.atan],
-  ["sqrt", Math.sqrt], ["asin", Math.asin],
+  ["sqrt", Math.sqrt], ["asin", Math.asin], ["acos", Math.acos],
+  ["tanh", Math.tanh], ["sigmoid", (value) => 1 / (1 + Math.exp(-value))], ["relu", (value) => Math.max(0, value)],
+  // log(1 + e^v), without the overflow of e^v for a large v.
+  ["softplus", (value) => Math.max(value, 0) + Math.log1p(Math.exp(-Math.abs(value)))],
 ]);
 
 /** How often the search for a crossing cuts an edge in two. */

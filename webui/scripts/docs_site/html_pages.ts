@@ -34,7 +34,7 @@ interface PageParts {
   side: string;
   main: string;
   /** The cells that "Open in notebook" loads. None: it opens an empty notebook. */
-  notebookSource: string | null;
+  notebookCells: string[] | null;
   structuredData: object;
   /** Example, function and guide pages have a Markdown copy next to their folder. */
   hasMarkdown?: boolean;
@@ -47,7 +47,7 @@ export function renderExamplePage(site: SiteInfo, docs: DocsSite, page: ExampleP
   const main = `${renderCrumbs(root, [["Examples", "examples/"], [page.group.name, `examples/#${page.group.slug}`]])}
 <h1>${escapeHtml(sample.title)}</h1>
 ${sample.summary ? `<p class="docs-summary">${escapeHtml(sample.summary)}</p>` : ""}
-${renderRunBlock(root, sample.source, page.run)}
+${renderRunBlock(root, sample.source, page.run, page.cells)}
 <div class="docs-meta">${functions.length ? `<span>Functions: ${functions.join(" ")}</span>` : ""}<a class="docs-md" href="../${page.slug}.md">as Markdown</a></div>
 ${renderNeighbors(root, page)}`;
   return renderPage(site, {
@@ -57,7 +57,7 @@ ${renderNeighbors(root, page)}`;
     section: DocsSection.Examples,
     side: renderSide(root, "Examples", docs.exampleGroups, page.group, page.path, (example) => example.sample.title),
     main,
-    notebookSource: sample.source,
+    notebookCells: page.cells,
     structuredData: {
       "@context": "https://schema.org", "@type": "SoftwareSourceCode", name: sample.title, description: sample.summary,
       programmingLanguage: "lunarsolve", text: sample.source, url: `${site.url}${DOCS_FOLDER}/${page.path}/`,
@@ -88,7 +88,7 @@ ${users}
     section: DocsSection.Functions,
     side: renderSide(root, "Functions", docs.functionGroups, page.group, page.path, (fn) => fn.doc.name, true),
     main,
-    notebookSource: doc.example ? toCellSource(doc.example) : null,
+    notebookCells: doc.example ? [toCellSource(doc.example)] : null,
     structuredData: {
       "@context": "https://schema.org", "@type": "TechArticle", headline: doc.signature, description: doc.summary,
       url: `${site.url}${DOCS_FOLDER}/${page.path}/`,
@@ -108,7 +108,7 @@ export function renderExampleIndex(site: SiteInfo, docs: DocsSite): string {
     section: DocsSection.Examples,
     side: renderGroupLinks("Examples", docs.exampleGroups),
     main: `<h1>Examples</h1>\n<p>${docs.examples.length} examples in ${docs.exampleGroups.length} groups. Every example runs alone, and the Samples pane of the notebook holds the same ones.</p>\n${groups.join("\n")}`,
-    notebookSource: null,
+    notebookCells: null,
     structuredData: { "@context": "https://schema.org", "@type": "CollectionPage", name: "lunarsolve examples", url: `${site.url}${DOCS_FOLDER}/examples/` },
   }).replaceAll(`href="${root}${DOCS_FOLDER}/examples/#`, 'href="#');
 }
@@ -123,7 +123,7 @@ export function renderFunctionIndex(site: SiteInfo, docs: DocsSite): string {
     section: DocsSection.Functions,
     side: renderGroupLinks("Functions", docs.functionGroups),
     main: `<h1>Functions</h1>\n<p>${docs.functions.length} functions in ${docs.functionGroups.length} groups. Each page gives the parameters, an example, and the examples that call the function.</p>\n${groups.join("\n")}`,
-    notebookSource: null,
+    notebookCells: null,
     structuredData: { "@context": "https://schema.org", "@type": "CollectionPage", name: "lunarsolve functions", url: `${site.url}${DOCS_FOLDER}/functions/` },
   });
 }
@@ -144,7 +144,7 @@ ${sections.join("\n")}
 <h2 id="notes">Notes</h2>
 ${renderMarkdown(guide.notes)}
 <div class="docs-meta"><a class="docs-md" href="../guide.md">as Markdown</a></div>`,
-    notebookSource: null,
+    notebookCells: null,
     structuredData: { "@context": "https://schema.org", "@type": "TechArticle", headline: "The lunarsolve language", url: `${site.url}${DOCS_FOLDER}/guide/` },
     hasMarkdown: true,
   });
@@ -167,7 +167,7 @@ export function renderDocsHome(site: SiteInfo, docs: DocsSite): string {
 <p class="docs-summary">${escapeHtml(site.description)}</p>
 <ul class="docs-list">${links.map(([href, name, note]) => `<li><a href="${href}">${name}</a><span class="docs-list-note">${note}</span></li>`).join("")}</ul>
 <p>For language models: <a href="${root}llms.txt">llms.txt</a> lists every page as Markdown, and <a href="${root}llms-full.txt">llms-full.txt</a> holds all of them in one file. <a href="${root}AGENTS.md">AGENTS.md</a> tells an agent how to run lunarsolve.</p>`,
-    notebookSource: null,
+    notebookCells: null,
     structuredData: { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url: site.url, description: site.description },
   });
 }
@@ -175,7 +175,7 @@ export function renderDocsHome(site: SiteInfo, docs: DocsSite): string {
 function renderPage(site: SiteInfo, parts: PageParts): string {
   const root = findRoot(parts.path);
   const url = `${site.url}${DOCS_FOLDER}/${parts.path ? `${parts.path}/` : ""}`;
-  const notebook = parts.notebookSource === null ? root : `${root}${encodeSheetHash([parts.notebookSource])}`;
+  const notebook = parts.notebookCells === null ? root : `${root}${encodeSheetHash(parts.notebookCells)}`;
   const navigation = TOP_LINKS.map(([section, name]) =>
     `<a href="${root}${DOCS_FOLDER}/${section}/"${parts.section === section ? ' aria-current="page"' : ""}>${name}</a>`);
   return `<!doctype html>
@@ -195,7 +195,7 @@ ${parts.hasMarkdown ? `<link rel="alternate" type="text/markdown" href="${url.re
 <script type="application/ld+json">${JSON.stringify(parts.structuredData).replaceAll("<", "\\u003c")}</script>
 </head>
 <body>
-<header class="docs-top"><div class="docs-top-row"><a class="docs-name" href="${root}${DOCS_FOLDER}/">${escapeHtml(site.name)}</a><nav>${navigation.join("")}</nav><a class="docs-open" href="${notebook}">${parts.notebookSource === null ? "Open the notebook" : "Open in notebook"}</a></div></header>
+<header class="docs-top"><div class="docs-top-row"><a class="docs-name" href="${root}${DOCS_FOLDER}/">${escapeHtml(site.name)}</a><nav>${navigation.join("")}</nav><a class="docs-open" href="${notebook}">${parts.notebookCells === null ? "Open the notebook" : "Open in notebook"}</a></div></header>
 <div class="docs-body">
 <aside class="docs-side">${parts.side}</aside>
 <main class="docs-main">
@@ -211,14 +211,14 @@ ${parts.main}
  * The code, with "Open in notebook", and the results that the build computed: formulas in KaTeX, and a box of
  * the right size for each picture. docs.js replaces them with the engine's results.
  */
-function renderRunBlock(root: string, source: string, run: ExampleRun | null): string {
+function renderRunBlock(root: string, source: string, run: ExampleRun | null, cells = [source]): string {
   const outputs = run === null ? `<div class="run-waiting short">Loading the engine…</div>` : run.outputs.map((output) => {
     if (output.kind === RunOutputKind.Formula) return `<div class="formula"><div class="formula-body">${renderLatex(output.latex)}</div></div>`;
     if (output.kind === RunOutputKind.Text) return `<div class="output-text">${escapeHtml(output.text)}</div>`;
     return `<div class="run-waiting">Loading the engine to draw the ${escapeHtml(describePicture(output.of))}…</div>`;
   }).join("") + (run.error ? `<div class="error" role="alert">${escapeHtml(run.error)}</div>` : "");
   return `<div class="run">
-<div class="run-code"><div class="run-tools"><a href="${root}${encodeSheetHash([source])}">Open in notebook</a></div><pre class="run-source">${escapeHtml(source)}</pre></div>
+<div class="run-code"><div class="run-tools"><a href="${root}${encodeSheetHash(cells)}">Open in notebook</a></div><pre class="run-source">${escapeHtml(source)}</pre></div>
 <div class="run-outputs">${outputs}</div>
 </div>`;
 }

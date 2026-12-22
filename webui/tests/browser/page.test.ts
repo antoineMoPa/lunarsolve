@@ -133,6 +133,9 @@ test("draws and moves curves", async () => {
 
 test("draws equations", async () => {
   const cell = await runSource("plot([x^2 + y^2 == 4, y == x^3 - x])");
+  // On a busy computer the plot can take a while to draw.
+  const deadline = Date.now() + 10_000;
+  while ((await countCanvasColors(cell)) <= 20 && Date.now() < deadline) await page.waitForTimeout(100);
   await takeScreenshot("equations");
   assert.ok((await countCanvasColors(cell)) > 20);
 });
@@ -499,14 +502,22 @@ test("shows the Samples pane, and every sample runs", async () => {
   const count = await buttons.count();
   assert.ok(count >= 40, `${count} samples`);
   const failures: string[] = [];
+  const removeEveryCell = async () => {
+    await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
+  };
   for (let index = 0; index < count; index += 1) {
+    // Animated plots keep drawing: a full notebook makes every next sample slower.
+    if (await cells().count() >= 12) await removeEveryCell();
     const button = buttons.nth(index);
     const title = (await button.locator(".sample-title").textContent()) ?? "";
     const before = await cells().count();
     await button.click();
-    await page.waitForFunction((expected) => document.querySelectorAll(".cell").length === expected, before + 1);
+    // A sample with empty lines opens as several cells.
+    await page.waitForFunction((least) => document.querySelectorAll(".cell").length > least && !document.querySelector("button.sample.running"), before);
     const cell = cells().nth(before);
-    const errors = await cell.locator(".error").allTextContents();
+    const errors = await page.locator(".cell").evaluateAll((all, start) =>
+      all.slice(start).flatMap((added) => [...added.querySelectorAll(".error")].map((error) => error.textContent ?? "")), before);
     // The last sample shows that clear forgot a.
     if (errors.length > 0 && title !== "Forget everything") failures.push(`${title}: ${errors.join(" ")}`);
     if (/Mandelbrot|Julia set\b|Julia dendrite|Multibrot|Domain|Image|Sound/.test(title)) {
@@ -516,8 +527,7 @@ test("shows the Samples pane, and every sample runs", async () => {
   }
   assert.deepEqual(failures, []);
   await takeScreenshot("samples-all-run");
-  await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
-  await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);
+  await removeEveryCell();
 });
 
 test("shows a sample at once, and runs it once however many clicks", async () => {
@@ -530,7 +540,7 @@ test("shows a sample at once, and runs it once however many clicks", async () =>
   assert.ok(await button.evaluate((element) => element.classList.contains("running")));
   await takeScreenshot("sample-running");
   await page.waitForFunction(() => document.querySelectorAll(".pending-cell").length === 0);
-  assert.equal(await cells().count(), before + 1);
+  assert.equal(await cells().count(), before + 2, "one cell for the function, one that plays the wave");
   assert.ok(!(await button.evaluate((element) => element.classList.contains("running"))));
   await page.getByRole("button", { name: "Remove every cell and forget everything" }).click();
   await page.waitForFunction(() => document.querySelectorAll(".cell").length === 0);

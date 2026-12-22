@@ -657,6 +657,7 @@ Lists: sum product cumsum differences mean median min max sort reverse linspace 
 Matrices: [[1, 2], [3, 4]] with + - * ^, dot cross norm transpose identity zeros size trace det
   inverse pinv rank rref solve matmul
 Robotics: dh inverse_kinematics ik_steps arm
+Neural networks: train_network network_error
 Constants: e pi i (the imaginary unit: (1 + 2i)*(3 - i), sqrt(-4), re im conj arg abs)
 Powers: x^2 or x**2     Products: 2*x or 2x     Comments: # like this
 Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste, Alt-Y older paste, Ctrl-D quit")
@@ -669,7 +670,7 @@ Keys: Shift+Enter new line, Up and Down history, Ctrl-R search it, Ctrl-Y paste,
     binomial fibonacci totient power_mod inverse_mod bezout xor bitand bitor
     automaton life bitplot
     dot cross norm transpose identity zeros size trace det inverse pinv rank rref solve matmul
-    dh inverse_kinematics ik_steps arm
+    dh inverse_kinematics ik_steps arm train_network network_error
     fft ifft fft2 ifft2 convolve convolve2d filter moving_average blur_kernel sobel_x sobel_y
     load_image load_image_rgb load_sound show_image play_sound
     re im conj arg rationalize_imaginary plot_complex fractal))

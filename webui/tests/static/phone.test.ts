@@ -116,7 +116,8 @@ test("runs a sample from its sheet, and shows the answer", async () => {
   await takeScreenshot("samples");
   await page.locator("button.sample:visible").first().tap();
   assert.equal(await page.locator(".phone-sheet").isVisible(), false);
-  const cell = await waitForCellCount(3);
+  // The sample opens as 3 cells: the corners, the centers, the picture.
+  const cell = await waitForCellCount(5);
   await cell.locator("canvas, svg").first().waitFor();
   await takeScreenshot("picture");
   assert.equal(await readPageOverflow(), 0);
@@ -129,7 +130,7 @@ test("lists every function in the Docs sheet, and runs an example", async () => 
   await takeScreenshot("docs");
   await page.locator(".docs-example button").tap();
   assert.equal(await page.locator(".phone-sheet").isVisible(), false);
-  await waitForCellCount(4);
+  await waitForCellCount(6);
   await takeScreenshot("answer");
 });
 
@@ -146,14 +147,14 @@ test("keeps the file actions in a menu", async () => {
 test("goes to the frames on a wide screen and back, with the same cells", async () => {
   await page.setViewportSize({ width: 1100, height: 800 });
   await page.locator(".fr-frame").first().waitFor();
-  assert.equal(await page.locator(".fr-frame .notebook .cell").count(), 4);
+  assert.equal(await page.locator(".fr-frame .notebook .cell").count(), 6);
   assert.ok(await page.locator(".samples-pane").isVisible());
   assert.equal(await page.locator(".key-strip, .enter-button:visible").count(), 0);
   await takeScreenshot("wide");
   await page.setViewportSize(PHONE);
   await page.locator(".phone-chat .cell").first().waitFor();
   assert.equal(await page.locator(".fr-frame:visible").count(), 0);
-  assert.equal(await cells().count(), 4);
+  assert.equal(await cells().count(), 6);
 });
 
 test("has no errors", () => assert.deepEqual(problems, []));

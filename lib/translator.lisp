@@ -162,7 +162,7 @@
                        fzero integral ode plot_points
                        limit minimize maximize market option_plot explore slider grid_map wall
                        circle polygon centroid collinear concyclic convex_hull
-                       ik_steps inverse_kinematics))
+                       ik_steps inverse_kinematics train_network))
 
 (define translate-call
   (function (callee arguments)

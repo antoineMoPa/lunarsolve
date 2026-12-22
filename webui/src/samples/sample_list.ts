@@ -1,10 +1,13 @@
 // Every sample runs alone: it declares its own unknowns and functions.
 
 import { CALCULUS_SAMPLES, FINANCE_SAMPLES, HEATMAP_SAMPLES, STRUCTURE_SAMPLES } from "./math_samples.ts";
+import { NETWORK_SAMPLES } from "./network_samples.ts";
+import { ROBOTICS_SAMPLES } from "./robotics_samples.ts";
 
 export interface Sample {
   group: string;
   title: string;
+  /** An empty line starts a new cell. A cell of comments shows as text. */
   source: string;
   /** One or two sentences that explain the idea of the sample. The docs site shows them above the code. */
   summary?: string;
@@ -26,6 +29,7 @@ const RING_IMAGE = `function draw_ring(n)
   end
   return rows
 end
+
 ring = draw_ring(48)`;
 
 const SQUARE_WAVE = `function make_square_wave(count, half_period)
@@ -65,6 +69,8 @@ export const SAMPLES: Sample[] = [
   end
   return total
 end
+
+# 2 + 4 + 6 + 8 + 10
 sum_even(10)`,
     summary: "A function with a for loop and an if adds the even numbers from 1 to n. sum_even(10) gives 2 + 4 + 6 + 8 + 10 = 30.",
   },
@@ -73,17 +79,20 @@ sum_even(10)`,
   { group: "Algebra", title: "Solve a formula you named", source: "unknown x\ny = x**3 + 2\nsolve(y == 29)", summary: "A name like y holds a formula. solve(y == 29) puts the formula of y in the equation, so x³ + 2 = 29." },
   { group: "Algebra", title: "Solve for x in a formula", source: "unknown x, y\nsolve(y == x**3 + 2, x)", summary: "With two unknowns, the second argument of solve says which one to isolate. solve writes x in terms of y." },
   { group: "Algebra", title: "Quadratic formula", source: "unknown x, a, b, c\nsolve(a*x^2 + b*x + c == 0, x)", summary: "solve works with letters as coefficients. The answer is the quadratic formula, with the square root of b² − 4ac." },
-  { group: "Algebra", title: "Fractions, exp and sqrt", source: "unknown x\nsolve(1/x + 1/(x + 1) == 1)\nsolve(exp(2x) - 3exp(x) + 2 == 0)\nsolve(x - 3sqrt(x) + 2 == 0)", summary: "solve clears the fractions, and substitutes for exp(x) and √x. The three equations become quadratics: x² − x − 1 = 0, then e^x = 1 or 2, then √x = 1 or 2." },
+  { group: "Algebra", title: "Fractions, exp and sqrt", source: "unknown x\nsolve(1/x + 1/(x + 1) == 1)\n\n# e^x is 1 or 2\nsolve(exp(2x) - 3exp(x) + 2 == 0)\n\n# sqrt(x) is 1 or 2\nsolve(x - 3sqrt(x) + 2 == 0)", summary: "solve clears the fractions, and substitutes for exp(x) and √x. The three equations become quadratics: x² − x − 1 = 0, then e^x = 1 or 2, then √x = 1 or 2." },
   { group: "Algebra", title: "System of equations", source: "unknown x, y\nsolve([x + y == 3, x^2 + y^2 == 5])", summary: "solve takes a list of equations. The line x + y = 3 meets the circle x² + y² = 5 at (1, 2) and (2, 1)." },
   { group: "Algebra", title: "Numeric roots", source: "unknown x\nsolve(x^5 - x - 1 == 0)", summary: "No formula with roots solves x⁵ − x − 1 = 0, so solve gives the roots as decimals." },
 
   {
     group: "Geometry", title: "Circumcircle and Euler line",
-    source: `# Drag a, b or c in the picture
-a = [0, 0]; b = [4, 0]; c = [1, 3]
+    source: `a = [0, 0]; b = [4, 0]; c = [1, 3]
+
+# Three centers of the triangle
 o = circumcenter(a, b, c)
 g = centroid(a, b, c)
 h = orthocenter(a, b, c)
+
+# Drag a, b or c: one line always holds the three centers
 draw(polygon(a, b, c), circle(a, b, c), line(o, h), a, b, c, o, g, h)`,
     summary: "circumcenter, centroid and orthocenter build three centers of the triangle. The three centers lie on one line, the Euler line. Drag a corner: the centers stay on that line.",
   },
@@ -91,6 +100,8 @@ draw(polygon(a, b, c), circle(a, b, c), line(o, h), a, b, c, o, g, h)`,
     group: "Geometry", title: "Prove the Euler line",
     source: `unknown a, b, c, d, e, f
 p = [a, b]; q = [c, d]; r = [e, f]
+
+# The three centers are on one line, in every triangle
 prove(collinear(circumcenter(p, q, r), centroid(p, q, r), orthocenter(p, q, r)))`,
     summary: "With letters for the corners, prove checks the claim for every triangle: the circumcenter, the centroid and the orthocenter are collinear.",
   },
@@ -101,6 +112,8 @@ unknown u, x, y
 f = [0, 1]; p = [u, -1]
 directrix = line([0, -1], [1, -1])
 q = intersect(perpendicular_bisector(f, p), perpendicular(directrix, p))
+
+# The path of q when p moves
 curve = locus(q, u)
 curve
 draw(curve, directrix, f)`,
@@ -132,7 +145,7 @@ draw(k, tangents(p, k), p, c)`,
   { group: "Calculus", title: "Derivative", source: "unknown x\nderive(sin(x)/x)", summary: "derive applies the quotient rule to sin(x)/x, and gives cos(x)/x − sin(x)/x²." },
   { group: "Calculus", title: "Integral", source: "unknown x\nintegrate(x*exp(x))", summary: "integrate finds an antiderivative of x·e^x by parts: (x − 1)·e^x." },
   { group: "Calculus", title: "Partial derivative", source: "unknown x, y\nderive(x^2*y, y)", summary: "The second argument of derive names the variable. Against y, x²y gives x²: x stays a constant." },
-  { group: "Calculus", title: "Jacobian", source: "unknown r, a\nJ = jacobian([r*cos(a), r*sin(a)], [r, a])\nJ\nsimplify(det(J))", summary: "jacobian gives one row per formula and one column per unknown. For polar coordinates, its determinant is r: the area factor of r dr da." },
+  { group: "Calculus", title: "Jacobian", source: "unknown r, a\nJ = jacobian([r*cos(a), r*sin(a)], [r, a])\nJ\n\n# The determinant is the r of r dr da\nsimplify(det(J))", summary: "jacobian gives one row per formula and one column per unknown. For polar coordinates, its determinant is r: the area factor of r dr da." },
   ...CALCULUS_SAMPLES,
 
   ...STRUCTURE_SAMPLES,
@@ -180,8 +193,12 @@ q = next_prime(3*10^30)
 n = p*q
 e = 65537
 d = inverse_mod(e, (p - 1)*(q - 1))
+
+# Anyone can encrypt with n and e
 cipher = power_mod("Hello RSA", e, n)
 print(cipher)
+
+# Only d decrypts
 number_to_text(power_mod(cipher, d, n))`,
     summary: "RSA hides a message with a public key (n, e). Only d, built from the secret primes p and q, turns the cipher back into the text.",
   },
@@ -194,7 +211,7 @@ number_to_text(power_mod(cipher, d, n))`,
   { group: "Matrices", title: "Inverse", source: "inverse([[1, 2], [3, 4]])", summary: "inverse gives the matrix that undoes this one, with exact fractions: [[−2, 1], [3/2, −1/2]]." },
   { group: "Matrices", title: "Solve a system", source: "solve([[1, 2], [3, 4]], [5, 6])", summary: "solve with a matrix and a vector solves the linear system x + 2y = 5, 3x + 4y = 6: x = −4, y = 9/2." },
   { group: "Matrices", title: "Gauss-Jordan reduction", source: "rref([[1, 2, 3], [4, 5, 6], [7, 8, 9]])", summary: "rref reduces the rows until each pivot is 1, alone in its column: [[1, 0, −1], [0, 1, 2], [0, 0, 0]]. The row of zeros shows that the rows depend on each other." },
-  { group: "Matrices", title: "Least squares with pinv", source: "A = [[1, 0], [1, 1], [1, 2], [1, 3]]\nb = [1, 3, 4, 4]\npinv(A)*b", summary: "No line passes through (0, 1), (1, 3), (2, 4) and (3, 4). pinv gives the pseudo-inverse, and pinv(A)·b the closest fit by least squares: y = 3/2 + x." },
+  { group: "Matrices", title: "Least squares with pinv", source: "A = [[1, 0], [1, 1], [1, 2], [1, 3]]\nb = [1, 3, 4, 4]\n\n# The closest line: where it starts, and its slope\npinv(A)*b", summary: "No line passes through (0, 1), (1, 3), (2, 4) and (3, 4). pinv gives the pseudo-inverse, and pinv(A)·b the closest fit by least squares: y = 3/2 + x." },
   { group: "Matrices", title: "Symbolic determinant", source: "unknown a, b, c, d\ndet([[a, b], [c, d]])", summary: "With letters, det gives the formula itself: ad − bc." },
   { group: "Matrices", title: "Fibonacci by matrix power", source: "[[1, 1], [1, 0]]^10", summary: "The powers of [[1, 1], [1, 0]] hold the Fibonacci numbers. The 10th power is [[89, 55], [55, 34]]." },
   { group: "Matrices", title: "Cross product", source: "cross([1, 0, 0], [0, 1, 0])", summary: "cross gives the vector at right angles to both: x × y = z, so [1, 0, 0] × [0, 1, 0] = [0, 0, 1]." },
@@ -207,56 +224,37 @@ number_to_text(power_mod(cipher, d, n))`,
   { group: "Signal processing", title: "Image: a ring", source: `${RING_IMAGE}\nshow_image(ring)`, summary: "A list of rows of numbers from 0 to 255 makes a gray image. show_image draws the ring that the function builds." },
   { group: "Signal processing", title: "Image: blurred ring", source: `${RING_IMAGE}\nshow_image(convolve2d(ring, blur_kernel(5)))`, summary: "convolve2d slides a small kernel over the image. The blur kernel averages each pixel with its neighbors." },
   { group: "Signal processing", title: "Image: edges of a ring", source: `${RING_IMAGE}\nshow_image(convolve2d(ring, sobel_x))`, summary: "The Sobel kernel measures how fast the brightness changes from left to right, so only the edges of the ring light up." },
-  { group: "Signal processing", title: "Sound: square wave", source: `${SQUARE_WAVE}\nplay_sound(make_square_wave(4000, 9), 8000)`, summary: "play_sound plays a list of values as audio at 8000 samples per second. A square wave sounds buzzy because of its many harmonics." },
+  { group: "Signal processing", title: "Sound: square wave", source: `${SQUARE_WAVE}\n\n# 4000 samples, 8000 per second: half a second\nplay_sound(make_square_wave(4000, 9), 8000)`, summary: "play_sound plays a list of values as audio at 8000 samples per second. A square wave sounds buzzy because of its many harmonics." },
 
   { group: "Neural networks", title: "Activation functions", source: "unknown x\nplot(gelu(x), relu(x), sigmoid(x), -4, 4)", summary: "Neural networks pass each value through an activation function. The plot compares gelu, relu and sigmoid." },
   { group: "Neural networks", title: "Derivative of sigmoid", source: "unknown x\nderive(sigmoid(x))", summary: "derive gives the exact derivative of the sigmoid, which training uses to adjust the weights." },
   { group: "Neural networks", title: "Softmax", source: "softmax([1, 2, 3])", summary: "softmax turns a list of scores into probabilities that add up to 1. The largest score gets the largest share." },
+  ...ROBOTICS_SAMPLES,
   {
-    group: "Robotics", title: "Forward kinematics",
-    source: `# Each link is a Denavit-Hartenberg transform dh(theta, d, a, alpha)
-unknown q1, q2
-T = dh(q1, 0, 2, 0)*dh(q2, 0, 1, 0)
-T
-jacobian([T[1][4], T[2][4]], [q1, q2])`,
-    summary: "dh gives the 4x4 transform of one link. The product T1*T2 places the end effector: its last column is the position. The Jacobian of that position tells how the joints move it.",
-  },
-  {
-    group: "Robotics", title: "Inverse kinematics in 3D",
-    source: `# A waist, a shoulder and an elbow. Drag the target: the arm follows
+    group: "Neural networks", title: "A network that learns a robot arm",
+    source: `# A real arm: a waist, a shoulder and an elbow
 unknown q1, q2, q3
 links = [dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0), dh(q3, 0, 3/2, 0)]
 T = links[1]*links[2]*links[3]
+
+# Training: 500 random poses, angles to hand position. Fewer neurons miss more
+ranges = [[-1, 2], [0, 1.5], [-2, 0]]
+neurons = slider(8, 4, 16, 1)
+net = train_network(T, [q1, q2, q3], ranges, neurons)
+network_error(net, T, [q1, q2, q3], ranges)
+
+# Backwards. Drag the target: the network guesses the angles, the real arm shows where they lead
 target = [1.5, 1, 2]
-# The last row of ik_steps is the closest pose, even out of reach
-steps = ik_steps(T, [q1, q2, q3], target)
+steps = ik_steps(net, [q1, q2, q3], target, [0.5, 0.7, -1])
 q = steps[size(steps)[1]]
-q
-draw(arm(links, [q1, q2, q3], q), target)`,
-    summary: "ik_steps moves the joints by pinv(J)·(target − position) until the end effector reaches the target. arm turns the joint values into points and segments for draw.",
-  },
-  {
-    group: "Robotics", title: "Inverse kinematics, step by step",
-    source: `unknown q1, q2, q3
-links = [dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0), dh(q3, 0, 3/2, 0)]
-T = links[1]*links[2]*links[3]
-steps = ik_steps(T, [q1, q2, q3], [-1, 2, 1/2])
-steps
-draw(arm(links, [q1, q2, q3], steps), [-1, 2, 1/2])`,
-    summary: "Each row of ik_steps is one Newton step with the pseudo-inverse of the Jacobian. Drawn together, the poses show the arm closing in on the target.",
-  },
-  {
-    group: "Robotics", title: "SCARA arm",
-    source: `# Two revolute joints with vertical axes, then a vertical slide d3
-unknown q1, q2, d3
-links = [dh(q1, 1, 3/2, 0), dh(q2, 0, 6/5, pi), dh(0, d3, 0, 0)]
-T = links[1]*links[2]*links[3]
-q = inverse_kinematics(T, [q1, q2, d3], [1, 2, 1/2])
-q
-draw(arm(links, [q1, q2, d3], q), [1, 2, 1/2])`,
-    summary: "A SCARA arm turns in the horizontal plane and slides down to pick parts. d3 is a prismatic joint: an unknown offset d instead of an angle.",
+pose = arm(links, [q1, q2, q3], q)
+hand = pose[length(pose)]
+approx(norm(hand - target), 3)
+draw(pose, segment(hand, target), hand, target)`,
+    summary: "train_network learns where the hand goes from random poses, and gives back a formula, so ik_steps can run it backwards. The gap between hand and target is the error of the network. More neurons close it, and a target outside the training poses opens it.",
   },
   { group: "Neural networks", title: "A tiny layer", source: "W = [[1, -1], [2, 1/2]]\nrelu(W*[1, 2])", summary: "A layer multiplies the input by a weight matrix W, then applies relu. relu sets the negative values to 0." },
+  ...NETWORK_SAMPLES,
 
   { group: "Decimals", title: "Square root of 2", source: "approx(sqrt(2))", summary: "approx turns an exact value into a decimal: √2 ≈ 1.41421." },
   { group: "Decimals", title: "Pi to 30 digits", source: "approx(pi, 30)", summary: "The second argument of approx sets the number of digits: here, 30 digits of π." },
@@ -302,11 +300,11 @@ draw(arm(links, [q1, q2, d3], q), [1, 2, 1/2])`,
   { group: "Quantum", title: "W state", source: "bloch([0, 1, 1, 0, 1, 0, 0, 0] / sqrt(3))", summary: "The W state shares one |1⟩ among three qubits. Unlike GHZ, two qubits stay entangled when the third is lost." },
   { group: "Quantum", title: "Deutsch's algorithm", source: "# f(x) = x is balanced: qubit 1 reads 1\ncircuit(2, [X, 2], [H, 1], [H, 2], [CNOT, 1, 2], [H, 1])", summary: "Deutsch's algorithm tells with one query whether f is constant or balanced. Here f(x) = x is balanced, so qubit 1 reads 1." },
   { group: "Quantum", title: "Teleportation", source: "circuit(3, [\"Ry\", Ry(pi/3), 1], [H, 2], [CNOT, 2, 3], [CNOT, 1, 2], [H, 1], [CNOT, 2, 3], [CZ, 1, 3])", summary: "Teleportation moves the state of qubit 1 to qubit 3, through an entangled pair and two corrections. Qubit 3 ends with the state Ry(π/3)|0⟩ of qubit 1." },
-  { group: "Quantum", title: "Grover's search for |101>", source: "o = oracle(\"101\")\nd = diffusion(3)\ncircuit(3, [H, 1], [H, 2], [H, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3])", summary: "Grover's search marks |101⟩ with an oracle, then the diffusion step grows the amplitude of the marked state. After two rounds, |101⟩ reads with a high chance." },
+  { group: "Quantum", title: "Grover's search for |101>", source: "o = oracle(\"101\")\nd = diffusion(3)\n\n# Two rounds of oracle and diffusion. Click through the steps\ncircuit(3, [H, 1], [H, 2], [H, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3])", summary: "Grover's search marks |101⟩ with an oracle, then the diffusion step grows the amplitude of the marked state. After two rounds, |101⟩ reads with a high chance." },
   { group: "Quantum", title: "Fourier transform rainbow", source: "show_state(qft(3) * ket(\"001\"))", summary: "qft gives the quantum Fourier transform. On |001⟩, the output has equal amplitudes whose phases turn by a fixed step, and show_state draws the phases as colors." },
 
   { group: "Circuits", title: "A resistor alone", source: "resistor(\"a\", \"b\", 4.7e3)", summary: "resistor connects two nodes, a and b, with 4.7 kΩ. The cell draws the part as a schematic." },
-  { group: "Circuits", title: "Voltage divider, exact", source: "div = schematic(voltage_source(\"in\", 0, 9), resistor(\"in\", \"out\", 2e3), resistor(\"out\", 0, 1e3), probe(\"out\"))\ndiv\ntransfer(div, \"out\")", summary: "schematic builds a circuit from parts and nodes. transfer gives the exact output for 9 V across 2 kΩ and 1 kΩ: 3 V, one third of the input." },
+  { group: "Circuits", title: "Voltage divider, exact", source: "div = schematic(voltage_source(\"in\", 0, 9), resistor(\"in\", \"out\", 2e3), resistor(\"out\", 0, 1e3), probe(\"out\"))\ndiv\n\n# A third of the input comes out\ntransfer(div, \"out\")", summary: "schematic builds a circuit from parts and nodes. transfer gives the exact output for 9 V across 2 kΩ and 1 kΩ: 3 V, one third of the input." },
   { group: "Circuits", title: "Signal generator", source: "scope(triangle(1, 1e3))", summary: "scope draws a signal over time, like an oscilloscope: here a triangle wave of 1 V at 1 kHz." },
   { group: "Circuits", title: "RC low-pass, square wave in", source: "rc = schematic(voltage_source(\"in\", \"gnd\", square(5, 100)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", \"gnd\", 2e-6), probe(\"in\"), probe(\"out\"))\nscope(rc)", summary: "The capacitor charges through the resistor, so the output rounds the edges of the square wave. scope shows the input and the output." },
   { group: "Circuits", title: "RC high-pass: spikes on edges", source: "cr = schematic(voltage_source(\"in\", 0, square(5, 100)), capacitor(\"in\", \"out\", 1e-6), resistor(\"out\", 0, 1e3), probe(\"in\"), probe(\"out\"))\nscope(cr)", summary: "With the capacitor first, only the changes pass: the output spikes at each edge of the square wave, then decays." },
@@ -320,31 +318,31 @@ draw(arm(links, [q1, q2, d3], q), [1, 2, 1/2])`,
   { group: "Diodes and transistors", title: "NPN amplifier", source: "# Gain about -R_collector/R_emitter = -4.7. Steady state shows it, once C1 has charged\namp = schematic(voltage_source(\"vcc\", 0, 12), voltage_source(\"in\", 0, sine(0.1, 1e3)), capacitor(\"in\", \"b\", 1e-6), resistor(\"vcc\", \"b\", 47e3), resistor(\"b\", 0, 10e3), resistor(\"vcc\", \"c\", 4.7e3), npn(\"c\", \"b\", \"e\"), resistor(\"e\", 0, 1e3), probe(\"in\"), probe(\"c\"))\nscope(amp)", summary: "The transistor amplifies the small input. The gain is about −R_collector/R_emitter = −4.7, so the output is larger and upside down." },
   { group: "Diodes and transistors", title: "CMOS inverter", source: "inv = schematic(voltage_source(\"vdd\", 0, 5), voltage_source(\"in\", 0, triangle(5, 100)), pmos(\"out\", \"in\", \"vdd\"), nmos(\"out\", \"in\", 0), probe(\"in\"), probe(\"out\"))\nscope(inv)", summary: "A PMOS and an NMOS transistor make an inverter: a low input gives a high output, and a high input a low output." },
   { group: "Diodes and transistors", title: "Two transistors that oscillate", source: "# An astable multivibrator. It has no steady state\nosc = schematic(voltage_source(\"vcc\", 0, 5), resistor(\"vcc\", \"c1\", 1e3), resistor(\"vcc\", \"c2\", 1.1e3), resistor(\"vcc\", \"b1\", 47e3), resistor(\"vcc\", \"b2\", 47e3), capacitor(\"c1\", \"b2\", 1e-6), capacitor(\"c2\", \"b1\", 1e-6), npn(\"c1\", \"b1\", 0), npn(\"c2\", \"b2\", 0), probe(\"c1\"), probe(\"b2\"))\nscope(osc, 0.3)", summary: "Each transistor switches the other off through a capacitor. The circuit never settles, and the collectors swing back and forth." },
-  { group: "Op-amps, switches and transformers", title: "Non-inverting amplifier", source: "# An ideal op-amp: transfer gives the exact gain 1 + 9k/1k\namp = schematic(voltage_source(\"in\", 0, sine(0.5, 1e3)), opamp(\"in\", \"fb\", \"out\"), resistor(\"out\", \"fb\", 9e3), resistor(\"fb\", 0, 1e3), probe(\"in\"), probe(\"out\"))\ntransfer(amp, \"out\")\nscope(amp)", summary: "The op-amp moves its output until both inputs match. The divider feeds back a tenth of the output, so the gain is exactly 10." },
-  { group: "Op-amps, switches and transformers", title: "Active low-pass filter", source: "lp = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"m\", 10e3), opamp(0, \"m\", \"out\"), resistor(\"m\", \"out\", 100e3), capacitor(\"m\", \"out\", 16e-9))\nH = transfer(lp, \"out\")\nH\nbode(H)", summary: "An inverting amplifier with a capacitor in its feedback: a gain of −10 at low frequencies, falling past 99 Hz." },
+  { group: "Op-amps, switches and transformers", title: "Non-inverting amplifier", source: "# An ideal op-amp: transfer gives the exact gain 1 + 9k/1k\namp = schematic(voltage_source(\"in\", 0, sine(0.5, 1e3)), opamp(\"in\", \"fb\", \"out\"), resistor(\"out\", \"fb\", 9e3), resistor(\"fb\", 0, 1e3), probe(\"in\"), probe(\"out\"))\n\ntransfer(amp, \"out\")\n\n# The output is 10 times the input\nscope(amp)", summary: "The op-amp moves its output until both inputs match. The divider feeds back a tenth of the output, so the gain is exactly 10." },
+  { group: "Op-amps, switches and transformers", title: "Active low-pass filter", source: "lp = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"m\", 10e3), opamp(0, \"m\", \"out\"), resistor(\"m\", \"out\", 100e3), capacitor(\"m\", \"out\", 16e-9))\nH = transfer(lp, \"out\")\nH\n\n# The gain drops past 100 Hz\nbode(H)", summary: "An inverting amplifier with a capacitor in its feedback: a gain of −10 at low frequencies, falling past 99 Hz." },
   { group: "Op-amps, switches and transformers", title: "Comparator with rails", source: "# Rails 0 and 5 V: the output saturates, so the op-amp compares\ncmp = schematic(voltage_source(\"in\", 0, triangle(2, 100)), voltage_source(\"ref\", 0, 1), opamp(\"in\", \"ref\", \"out\", 0, 5), probe(\"in\"), probe(\"out\"))\nscope(cmp)", summary: "With rails, the output stays between 0 and 5 V. Without feedback it jumps to a rail each time the input crosses the 1 V reference." },
   { group: "Op-amps, switches and transformers", title: "Capacitor discharge on a switch", source: "# The capacitor starts at 9 V. The switch closes at 2 ms: tau = 1k * 10u = 10 ms\nrc = schematic(capacitor(\"c\", 0, 10e-6, 9), switch(\"c\", \"a\", 2e-3), current_probe(\"a\", \"r\"), resistor(\"r\", 0, 1e3), probe(\"c\"))\nscope(rc, 50e-3)", summary: "The capacitor starts charged at 9 V. When the switch closes, it discharges through the resistor, and the current probe shows 9 mA falling with it." },
   { group: "Op-amps, switches and transformers", title: "Buck converter", source: "# The switch follows a 20 kHz square wave, closed 40% of the time\nbuck = schematic(voltage_source(\"vin\", 0, 12), switch(\"vin\", \"sw\", square(1, 20e3, 0.4)), diode(0, \"sw\"), inductor(\"sw\", \"l\", 470e-6), current_probe(\"l\", \"out\"), capacitor(\"out\", 0, 100e-6), resistor(\"out\", 0, 10), probe(\"sw\"), probe(\"out\"))\nscope(buck, 10e-3)", summary: "A switch chops 12 V and the inductor smooths it: the output settles near 40% of the input, less the diode. Steady state shows the ripple of the inductor current." },
   { group: "Op-amps, switches and transformers", title: "Mains power supply", source: "psu = schematic(voltage_source(\"mains\", 0, sine(325, 50)), transformer(\"mains\", 0, \"a\", \"b\", 20), diode(\"a\", \"out\"), diode(\"b\", \"out\"), diode(0, \"a\"), diode(0, \"b\"), resistor(\"out\", 0, 100), capacitor(\"out\", 0, 2200e-6), probe(\"a\", \"b\"), probe(\"out\"))\nscope(psu, 0.2)", summary: "A 20:1 transformer takes the 325 V peak of the mains down to 16 V, and isolates it. A bridge rectifier and a capacitor make it DC." },
-  { group: "Op-amps, switches and transformers", title: "Operating point of a transistor", source: "bias = schematic(voltage_source(\"vcc\", 0, 12), resistor(\"vcc\", \"b\", 47e3), resistor(\"b\", 0, 10e3), resistor(\"vcc\", \"c\", 4.7e3), npn(\"c\", \"b\", \"e\"), resistor(\"e\", 0, 1e3))\nbias\nvoltages(bias)\ncurrents(bias)", summary: "voltages and currents give the DC operating point as numbers: the bias of an NPN amplifier, with 1.3 mA through the collector." },
+  { group: "Op-amps, switches and transformers", title: "Operating point of a transistor", source: "bias = schematic(voltage_source(\"vcc\", 0, 12), resistor(\"vcc\", \"b\", 47e3), resistor(\"b\", 0, 10e3), resistor(\"vcc\", \"c\", 4.7e3), npn(\"c\", \"b\", \"e\"), resistor(\"e\", 0, 1e3))\nbias\n\n# The voltage of each node\nvoltages(bias)\n\n# The current of each part\ncurrents(bias)", summary: "voltages and currents give the DC operating point as numbers: the bias of an NPN amplifier, with 1.3 mA through the collector." },
   { group: "Series and transforms", title: "Taylor polynomials of sin", source: "unknown x\nplot([sin(x), taylor(sin(x), x, 0, 1), taylor(sin(x), x, 0, 3), taylor(sin(x), x, 0, 5), taylor(sin(x), x, 0, 9)], -7, 7)", summary: "taylor gives the polynomial that matches sin near 0. Each higher degree follows the curve further from 0." },
-  { group: "Series and transforms", title: "Partial fractions, then integrate", source: "unknown x\npartfrac(1/(x^3 + 1))\nintegrate(1/(x^3 + 1))", summary: "partfrac splits 1/(x³ + 1) into simpler fractions. integrate uses those fractions to give a log and an arctan." },
-  { group: "Series and transforms", title: "Laplace and back", source: "unknown s, t\nF = laplace(t*exp(-2t) + sin(3t), t, s)\nF\nilaplace(F, s, t)", summary: "laplace turns a function of t into a function of s. ilaplace undoes the transform, and gives back t·e^(−2t) + sin(3t)." },
-  { group: "Series and transforms", title: "Exact step response of an RC", source: "# H(s)/s is the transform of the output for a 1 V step\nunknown s, x\nrc = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6))\nH = transfer(rc, \"out\")\ny = ilaplace(H/s, s, x)\ny\nplot(y, 0, 0.01)", summary: "H(s)/s is the transform of the output for a 1 V step. ilaplace gives the exact output, which rises toward 1 V with the time constant RC = 2 ms." },
-  { group: "Series and transforms", title: "Damped spring: y'' + y'/2 + 4y = 0", source: "unknown t, x\ny = desolve([1, 1/2, 4], 0, [1, 0], t)\ny\nplot(replace(y, t, x), 0, 12)", summary: "desolve solves the differential equation with y(0) = 1 and y'(0) = 0. The answer is a cosine that shrinks as e^(−t/4)." },
-  { group: "Bode plots", title: "Poles and zeros: analog and digital", source: "unknown s\npzmap((s + 1)/(s^2 + s + 4), butter(4, 1000, 8000))\npoles((s + 1)/(s^2 + s + 4))", summary: "pzmap draws the poles and zeros of a filter. poles gives the exact poles of (s + 1)/(s² + s + 4)." },
-  { group: "Bode plots", title: "RC low-pass: Bode plot and scope", source: "# The corner is at 1/(2*pi*R*C) = 79.6 Hz\nrc = schematic(voltage_source(\"in\", 0, square(5, 20)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\"))\nbode(rc, \"out\")\n# 20 Hz passes, 500 Hz is smoothed into a small triangle\nscope(rc)\nscope(schematic(voltage_source(\"in\", 0, square(5, 500)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\")))", summary: "bode draws the gain and phase at every frequency. Past the corner at 79.6 Hz, the gain drops. The scope shows a 20 Hz square wave passing, and a 500 Hz one shrinking to a small triangle." },
+  { group: "Series and transforms", title: "Partial fractions, then integrate", source: "unknown x\npartfrac(1/(x^3 + 1))\n\n# Simple fractions are easy to integrate\nintegrate(1/(x^3 + 1))", summary: "partfrac splits 1/(x³ + 1) into simpler fractions. integrate uses those fractions to give a log and an arctan." },
+  { group: "Series and transforms", title: "Laplace and back", source: "unknown s, t\nF = laplace(t*exp(-2t) + sin(3t), t, s)\nF\n\n# And back\nilaplace(F, s, t)", summary: "laplace turns a function of t into a function of s. ilaplace undoes the transform, and gives back t·e^(−2t) + sin(3t)." },
+  { group: "Series and transforms", title: "Exact step response of an RC", source: "# The circuit, and its transfer function H\nunknown s, x\nrc = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6))\nH = transfer(rc, \"out\")\nH\n\n# H/s is the transform of the output for a 1 V step\ny = ilaplace(H/s, s, x)\ny\nplot(y, 0, 0.01)", summary: "H(s)/s is the transform of the output for a 1 V step. ilaplace gives the exact output, which rises toward 1 V with the time constant RC = 2 ms." },
+  { group: "Series and transforms", title: "Damped spring: y'' + y'/2 + 4y = 0", source: "unknown t, x\ny = desolve([1, 1/2, 4], 0, [1, 0], t)\ny\n\n# It swings and dies out\nplot(replace(y, t, x), 0, 12)", summary: "desolve solves the differential equation with y(0) = 1 and y'(0) = 0. The answer is a cosine that shrinks as e^(−t/4)." },
+  { group: "Bode plots", title: "Poles and zeros: analog and digital", source: "unknown s\npzmap((s + 1)/(s^2 + s + 4), butter(4, 1000, 8000))\n\n# The exact poles of the first one\npoles((s + 1)/(s^2 + s + 4))", summary: "pzmap draws the poles and zeros of a filter. poles gives the exact poles of (s + 1)/(s² + s + 4)." },
+  { group: "Bode plots", title: "RC low-pass: Bode plot and scope", source: "# The corner is at 1/(2*pi*R*C) = 79.6 Hz\nrc = schematic(voltage_source(\"in\", 0, square(5, 20)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\"))\nbode(rc, \"out\")\n\n# 20 Hz passes\nscope(rc)\n\n# 500 Hz is smoothed into a small triangle\nscope(schematic(voltage_source(\"in\", 0, square(5, 500)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\")))", summary: "bode draws the gain and phase at every frequency. Past the corner at 79.6 Hz, the gain drops. The scope shows a 20 Hz square wave passing, and a 500 Hz one shrinking to a small triangle." },
   { group: "Bode plots", title: "Analog RC vs digital Butterworth", source: "# The same 79.6 Hz cutoff: the analog RC, and digital filters of order 1 and 3 at 8 kHz\nunknown s\ncutoff = approx(500/(2*pi))\nbode(500/(s + 500), butter(1, cutoff, 8000), butter(3, cutoff, 8000))", summary: "butter designs a digital filter. With the same 79.6 Hz cutoff, the 3rd-order filter drops faster than the RC." },
-  { group: "Bode plots", title: "Clean a noisy tone with a filter", source: "rate = 4000\ntone = []\nfor k in 1..800\n  tone = append(tone, approx(sin(2*pi*50*k/rate), 6))\nend\nnoisy = add_noise(tone, 0.3, 1)\nlow = butter(4, 150, rate)\nbode(low)\n# The filtered tone is clean again, a little late: the phase at 50 Hz\nscope(noisy, filter(low, noisy), rate)", summary: "add_noise blurs a 50 Hz tone. A 4th-order low-pass filter at 150 Hz removes most of the noise, and delays the tone a little." },
+  { group: "Bode plots", title: "Clean a noisy tone with a filter", source: "# A 50 Hz tone with noise\nrate = 4000\ntone = []\nfor k in 1..800\n  tone = append(tone, approx(sin(2*pi*50*k/rate), 6))\nend\nnoisy = add_noise(tone, 0.3, 1)\nscope(noisy, rate)\n\n# A filter that keeps what is below 150 Hz\nlow = butter(4, 150, rate)\nbode(low)\n\n# The filtered tone is clean again, a little late: the phase at 50 Hz\nscope(noisy, filter(low, noisy), rate)", summary: "add_noise blurs a 50 Hz tone. A 4th-order low-pass filter at 150 Hz removes most of the noise, and delays the tone a little." },
   { group: "Bode plots", title: "RLC resonance: the peak grows as R shrinks", source: "unknown s\nrlc(R) = transfer(schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"a\", R), inductor(\"a\", \"out\", 10e-3), capacitor(\"out\", 0, 1e-6)), \"out\")\nbode(rlc(200), rlc(50), rlc(10))", summary: "rlc(R) builds the transfer function for each resistor. A smaller R loses less energy, so the peak at resonance grows taller." },
   { group: "Bode plots", title: "High-pass and low-pass filters", source: "bode(butter(2, 500, 8000), butter(2, 500, 8000, \"high\"))", summary: "butter with \"high\" keeps the frequencies above 500 Hz instead of below. The two curves cross at the cutoff." },
-  { group: "Lists", title: "Sums, means and sorting", source: "v = [5, 1, 4, 2, 3]\n[sum(v), mean(v), median(v), min(v), max(v)]\nsort(v)\ncumsum(v)\ndifferences(cumsum(v))", summary: "sum, mean, median, min and max describe a list. cumsum gives the running total, and differences undoes cumsum." },
-  { group: "Lists", title: "Evenly spaced lists", source: "linspace(0, 1, 5)\nrange(10, 1, -3)", summary: "linspace(0, 1, 5) gives 5 evenly spaced numbers from 0 to 1. range counts from 10 down by 3." },
-  { group: "Eigenvalues", title: "Eigenvalues and eigenvectors", source: "unknown x\nm = [[2, 1], [1, 2]]\ncharpoly(m, x)\neigenvalues(m)\neigenvectors(m)\neigenvectors([[0, -1], [1, 0]])", summary: "charpoly gives the polynomial whose roots are the eigenvalues: 1 and 3. A rotation by 90° has the eigenvalues i and −i, so the eigenvectors of the rotation are complex." },
-  { group: "Eigenvalues", title: "Matrix exponential: rotations and shears", source: "unknown t\nexpm([[0, t], [-t, 0]])\nexpm(t*[[1, 1], [0, 1]])", summary: "expm gives e to the power of a matrix. The first matrix gives a rotation by t; the second gives e^t times a shear." },
-  { group: "Eigenvalues", title: "A qubit evolving: exp(-i*t*X/2)", source: "unknown t\nU = expm(-i*t*X/2)\nU\nbloch(U * ket(\"0\"))", summary: "expm turns the X gate into a rotation of the qubit by the angle t. The Bloch sphere shows the arrow turn around the x axis." },
-  { group: "Numeric methods", title: "Roots and integrals with no exact answer", source: "unknown x\n# A root where the formula changes sign, or by Newton's method from one start\nfzero(cos(x) == x, 0, 1)\nfzero(x^5 - x - 1, 1)\n# Integrals with no exact antiderivative\nintegral(exp(-x^2), 0, 1)\nintegral(sin(x)/x, 1, 2)", summary: "fzero finds a root by bisection between two bounds, or by Newton's method from one start. integral computes an area as a decimal when no exact antiderivative exists." },
-  { group: "Numeric methods", title: "A pendulum: ode with two unknowns", source: "unknown t, x, v\n# Angle x and speed v: x' = v, v' = -sin(x). XY on the scope draws the phase portrait\nswing = ode([v, -sin(x)], [2, 0], 0, 20, [x, v])\nswing[101]\nplot_points(swing, \"angle\", \"speed\")", summary: "ode solves x' = v, v' = −sin(x) step by step. plot_points draws the speed against the angle: a closed loop, because the pendulum swings forever." },
+  { group: "Lists", title: "Sums, means and sorting", source: "v = [5, 1, 4, 2, 3]\n[sum(v), mean(v), median(v), min(v), max(v)]\n\nsort(v)\n\n# The running total, and back\ncumsum(v)\ndifferences(cumsum(v))", summary: "sum, mean, median, min and max describe a list. cumsum gives the running total, and differences undoes cumsum." },
+  { group: "Lists", title: "Evenly spaced lists", source: "linspace(0, 1, 5)\n\n# From 10 down, by 3\nrange(10, 1, -3)", summary: "linspace(0, 1, 5) gives 5 evenly spaced numbers from 0 to 1. range counts from 10 down by 3." },
+  { group: "Eigenvalues", title: "Eigenvalues and eigenvectors", source: "unknown x\nm = [[2, 1], [1, 2]]\ncharpoly(m, x)\neigenvalues(m)\neigenvectors(m)\n\n# A rotation by 90°: no real direction stays, so the values are complex\neigenvectors([[0, -1], [1, 0]])", summary: "charpoly gives the polynomial whose roots are the eigenvalues: 1 and 3. A rotation by 90° has the eigenvalues i and −i, so the eigenvectors of the rotation are complex." },
+  { group: "Eigenvalues", title: "Matrix exponential: rotations and shears", source: "unknown t\nexpm([[0, t], [-t, 0]])\n\n# e^t times a shear\nexpm(t*[[1, 1], [0, 1]])", summary: "expm gives e to the power of a matrix. The first matrix gives a rotation by t; the second gives e^t times a shear." },
+  { group: "Eigenvalues", title: "A qubit evolving: exp(-i*t*X/2)", source: "unknown t\nU = expm(-i*t*X/2)\nU\n\n# The qubit turns around the x axis\nbloch(U * ket(\"0\"))", summary: "expm turns the X gate into a rotation of the qubit by the angle t. The Bloch sphere shows the arrow turn around the x axis." },
+  { group: "Numeric methods", title: "Roots and integrals with no exact answer", source: "unknown x\n# A root where the formula changes sign, or by Newton's method from one start\nfzero(cos(x) == x, 0, 1)\nfzero(x^5 - x - 1, 1)\n\n# Integrals with no exact antiderivative\nintegral(exp(-x^2), 0, 1)\nintegral(sin(x)/x, 1, 2)", summary: "fzero finds a root by bisection between two bounds, or by Newton's method from one start. integral computes an area as a decimal when no exact antiderivative exists." },
+  { group: "Numeric methods", title: "A pendulum: ode with two unknowns", source: "unknown t, x, v\n# Angle x and speed v: x' = v, v' = -sin(x). XY on the scope draws the phase portrait\nswing = ode([v, -sin(x)], [2, 0], 0, 20, [x, v])\n\n# One row: time, angle, speed\nswing[101]\n\n# The whole swing\nplot_points(swing, \"angle\", \"speed\")", summary: "ode solves x' = v, v' = −sin(x) step by step. plot_points draws the speed against the angle: a closed loop, because the pendulum swings forever." },
   { group: "Numeric methods", title: "Predators and prey (Lotka-Volterra)", source: "unknown t, y1, y2\nprey = ode([2/3*y1 - 4/3*y1*y2, y1*y2 - y2], [1, 1], 0, 30)\nplot_points(prey, \"prey\", \"predators\")", summary: "The prey grow, the predators eat them, then the predators starve. The populations go around a closed loop." },
   { group: "Numeric methods", title: "A driven first-order system", source: "unknown t, y\n# y' = -2y + sin(3t) from y(0) = 1: the start dies away, the forced wave stays\nplot_points(ode(-2*y + sin(3t), 1, 0, 10))", summary: "y' = −2y + sin(3t) starts at 1. The start dies away, and the output follows the forcing wave." },
   { group: "Modulation", title: "Bits to QAM-16 symbols", source: "qam(text_to_bits(\"Hi\"), 16)", summary: "text_to_bits turns text into bits. qam groups the bits by 4, and maps each group to one of 16 points in the plane." },
@@ -352,9 +350,9 @@ draw(arm(links, [q1, q2, d3], q), [1, 2, 1/2])`,
   { group: "Modulation", title: "8-PSK constellation", source: "constellation(psk(random_bits(96, 1), 8))", summary: "constellation draws the symbols as points. 8-PSK puts 8 points on a circle, 3 bits each." },
   { group: "Modulation", title: "Noisy QAM-16 constellation", source: "bits = random_bits(400, 1)\nconstellation(add_noise(qam(bits, 16), 0.2, 2), qam(bits, 16))", summary: "add_noise moves each received symbol away from the ideal point. The receiver picks the closest of the 16 points." },
   { group: "Modulation", title: "QPSK wave with its I and Q", source: "s = psk(random_bits(16, 4), 4)\nscope(modulate(s, 32, 2), modulate(s, 32, 0), modulate(-i*s, 32, 0), 32000)", summary: "modulate turns the symbols into a wave on a carrier. The scope shows the wave, and the in-phase (I) and quadrature (Q) parts of the wave." },
-  { group: "Modulation", title: "Send a text with QAM-16", source: "bits = text_to_bits(\"lunar\")\nwave = add_noise(modulate(qam(bits, 16), 16, 2), 0.3)\nbits_to_text(qam_bits(demodulate(wave, 16, 2), 16))", summary: "The text goes through QAM-16, a carrier and noise. demodulate and qam_bits recover the bits, and bits_to_text gives back the word." },
-  { group: "Modulation", title: "Eye diagram through an RC", source: "bits = random_bits(64, 5)\nwave = modulate(psk(bits, 2), 32, 0)\nrc = schematic(voltage_source(\"tx\", 0, samples(wave, 32000)), resistor(\"tx\", \"rx\", 1e3), capacitor(\"rx\", 0, 220e-9), probe(\"rx\"))\neye(simulate(rc, length(wave)/32000, 32000), 32)", summary: "eye stacks the received wave one symbol at a time. The RC slows the edges, and the open middle of the eye shows where to read each bit." },
-  { group: "Modulation", title: "QAM through an RLC channel", source: "# The scope shows what goes in and out of the channel\nbits = text_to_bits(\"Moon\")\nsymbols = qam(bits, 16)\nrate = 32000\nwave = modulate(symbols, 32, 4)\nchannel = schematic(voltage_source(\"tx\", 0, samples(wave, rate)), resistor(\"tx\", \"a\", 10), inductor(\"a\", \"b\", 10e-3), capacitor(\"b\", \"rx\", 158e-9), resistor(\"rx\", 0, 100), probe(\"tx\"), probe(\"rx\"))\nscope(channel)\nreceived = demodulate(simulate(channel, length(wave)/rate, rate)[2], 32, 4) * 11/10\nconstellation(received, symbols)\nbits_to_text(qam_bits(received, 16))", summary: "An RLC circuit acts as the channel between the sender and the receiver. The constellation shows how the channel bends the symbols, and the text still comes through." },
+  { group: "Modulation", title: "Send a text with QAM-16", source: "bits = text_to_bits(\"lunar\")\nwave = add_noise(modulate(qam(bits, 16), 16, 2), 0.3)\n\n# Read the text back\nbits_to_text(qam_bits(demodulate(wave, 16, 2), 16))", summary: "The text goes through QAM-16, a carrier and noise. demodulate and qam_bits recover the bits, and bits_to_text gives back the word." },
+  { group: "Modulation", title: "Eye diagram through an RC", source: "bits = random_bits(64, 5)\nwave = modulate(psk(bits, 2), 32, 0)\nrc = schematic(voltage_source(\"tx\", 0, samples(wave, 32000)), resistor(\"tx\", \"rx\", 1e3), capacitor(\"rx\", 0, 220e-9), probe(\"rx\"))\n\n# The symbols that arrive, drawn over each other\neye(simulate(rc, length(wave)/32000, 32000), 32)", summary: "eye stacks the received wave one symbol at a time. The RC slows the edges, and the open middle of the eye shows where to read each bit." },
+  { group: "Modulation", title: "QAM through an RLC channel", source: "# Send: text to bits, bits to symbols, symbols to a wave\nbits = text_to_bits(\"Moon\")\nsymbols = qam(bits, 16)\nrate = 32000\nwave = modulate(symbols, 32, 4)\n\n# The channel is a circuit. The scope shows what goes in and out\nchannel = schematic(voltage_source(\"tx\", 0, samples(wave, rate)), resistor(\"tx\", \"a\", 10), inductor(\"a\", \"b\", 10e-3), capacitor(\"b\", \"rx\", 158e-9), resistor(\"rx\", 0, 100), probe(\"tx\"), probe(\"rx\"))\nscope(channel)\n\n# Receive: the same steps backwards\nreceived = demodulate(simulate(channel, length(wave)/rate, rate)[2], 32, 4) * 11/10\nconstellation(received, symbols)\nbits_to_text(qam_bits(received, 16))", summary: "An RLC circuit acts as the channel between the sender and the receiver. The constellation shows how the channel bends the symbols, and the text still comes through." },
 
   { group: "Memory", title: "Forget everything", source: "a = 5\nclear\na", summary: "clear forgets every variable, so a has no value after clear." },
 ];

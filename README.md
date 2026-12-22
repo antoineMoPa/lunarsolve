@@ -295,6 +295,11 @@ softmax([0, 0])            # [1/2, 1/2]
 derive(sigmoid(x))         # (-sigmoid(x) + 1)*sigmoid(x)
 plot([relu(x), gelu(x), sigmoid(x)], -4, 4)
 
+# Neural networks, trained in the sheet. The network is a formula: derive it, plot it, run it backwards
+net = train_network(sin(x), [x], [[-3, 3]], 4)   # 4 neurons, from 500 random examples in the range
+network_error(net, sin(x), [x], [[-3, 3]])       # [mean, largest] distance on inputs it never saw
+plot(net, sin(x), -6, 6)                         # outside the range it goes wrong
+
 # Functions
 f(n) = n^2 + 1
 f(5)                       # 26

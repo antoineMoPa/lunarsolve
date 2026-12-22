@@ -29,7 +29,7 @@
   ],
   "error": null
  },
- "[euler_characteristic(torus()), euler_characteristic(klein_bottle())]\nhomology(torus())\nhomology(klein_bottle())": {
+ "[euler_characteristic(torus()), euler_characteristic(klein_bottle())]\n\n# Homology tells them apart\nhomology(torus())\nhomology(klein_bottle())": {
   "outputs": [
    {
     "kind": "formula",
@@ -69,7 +69,7 @@
   ],
   "error": null
  },
- "{k^2 for k in -5..5}\n{n for n in 1..50 if is_prime(n)}\nsubsets({1, 2, 3})": {
+ "{k^2 for k in -5..5}\n\n# With a condition\n{n for n in 1..50 if is_prime(n)}\n\n# Every part of a set\nsubsets({1, 2, 3})": {
   "outputs": [
    {
     "kind": "formula",
@@ -93,7 +93,310 @@
   "outputs": [],
   "error": null
  },
- "# A made-up company, in millions: replace these with a yearly report\nrevenue = 1000; debt = 300; cash = 200; share_count = 50\nmargin = slider(20, 0, 50)\ngrowth = slider(12, 0, 30)\ndiscount = slider(9, 6, 15, 0.5)\ntax = 25/100\nforever = 2/100\n# Each 1 of new yearly sales needs 0.5 of investment\ninvestment = 1/2\n\n# Growth fades to 2% over 10 years. Free cash = profit after tax - investment\nfunction value_share(first_growth, wanted)\n  sales = revenue\n  total = 0\n  for year in 1..10\n    rate = first_growth + (forever - first_growth)*(year - 1)/9\n    free = sales*(1 + rate)*margin/100*(1 - tax) - sales*rate*investment\n    sales = sales*(1 + rate)\n    total = total + free/(1 + wanted)^year\n  end\n  later = sales*(1 + forever)*margin/100*(1 - tax) - sales*forever*investment\n  total = total + later/(wanted - forever)/(1 + wanted)^10\n  return (total - debt + cash)/share_count\nend\n\n[\"worth per share\", approx(value_share(growth/100, discount/100), 4)]\nunknown d\n# The same company, for each return that you ask for (d, in %)\nplot(value_share(growth/100, d/100), 6, 15)": {
+ "# ### A cross product per joint\n# A joint turns everything after it around its axis $z$. A point at $r$ from the joint then moves at $z \\times r$. So the column of joint $k$ is\n# $$J_k = z_k \\times (hand - origin_k)$$\n\nturn_z(q) = [[cos(q), -sin(q), 0, 0], [sin(q), cos(q), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]\nturn_x(q) = [[1, 0, 0, 0], [0, cos(q), -sin(q), 0], [0, sin(q), cos(q), 0], [0, 0, 0, 1]]\nshift(x, y, z) = [[1, 0, 0, x], [0, 1, 0, y], [0, 0, 1, z], [0, 0, 0, 1]]\nfunction find_frames(q)\n  waist = identity(4)\n  shoulder = approx(waist*turn_z(q[1])*shift(0, 0, 1)*turn_x(pi/2))\n  elbow = approx(shoulder*turn_z(q[2])*shift(2, 0, 0))\n  hand = approx(elbow*turn_z(q[3])*shift(3/2, 0, 0))\n  return [waist, shoulder, elbow, hand]\nend\nread_axis(frame) = [frame[1][3], frame[2][3], frame[3][3]]\nread_origin(frame) = [frame[1][4], frame[2][4], frame[3][4]]\n\nfunction find_jacobian(frames)\n  hand = read_origin(frames[4])\n  columns = [cross(read_axis(frames[k]), hand - read_origin(frames[k])) for k in 1..3]\n  return transpose(columns)\nend\nq = [0.5, 0.8, -1]\napprox(find_jacobian(find_frames(q)), 5)\n\n# Check it: turn each joint by 0.0001, measure the move of the hand, and divide by 0.0001. The columns agree to about 3 decimals, because the turn is small but not zero.\n\nfunction measure_column(q, k)\n  small = 1e-4\n  turned = q + small*identity(3)[k]\n  return (read_origin(find_frames(turned)[4]) - read_origin(find_frames(q)[4]))/small\nend\napprox(transpose([measure_column(q, k) for k in 1..3]), 5)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[-1.3728, -0.99756, 0.26152], [2.513, -0.54497, 0.14287], [0, 2.8635, 1.4701]]",
+    "latex": "\\begin{pmatrix}-1.3728 & -0.99756 & 0.26152 \\\\ 2.513 & -0.54497 & 0.14287 \\\\ 0 & 2.8635 & 1.4701\\end{pmatrix}"
+   },
+   {
+    "kind": "formula",
+    "text": "[[-1.373, -0.99768, 0.26146], [2.5129, -0.54503, 0.14284], [0, 2.8635, 1.4701]]",
+    "latex": "\\begin{pmatrix}-1.373 & -0.99768 & 0.26146 \\\\ 2.5129 & -0.54503 & 0.14284 \\\\ 0 & 2.8635 & 1.4701\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
+ "# ### All the parts together\n# Frames (lesson 6), Jacobian (lesson 7), and damped steps (lesson 5), repeated (lesson 4).\n\nturn_z(q) = [[cos(q), -sin(q), 0, 0], [sin(q), cos(q), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]\nturn_x(q) = [[1, 0, 0, 0], [0, cos(q), -sin(q), 0], [0, sin(q), cos(q), 0], [0, 0, 0, 1]]\nshift(x, y, z) = [[1, 0, 0, x], [0, 1, 0, y], [0, 0, 1, z], [0, 0, 0, 1]]\nread_axis(frame) = [frame[1][3], frame[2][3], frame[3][3]]\nread_origin(frame) = [frame[1][4], frame[2][4], frame[3][4]]\nfunction find_frames(q)\n  waist = identity(4)\n  shoulder = approx(waist*turn_z(q[1])*shift(0, 0, 1)*turn_x(pi/2))\n  elbow = approx(shoulder*turn_z(q[2])*shift(2, 0, 0))\n  hand = approx(elbow*turn_z(q[3])*shift(3/2, 0, 0))\n  return [waist, shoulder, elbow, hand]\nend\n\nfunction find_jacobian(frames)\n  hand = read_origin(frames[4])\n  columns = [cross(read_axis(frames[k]), hand - read_origin(frames[k])) for k in 1..3]\n  return transpose(columns)\nend\n\nfunction find_angles(target, start)\n  q = start\n  for k in 1..30\n    frames = find_frames(q)\n    miss = target - read_origin(frames[4])\n    if norm(miss) < 1e-8\n      return q\n    end\n    J = find_jacobian(frames)\n    q = approx(q + transpose(J)*solve(J*transpose(J) + 0.1^2*identity(3), miss))\n  end\n  return q\nend\n\n# The arm as shapes, for draw\nfunction build_arm(frames)\n  p = [read_origin(frame) for frame in frames]\n  return [segment(p[1], p[2]), segment(p[2], p[3]), segment(p[3], p[4]), p[2], p[3], p[4]]\nend\n\n# Drag the target: the arm follows.\n\ntarget = [1.5, 1, 2]\nq = find_angles(target, [0.5, 0.5, 0.5])\nq\ndraw(build_arm(find_frames(q)), target)\n\n# The library does the same work in one line. Compare the angles for the first target. From another start, an arm can reach the same target with other angles. dh takes the turn around z, the shift along z, the shift along x, and the turn around x.\n\nunknown q1, q2, q3\ninverse_kinematics(dh(q1, 1, 0, pi/2)*dh(q2, 0, 2, 0)*dh(q3, 0, 3/2, 0), [q1, q2, q3], [1.5, 1, 2])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0.5880026037, -0.2495247685, 1.91063324]",
+    "latex": "\\left[0.5880026037,\\; -0.2495247685,\\; 1.91063324\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.5880026035, -0.249524767, 1.910633236]",
+    "latex": "\\left[0.5880026035,\\; -0.249524767,\\; 1.910633236\\right]"
+   }
+  ],
+  "error": null
+ },
+ "# ### Examples\n# We want the network to imitate $\\sin(x)$. Take 13 inputs, and the answer we want for each.\n\nunknown x, y\nanswer(w, x) = sum([w[8 + j]*tanh(w[j]*x + w[4 + j]) for j in 1..4]) + w[13]\nstart = [1, -1, 0.5, 1.5, 0.5, 1, -0.5, -1, 0.1, 0.1, 0.1, 0.1, 0.1]\ninputs = [k/2 for k in -6..6]\nwanted = [approx(sin(t)) for t in inputs]\n[[inputs[k], wanted[k]] for k in 1..13]\n\n# A miss is the answer of the network minus the answer we want.\n\nfind_misses(w) = [approx(answer(w, inputs[k])) - wanted[k] for k in 1..13]\napprox(find_misses(start), 3)\n\n# The error is the mean of the squared misses: one number, 0 when the network is perfect.\n\nmeasure_error(misses) = approx(dot(misses, misses)/13)\nmeasure_error(find_misses(start))\n\n# The points are the examples, the curve is the network before training.\n\nw = start\ndraw(y == answer(w, x), [[inputs[k], wanted[k]] for k in 1..13])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[-3, -0.1411200081], [-5/2, -0.5984721441], [-2, -0.9092974268], [-3/2, -0.9974949866], [-1, -0.8414709848], [-1/2, -0.4794255386], [0, 0], [1/2, 0.4794255386], [1, 0.8414709848], [3/2, 0.9974949866], [2, 0.9092974268], [5/2, 0.5984721441], [3, 0.1411200081]]",
+    "latex": "\\begin{pmatrix}-3 & -0.1411200081 \\\\ -\\frac{5}{2} & -0.5984721441 \\\\ -2 & -0.9092974268 \\\\ -\\frac{3}{2} & -0.9974949866 \\\\ -1 & -0.8414709848 \\\\ -\\frac{1}{2} & -0.4794255386 \\\\ 0 & 0 \\\\ \\frac{1}{2} & 0.4794255386 \\\\ 1 & 0.8414709848 \\\\ \\frac{3}{2} & 0.9974949866 \\\\ 2 & 0.9092974268 \\\\ \\frac{5}{2} & 0.5984721441 \\\\ 3 & 0.1411200081\\end{pmatrix}"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.046, 0.508, 0.828, 0.935, 0.817, 0.512, 0.1, -0.306, -0.605, -0.738, -0.644, -0.327, 0.138]",
+    "latex": "\\left[0.046,\\; 0.508,\\; 0.828,\\; 0.935,\\; 0.817,\\; 0.512,\\; 0.1,\\; -0.306,\\; -0.605,\\; -0.738,\\; -0.644,\\; -0.327,\\; 0.138\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "0.3311460926",
+    "latex": "0.3311460926"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# ### Forward kinematics: from the angles to the hand\n# The arm has two rigid bars, the links. A joint at the start of each link turns it. The first link has length 2 and makes the angle $q_1$ with the x axis. The second has length 1, and $q_2$ starts from the first link, so it points at $q_1 + q_2$. Add the two links.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nhand\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Move the sliders. Two angles decide where the hand is.\n\na = slider(0.5, -3, 3, 0.1)\nb = slider(1, -3, 3, 0.1)\nput_angles(hand, [a, b])\ndraw(build_arm([a, b]))": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[cos(q1 + q2) + 2*cos(q1), sin(q1 + q2) + 2*sin(q1)]",
+    "latex": "\\left[\\cos\\left(q_{1} + q_{2}\\right) + 2 \\, \\cos\\left(q_{1}\\right),\\; \\sin\\left(q_{1} + q_{2}\\right) + 2 \\, \\sin\\left(q_{1}\\right)\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[1.825902325, 1.956346064]",
+    "latex": "\\left[1.825902325,\\; 1.956346064\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# ### Frames\n# In 3D, a $4 \\times 4$ matrix holds the place of a joint: three columns for its axes $x$, $y$, $z$, and a last column for its origin. This is the frame of the joint. Its last row is always 0, 0, 0, 1.\n# Turning and shifting are matrices too. Read a product from left to right: each matrix moves the frame along or around its own axes.\n\nturn_z(q) = [[cos(q), -sin(q), 0, 0], [sin(q), cos(q), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]\nturn_x(q) = [[1, 0, 0, 0], [0, cos(q), -sin(q), 0], [0, sin(q), cos(q), 0], [0, 0, 0, 1]]\nshift(x, y, z) = [[1, 0, 0, x], [0, 1, 0, y], [0, 0, 1, z], [0, 0, 0, 1]]\nunknown q\nturn_z(q)*shift(2, 0, 0)\n\n# Walk along the arm, from joint to joint. Every joint turns around the z axis of its own frame. The waist needs a vertical axis, the shoulder and the elbow a horizontal one: turn_x(pi/2) tips the axis over after the waist.\n\nfunction find_frames(q)\n  waist = identity(4)\n  shoulder = approx(waist*turn_z(q[1])*shift(0, 0, 1)*turn_x(pi/2))\n  elbow = approx(shoulder*turn_z(q[2])*shift(2, 0, 0))\n  hand = approx(elbow*turn_z(q[3])*shift(3/2, 0, 0))\n  return [waist, shoulder, elbow, hand]\nend\nframes = find_frames([0.5, 0.8, -1])\napprox(frames[4], 4)\n\n# The last column of each frame gives the points to draw.\n\nread_axis(frame) = [frame[1][3], frame[2][3], frame[3][3]]\nread_origin(frame) = [frame[1][4], frame[2][4], frame[3][4]]\n# The arm as shapes, for draw\nfunction build_arm(frames)\n  p = [read_origin(frame) for frame in frames]\n  return [segment(p[1], p[2]), segment(p[2], p[3]), segment(p[3], p[4]), p[2], p[3], p[4]]\nend\n\na = slider(0.5, -3, 3, 0.1)\nb = slider(0.8, -3, 3, 0.1)\nc = slider(-1, -3, 3, 0.1)\ndraw(build_arm(find_frames([a, b, c])))": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[cos(q), -sin(q), 0, 2*cos(q)], [sin(q), cos(q), 0, 2*sin(q)], [0, 0, 1, 0], [0, 0, 0, 1]]",
+    "latex": "\\begin{pmatrix}\\cos\\left(q\\right) & -\\sin\\left(q\\right) & 0 & 2 \\, \\cos\\left(q\\right) \\\\ \\sin\\left(q\\right) & \\cos\\left(q\\right) & 0 & 2 \\, \\sin\\left(q\\right) \\\\ 0 & 0 & 1 & 0 \\\\ 0 & 0 & 0 & 1\\end{pmatrix}"
+   },
+   {
+    "kind": "formula",
+    "text": "[[0.8601, 0.1743, 0.4794, 2.513], [0.4699, 0.09525, -0.8776, 1.373], [-0.1987, 0.9801, 0, 2.137], [0, 0, 0, 1]]",
+    "latex": "\\begin{pmatrix}0.8601 & 0.1743 & 0.4794 & 2.513 \\\\ 0.4699 & 0.09525 & -0.8776 & 1.373 \\\\ -0.1987 & 0.9801 & 0 & 2.137 \\\\ 0 & 0 & 0 & 1\\end{pmatrix}"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# ### Gradient descent\n# Put the slopes of every example in a matrix $J$: one row per example, one column per weight. The slope of the error is then $\\frac{2}{13} J^T misses$. Step against it, and repeat.\n\nunknown x, y\nanswer(w, x) = sum([w[8 + j]*tanh(w[j]*x + w[4 + j]) for j in 1..4]) + w[13]\nstart = [1, -1, 0.5, 1.5, 0.5, 1, -0.5, -1, 0.1, 0.1, 0.1, 0.1, 0.1]\ninputs = [k/2 for k in -6..6]\nwanted = [approx(sin(t)) for t in inputs]\nfind_misses(w) = [approx(answer(w, inputs[k])) - wanted[k] for k in 1..13]\nmeasure_error(misses) = approx(dot(misses, misses)/13)\n\nfunction find_slopes(w, x)\n  h = [approx(tanh(w[j]*x + w[4 + j])) for j in 1..4]\n  s = [w[8 + j]*(1 - h[j]^2) for j in 1..4]\n  return approx([x*s[1], x*s[2], x*s[3], x*s[4], s[1], s[2], s[3], s[4], h[1], h[2], h[3], h[4], 1])\nend\n\nfunction walk_downhill(w, count, rate)\n  errors = [measure_error(find_misses(w))]\n  for k in 1..count\n    misses = find_misses(w)\n    J = [find_slopes(w, t) for t in inputs]\n    w = approx(w - rate*2/13*transpose(J)*misses)\n    errors = append(errors, measure_error(find_misses(w)))\n  end\n  return [w, errors]\nend\n\n# 60 steps. The error falls fast, then slowly.\n\nresult = walk_downhill(start, 60, 0.1)\nw = result[1]\nerrors = result[2]\napprox([errors[1], errors[11], errors[31], errors[61]], 3)\nplot_points([[k - 1, errors[k]] for k in 1..61], \"error\")\ndraw(y == answer(w, x), [[inputs[k], wanted[k]] for k in 1..13])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0.331, 0.114, 0.0981, 0.0804]",
+    "latex": "\\left[0.331,\\; 0.114,\\; 0.0981,\\; 0.0804\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "scope"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# ### Let the damping adapt\n# Did the step shrink the error? Keep it, and damp less. Did it not? Forget it, and damp more. This is the Levenberg-Marquardt method.\n\nunknown x, y\nanswer(w, x) = sum([w[8 + j]*tanh(w[j]*x + w[4 + j]) for j in 1..4]) + w[13]\nstart = [1, -1, 0.5, 1.5, 0.5, 1, -0.5, -1, 0.1, 0.1, 0.1, 0.1, 0.1]\ninputs = [k/2 for k in -6..6]\nwanted = [approx(sin(t)) for t in inputs]\nfind_misses(w) = [approx(answer(w, inputs[k])) - wanted[k] for k in 1..13]\nmeasure_error(misses) = approx(dot(misses, misses)/13)\n\nfunction find_slopes(w, x)\n  h = [approx(tanh(w[j]*x + w[4 + j])) for j in 1..4]\n  s = [w[8 + j]*(1 - h[j]^2) for j in 1..4]\n  return approx([x*s[1], x*s[2], x*s[3], x*s[4], s[1], s[2], s[3], s[4], h[1], h[2], h[3], h[4], 1])\nend\n\nfunction train(w, count)\n  damping = 1\n  misses = find_misses(w)\n  errors = [measure_error(misses)]\n  for k in 1..count\n    J = [find_slopes(w, t) for t in inputs]\n    step_back = solve(approx(transpose(J)*J) + damping*identity(13), approx(transpose(J)*misses))\n    next = approx(w - step_back)\n    next_misses = find_misses(next)\n    if measure_error(next_misses) < measure_error(misses)\n      w = next\n      misses = next_misses\n      damping = damping/4\n    else\n      damping = damping*4\n    end\n    errors = append(errors, measure_error(misses))\n  end\n  return [w, errors]\nend\n\n# 25 steps. The error, every 5 steps:\n\nresult = train(start, 25)\nw = result[1]\nerrors = result[2]\n[approx(errors[1 + 5k], 3) for k in 0..5]\ndraw(y == answer(w, x), [[inputs[k], wanted[k]] for k in 1..13])\n\n# The library uses the same method, with 500 random examples. Both networks follow the sine between -3 and 3, and both go wrong outside: no example told them what to do there.\n\nnetwork = train_network(sin(x), [x], [[-3, 3]], 4)\nplot(answer(w, x), network, sin(x), x, -6, 6)\n\n# The mean and the largest distance to the sine, for ours then for the library.\n\nnetwork_error(answer(w, x), sin(x), [x], [[-3, 3]])\nnetwork_error(network, sin(x), [x], [[-3, 3]])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0.331, 0.0465, 0.014, 0.000013, 0.0000000269, 0.00000000828]",
+    "latex": "\\left[0.331,\\; 0.0465,\\; 0.014,\\; 0.000013,\\; 0.0000000269,\\; 0.00000000828\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   },
+   {
+    "kind": "picture",
+    "of": "plot"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.00009458, 0.0003921]",
+    "latex": "\\left[0.00009458,\\; 0.0003921\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.0002907, 0.002958]",
+    "latex": "\\left[0.0002907,\\; 0.002958\\right]"
+   }
+  ],
+  "error": null
+ },
+ "# ### One neuron\n# A neuron multiplies its input by a weight, adds a shift, and bends the result with tanh. Move the sliders: $a$ makes the step steeper, $b$ moves it, $c$ makes it taller.\n\nunknown x, y\na = slider(2, -4, 4, 0.1)\nb = slider(1, -4, 4, 0.1)\nc = slider(1, -2, 2, 0.1)\nplot(c*tanh(a*x + b), x, -4, 4)\n\n# ### Four neurons\n# The network adds four of these steps, and one last shift. That makes 13 numbers, the weights, in one list $w$.\n\nunknown x, y\nanswer(w, x) = sum([w[8 + j]*tanh(w[j]*x + w[4 + j]) for j in 1..4]) + w[13]\nstart = [1, -1, 0.5, 1.5, 0.5, 1, -0.5, -1, 0.1, 0.1, 0.1, 0.1, 0.1]\nanswer(start, x)\n\n# Training looks for the $w$ that gives this curve the shape we want.\n\nplot(answer(start, x), sin(x), x, -3, 3)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "plot"
+   },
+   {
+    "kind": "formula",
+    "text": "tanh(-x + 1)/10 + tanh(x/2 - 1/2)/10 + tanh(3*x/2 - 1)/10 + tanh(x + 1/2)/10 + 1/10",
+    "latex": "\\frac{\\tanh\\left(-x + 1\\right)}{10} + \\frac{\\tanh\\left(\\frac{x}{2} - \\frac{1}{2}\\right)}{10} + \\frac{\\tanh\\left(\\frac{3 \\, x}{2} - 1\\right)}{10} + \\frac{\\tanh\\left(x + \\frac{1}{2}\\right)}{10} + \\frac{1}{10}"
+   },
+   {
+    "kind": "picture",
+    "of": "plot"
+   }
+  ],
+  "error": null
+ },
+ "# ### Solve for the step\n# A small change $dw$ of the weights changes the answers by about $J\\,dw$. We want that change to cancel the misses. A robot arm asks the same question: $J\\,dq = miss$, with angles in place of weights.\n# Damping keeps the step small, because $J$ is only right near $w$. Choose the $dw$ that makes this smallest:\n# $$|J\\,dw + misses|^2 + \\lambda\\,|dw|^2$$\n# The answer solves $(J^T J + \\lambda I)\\,dw = -J^T misses$.\n\nunknown x, y\nanswer(w, x) = sum([w[8 + j]*tanh(w[j]*x + w[4 + j]) for j in 1..4]) + w[13]\nstart = [1, -1, 0.5, 1.5, 0.5, 1, -0.5, -1, 0.1, 0.1, 0.1, 0.1, 0.1]\ninputs = [k/2 for k in -6..6]\nwanted = [approx(sin(t)) for t in inputs]\nfind_misses(w) = [approx(answer(w, inputs[k])) - wanted[k] for k in 1..13]\nmeasure_error(misses) = approx(dot(misses, misses)/13)\n\nfunction find_slopes(w, x)\n  h = [approx(tanh(w[j]*x + w[4 + j])) for j in 1..4]\n  s = [w[8 + j]*(1 - h[j]^2) for j in 1..4]\n  return approx([x*s[1], x*s[2], x*s[3], x*s[4], s[1], s[2], s[3], s[4], h[1], h[2], h[3], h[4], 1])\nend\n\nfunction find_step(w, damping)\n  J = [find_slopes(w, t) for t in inputs]\n  return approx(solve(approx(transpose(J)*J) + damping*identity(13), approx(-1*transpose(J)*find_misses(w))))\nend\n\n# One step from the start, with less and less damping: [damping, error after the step]. The error was 0.331. A little damping is best, and too little makes the step too long.\n\n[[damping, approx(measure_error(find_misses(start + find_step(start, damping))), 3)] for damping in [100, 10, 1, 0.1, 0.01, 0.001]]": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[100, 0.244], [10, 0.131], [1, 0.0909], [1/10, 0.0591], [1/100, 1.35], [1/1000, 3.2]]",
+    "latex": "\\begin{pmatrix}100 & 0.244 \\\\ 10 & 0.131 \\\\ 1 & 0.0909 \\\\ \\frac{1}{10} & 0.0591 \\\\ \\frac{1}{100} & 1.35 \\\\ \\frac{1}{1000} & 3.2\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
+ "# ### The Jacobian\n# Turn one joint a little: where does the hand go? The derivative by $q_1$ answers for joint 1, the derivative by $q_2$ for joint 2. Each one is a column of the Jacobian $J$.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\nJ\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Two more lines start at the hand: the columns of $J$. They show where each joint pushes the hand, and how fast. Each is at a right angle to the line from its joint to the hand.\n\na = slider(0.5, -3, 3, 0.1)\nb = slider(1, -3, 3, 0.1)\nnow = put_angles(J, [a, b])\ntip = put_angles(hand, [a, b])\nby_joint_1 = segment(tip, tip + [now[1][1], now[2][1]])\nby_joint_2 = segment(tip, tip + [now[1][2], now[2][2]])\ndraw(build_arm([a, b]), by_joint_1, by_joint_2)\n\n# For a small turn $dq$, the hand moves by about $J\\,dq$. Compare it with the real move.\n\nturn = [0.02, -0.01]\napprox(now*turn, 4)\napprox(put_angles(hand, [a, b] + turn) - tip, 4)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[-sin(q1 + q2) - 2*sin(q1), -sin(q1 + q2)], [cos(q1 + q2) + 2*cos(q1), cos(q1 + q2)]]",
+    "latex": "\\begin{pmatrix}-\\sin\\left(q_{1} + q_{2}\\right) - 2 \\, \\sin\\left(q_{1}\\right) & -\\sin\\left(q_{1} + q_{2}\\right) \\\\ \\cos\\left(q_{1} + q_{2}\\right) + 2 \\, \\cos\\left(q_{1}\\right) & \\cos\\left(q_{1} + q_{2}\\right)\\end{pmatrix}"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   },
+   {
+    "kind": "formula",
+    "text": "[-0.02915, 0.03581]",
+    "latex": "\\left[-0.02915,\\; 0.03581\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[-0.02951, 0.03557]",
+    "latex": "\\left[-0.02951,\\; 0.03557\\right]"
+   }
+  ],
+  "error": null
+ },
+ "# ### The solver\n# Measure the miss, solve $J\\,dq = miss$, turn the joints, and start again. This is Newton's method.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\n\nfunction find_poses(target, start)\n  q = start\n  poses = [q]\n  for k in 1..10\n    miss = target - put_angles(hand, q)\n    if norm(miss) < 1e-6\n      return poses\n    end\n    q = approx(q + solve(put_angles(J, q), miss))\n    poses = append(poses, q)\n  end\n  return poses\nend\n\n# One row per step, then the distance left after each. Near the end, the number of correct digits about doubles at every step.\n\nposes = find_poses([1, 2], [0.3, 1])\nposes\n[approx(norm([1, 2] - put_angles(hand, q)), 3) for q in poses]\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Every pose, from the start to the target.\n\ndraw([build_arm(q) for q in poses], [1, 2])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[3/10, 1], [0.3677448121, 2.113431273], [0.6421319858, 1.64221057], [0.6422719639, 1.571909197], [0.6435011059, 1.570797841], [0.6435011086, 1.570796327]]",
+    "latex": "\\begin{pmatrix}\\frac{3}{10} & 1 \\\\ 0.3677448121 & 2.113431273 \\\\ 0.6421319858 & 1.64221057 \\\\ 0.6422719639 & 1.571909197 \\\\ 0.6435011059 & 1.570797841 \\\\ 0.6435011086 & 1.570796327\\end{pmatrix}"
+   },
+   {
+    "kind": "formula",
+    "text": "[1.26, 0.672, 0.0702, 0.00246, 0.00000151, 0]",
+    "latex": "\\left[1.26,\\; 0.672,\\; 0.0702,\\; 0.00246,\\; 0.00000151,\\; 0\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# ### Turn the question around\n# $J\\,dq$ is the move of the hand. We want that move to be the miss, $target - hand$. So solve $J\\,dq = miss$ for $dq$: a linear system.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\n\nq = [0.3, 1]\ntarget = [1, 2]\nmiss = target - put_angles(hand, q)\nmiss\ndq = solve(put_angles(J, q), miss)\napprox(dq, 4)\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# The hand lands closer, but not on the target: $J$ is only right for small moves, and the hand moves on curves.\n\nmiss_after = target - put_angles(hand, q + dq)\napprox([norm(miss), norm(miss_after)], 4)\ndraw(build_arm(q), build_arm(q + dq), target)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[-1.178171807, 0.445401401]",
+    "latex": "\\left[-1.178171807,\\; 0.445401401\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.06774, 1.113]",
+    "latex": "\\left[0.06774,\\; 1.113\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[1.26, 0.6719]",
+    "latex": "\\left[1.26,\\; 0.6719\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# ### Where the solver breaks\n# Straight arm, $q_2 = 0$: both joints push the hand in the same direction, and no turn moves it along the arm. The determinant of $J$ is 0 there, for any $q_1$.\n\nunknown q1, q2\nelbow = [2*cos(q1), 2*sin(q1)]\nhand = elbow + [cos(q1 + q2), sin(q1 + q2)]\nput_angles(formula, q) = approx(replace(replace(formula, q1, q[1]), q2, q[2]))\nJ = jacobian(hand, [q1, q2])\nsimplify(replace(det(J), q2, 0))\n\n# Bend the elbow by only 0.01 and take one step.\n\nstraight = [0.5, 0.01]\napprox(solve(put_angles(J, straight), [1, 2] - put_angles(hand, straight)), 4)\n\n# The step turns the elbow by 174 radians, almost 28 full turns. The fix is to make big turns expensive. Choose the $dq$ that makes this smallest:\n# $$|J\\,dq - miss|^2 + \\lambda^2 |dq|^2$$\n# The number $\\lambda$, damping in the code, is the price of a turn. The answer is $dq = J^T (J J^T + \\lambda^2 I)^{-1}\\, miss$, with $J^T$ the transpose of $J$ and $I$ the identity matrix. When $\\lambda > 0$, the inverse always exists. This is damped least squares.\n\nfunction find_step(J, miss, damping)\n  return approx(transpose(J)*solve(J*transpose(J) + damping^2*identity(2), miss))\nend\nfind_step(put_angles(J, straight), [1, 2] - put_angles(hand, straight), 0.5)\n\n# The arm as shapes, for draw\nfunction build_arm(q)\n  middle = put_angles(elbow, q)\n  tip = put_angles(hand, q)\n  return [segment([0, 0], middle), segment(middle, tip), middle, tip]\nend\n\n# Drag the target, also out of reach (further than 3). The arm stretches towards it and stays calm.\n\ntarget = [2.5, 2.5]\nq = straight\nfor k in 1..30\n  q = approx(q + find_step(put_angles(J, q), target - put_angles(hand, q), 0.5))\nend\nq\ndraw(build_arm(q), target)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "0",
+    "latex": "0"
+   },
+   {
+    "kind": "formula",
+    "text": "[-57.54, 173.9]",
+    "latex": "\\left[-57.54,\\; 173.9\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.3625581298, 0.1517386409]",
+    "latex": "\\left[0.3625581298,\\; 0.1517386409\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.7853981631, 0.00000000019139]",
+    "latex": "\\left[0.7853981631,\\; 0.00000000019139\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# ### Which way to turn each weight?\n# Change one weight a little: how much does the answer change? The derivative says it. For one neuron:\n\nunknown a, b, c, d, x, y\ngradient(c*tanh(a*x + b) + d, [a, b, c, d])\n\n# With $h = \\tanh(ax + b)$, these are $x\\,s$, $s$, $h$ and $1$, where $s = c\\,(1 - h^2)$. One $h$ per neuron gives all its slopes: this reuse is backpropagation.\n\nunknown x, y\nanswer(w, x) = sum([w[8 + j]*tanh(w[j]*x + w[4 + j]) for j in 1..4]) + w[13]\nstart = [1, -1, 0.5, 1.5, 0.5, 1, -0.5, -1, 0.1, 0.1, 0.1, 0.1, 0.1]\nfunction find_slopes(w, x)\n  h = [approx(tanh(w[j]*x + w[4 + j])) for j in 1..4]\n  s = [w[8 + j]*(1 - h[j]^2) for j in 1..4]\n  return approx([x*s[1], x*s[2], x*s[3], x*s[4], s[1], s[2], s[3], s[4], h[1], h[2], h[3], h[4], 1])\nend\napprox(find_slopes(start, 2), 3)\n\n# Check it: change each weight by 0.0001, measure the change of the answer, and divide by 0.0001.\n\nmeasure_slope(w, x, k) = (answer(w + 1e-4*identity(13)[k], x) - answer(w, x))/1e-4\n[approx(measure_slope(start, 2, k), 3) for k in 1..13]": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[c*x*(-tanh(a*x + b)^2 + 1), -c*tanh(a*x + b)^2 + c, tanh(a*x + b), 1]",
+    "latex": "\\left[c \\, x \\, \\left(-\\tanh\\left(a \\, x + b\\right)^{2} + 1\\right),\\; -c \\, \\tanh\\left(a \\, x + b\\right)^{2} + c,\\; \\tanh\\left(a \\, x + b\\right),\\; 1\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.00532, 0.084, 0.157, 0.0141, 0.00266, 0.042, 0.0786, 0.00707, 0.987, -0.762, 0.462, 0.964, 1]",
+    "latex": "\\left[0.00532,\\; 0.084,\\; 0.157,\\; 0.0141,\\; 0.00266,\\; 0.042,\\; 0.0786,\\; 0.00707,\\; 0.987,\\; -0.762,\\; 0.462,\\; 0.964,\\; 1\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "[0.00532, 0.084, 0.157, 0.0141, 0.00266, 0.042, 0.0786, 0.00706, 0.987, -0.762, 0.462, 0.964, 1]",
+    "latex": "\\left[0.00532,\\; 0.084,\\; 0.157,\\; 0.0141,\\; 0.00266,\\; 0.042,\\; 0.0786,\\; 0.00706,\\; 0.987,\\; -0.762,\\; 0.462,\\; 0.964,\\; 1\\right]"
+   }
+  ],
+  "error": null
+ },
+ "# A 50 Hz tone with noise\nrate = 4000\ntone = []\nfor k in 1..800\n  tone = append(tone, approx(sin(2*pi*50*k/rate), 6))\nend\nnoisy = add_noise(tone, 0.3, 1)\nscope(noisy, rate)\n\n# A filter that keeps what is below 150 Hz\nlow = butter(4, 150, rate)\nbode(low)\n\n# The filtered tone is clean again, a little late: the phase at 50 Hz\nscope(noisy, filter(low, noisy), rate)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "scope"
+   },
+   {
+    "kind": "picture",
+    "of": "bode"
+   },
+   {
+    "kind": "picture",
+    "of": "scope"
+   }
+  ],
+  "error": null
+ },
+ "# A made-up company, in millions: replace these with a yearly report\nrevenue = 1000; debt = 300; cash = 200; share_count = 50\nmargin = slider(20, 0, 50)\ngrowth = slider(12, 0, 30)\ndiscount = slider(9, 6, 15, 0.5)\ntax = 25/100\nforever = 2/100\n# Each 1 of new yearly sales needs 0.5 of investment\ninvestment = 1/2\n\n# Growth fades to 2% over 10 years. Free cash = profit after tax - investment\nfunction value_share(first_growth, wanted)\n  sales = revenue\n  total = 0\n  for year in 1..10\n    rate = first_growth + (forever - first_growth)*(year - 1)/9\n    free = sales*(1 + rate)*margin/100*(1 - tax) - sales*rate*investment\n    sales = sales*(1 + rate)\n    total = total + free/(1 + wanted)^year\n  end\n  later = sales*(1 + forever)*margin/100*(1 - tax) - sales*forever*investment\n  total = total + later/(wanted - forever)/(1 + wanted)^10\n  return (total - debt + cash)/share_count\nend\n\n[\"worth per share\", approx(value_share(growth/100, discount/100), 4)]\n\nunknown d\n# The same company, for each return that you ask for (d, in %)\nplot(value_share(growth/100, d/100), 6, 15)": {
   "outputs": [
    {
     "kind": "formula",
@@ -107,7 +410,40 @@
   ],
   "error": null
  },
- "# A walk over every bridge once needs 0 or 2 odd degrees\nbridges = graph([[1, 2], [1, 2], [1, 3], [1, 3], [1, 4], [2, 4], [3, 4]])\nbridges\ndegrees(bridges)\neuler_path(bridges)": {
+ "# A real arm: a waist, a shoulder and an elbow\nunknown q1, q2, q3\nlinks = [dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0), dh(q3, 0, 3/2, 0)]\nT = links[1]*links[2]*links[3]\n\n# Training: 500 random poses, angles to hand position. Fewer neurons miss more\nranges = [[-1, 2], [0, 1.5], [-2, 0]]\nneurons = slider(8, 4, 16, 1)\nnet = train_network(T, [q1, q2, q3], ranges, neurons)\nnetwork_error(net, T, [q1, q2, q3], ranges)\n\n# Backwards. Drag the target: the network guesses the angles, the real arm shows where they lead\ntarget = [1.5, 1, 2]\nsteps = ik_steps(net, [q1, q2, q3], target, [0.5, 0.7, -1])\nq = steps[size(steps)[1]]\npose = arm(links, [q1, q2, q3], q)\nhand = pose[length(pose)]\napprox(norm(hand - target), 3)\ndraw(pose, segment(hand, target), hand, target)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0.06453, 0.3486]",
+    "latex": "\\left[0.06453,\\; 0.3486\\right]"
+   },
+   {
+    "kind": "formula",
+    "text": "0.107",
+    "latex": "0.107"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# A waist, a shoulder and an elbow\nunknown q1, q2, q3\nlinks = [dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0), dh(q3, 0, 3/2, 0)]\nT = links[1]*links[2]*links[3]\n\n# Drag the target: the arm follows. The last row of ik_steps is the closest pose, even out of reach\ntarget = [1.5, 1, 2]\nsteps = ik_steps(T, [q1, q2, q3], target)\nq = steps[size(steps)[1]]\nq\ndraw(arm(links, [q1, q2, q3], q), target)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0.5880026035, -0.249524767, 1.910633236]",
+    "latex": "\\left[0.5880026035,\\; -0.249524767,\\; 1.910633236\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# A walk over every bridge once needs 0 or 2 odd degrees\nbridges = graph([[1, 2], [1, 2], [1, 3], [1, 3], [1, 4], [2, 4], [3, 4]])\nbridges\n\n# All four are odd\ndegrees(bridges)\n\n# So no walk exists\neuler_path(bridges)": {
   "outputs": [
    {
     "kind": "picture",
@@ -135,7 +471,7 @@
   ],
   "error": null
  },
- "# An ideal op-amp: transfer gives the exact gain 1 + 9k/1k\namp = schematic(voltage_source(\"in\", 0, sine(0.5, 1e3)), opamp(\"in\", \"fb\", \"out\"), resistor(\"out\", \"fb\", 9e3), resistor(\"fb\", 0, 1e3), probe(\"in\"), probe(\"out\"))\ntransfer(amp, \"out\")\nscope(amp)": {
+ "# An ideal op-amp: transfer gives the exact gain 1 + 9k/1k\namp = schematic(voltage_source(\"in\", 0, sine(0.5, 1e3)), opamp(\"in\", \"fb\", \"out\"), resistor(\"out\", \"fb\", 9e3), resistor(\"fb\", 0, 1e3), probe(\"in\"), probe(\"out\"))\n\ntransfer(amp, \"out\")\n\n# The output is 10 times the input\nscope(amp)": {
   "outputs": [
    {
     "kind": "formula",
@@ -149,7 +485,7 @@
   ],
   "error": null
  },
- "# Cut squares of side x from the corners of a 10 by 16 sheet, then fold\nunknown x\nvolume = x*(10 - 2x)*(16 - 2x)\nplot(volume, 0, 5)\nmaximize(volume, x, interval(0, 5))": {
+ "# Cut squares of side x from the corners of a 10 by 16 sheet, then fold\nunknown x\nvolume = x*(10 - 2x)*(16 - 2x)\nplot(volume, 0, 5)\n\n# The top of the curve\nmaximize(volume, x, interval(0, 5))": {
   "outputs": [
    {
     "kind": "picture",
@@ -159,15 +495,6 @@
     "kind": "formula",
     "text": "[144, [2]]",
     "latex": "\\left[144,\\; \\left[2\\right]\\right]"
-   }
-  ],
-  "error": null
- },
- "# Drag a, b or c in the picture\na = [0, 0]; b = [4, 0]; c = [1, 3]\no = circumcenter(a, b, c)\ng = centroid(a, b, c)\nh = orthocenter(a, b, c)\ndraw(polygon(a, b, c), circle(a, b, c), line(o, h), a, b, c, o, g, h)": {
-  "outputs": [
-   {
-    "kind": "picture",
-    "of": "geometry"
    }
   ],
   "error": null
@@ -190,7 +517,22 @@
   ],
   "error": null
  },
- "# Euler's formula gives primes, until it does not\nfor_all(n in 0..100, is_prime(n^2 + n + 41))\nunknown x\nfor_all(x, x^2 >= 0)\nthere_exists(x, x^2 == 2)": {
+ "# Each link is a Denavit-Hartenberg transform dh(theta, d, a, alpha)\nunknown q1, q2\nT = dh(q1, 0, 2, 0)*dh(q2, 0, 1, 0)\nT\n\n# The last column of T is the position. Its Jacobian tells how the joints move it\njacobian([T[1][4], T[2][4]], [q1, q2])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[cos(q1)*cos(q2) - sin(q1)*sin(q2), -cos(q1)*sin(q2) - cos(q2)*sin(q1), 0, cos(q1)*cos(q2) - sin(q1)*sin(q2) + 2*cos(q1)], [cos(q1)*sin(q2) + cos(q2)*sin(q1), cos(q1)*cos(q2) - sin(q1)*sin(q2), 0, cos(q1)*sin(q2) + cos(q2)*sin(q1) + 2*sin(q1)], [0, 0, 1, 0], [0, 0, 0, 1]]",
+    "latex": "\\begin{pmatrix}\\cos\\left(q_{1}\\right) \\, \\cos\\left(q_{2}\\right) - \\sin\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) & -\\cos\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) - \\cos\\left(q_{2}\\right) \\, \\sin\\left(q_{1}\\right) & 0 & \\cos\\left(q_{1}\\right) \\, \\cos\\left(q_{2}\\right) - \\sin\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) + 2 \\, \\cos\\left(q_{1}\\right) \\\\ \\cos\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) + \\cos\\left(q_{2}\\right) \\, \\sin\\left(q_{1}\\right) & \\cos\\left(q_{1}\\right) \\, \\cos\\left(q_{2}\\right) - \\sin\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) & 0 & \\cos\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) + \\cos\\left(q_{2}\\right) \\, \\sin\\left(q_{1}\\right) + 2 \\, \\sin\\left(q_{1}\\right) \\\\ 0 & 0 & 1 & 0 \\\\ 0 & 0 & 0 & 1\\end{pmatrix}"
+   },
+   {
+    "kind": "formula",
+    "text": "[[-cos(q1)*sin(q2) - cos(q2)*sin(q1) - 2*sin(q1), -cos(q1)*sin(q2) - cos(q2)*sin(q1)], [cos(q1)*cos(q2) - sin(q1)*sin(q2) + 2*cos(q1), cos(q1)*cos(q2) - sin(q1)*sin(q2)]]",
+    "latex": "\\begin{pmatrix}-\\cos\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) - \\cos\\left(q_{2}\\right) \\, \\sin\\left(q_{1}\\right) - 2 \\, \\sin\\left(q_{1}\\right) & -\\cos\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) - \\cos\\left(q_{2}\\right) \\, \\sin\\left(q_{1}\\right) \\\\ \\cos\\left(q_{1}\\right) \\, \\cos\\left(q_{2}\\right) - \\sin\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right) + 2 \\, \\cos\\left(q_{1}\\right) & \\cos\\left(q_{1}\\right) \\, \\cos\\left(q_{2}\\right) - \\sin\\left(q_{1}\\right) \\, \\sin\\left(q_{2}\\right)\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
+ "# Euler's formula gives primes, until it does not\nfor_all(n in 0..100, is_prime(n^2 + n + 41))\n\n# Over all the real numbers\nunknown x\nfor_all(x, x^2 >= 0)\n\n# One example is enough\nthere_exists(x, x^2 == 2)": {
   "outputs": [
    {
     "kind": "text",
@@ -226,20 +568,6 @@
   ],
   "error": null
  },
- "# H(s)/s is the transform of the output for a 1 V step\nunknown s, x\nrc = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6))\nH = transfer(rc, \"out\")\ny = ilaplace(H/s, s, x)\ny\nplot(y, 0, 0.01)": {
-  "outputs": [
-   {
-    "kind": "formula",
-    "text": "-exp(-500*x) + 1",
-    "latex": "-e^{-500 \\, x} + 1"
-   },
-   {
-    "kind": "picture",
-    "of": "plot"
-   }
-  ],
-  "error": null
- },
  "# Move the cuts with the sliders, or switch to the surface\nunknown x, y, z\nheatmap(sin(x)*cos(y) + sin(y)*cos(z) + sin(z)*cos(x))": {
   "outputs": [
    {
@@ -249,7 +577,16 @@
   ],
   "error": null
  },
- "# q is as far from f as from the line. p moves along the line\nunknown u, x, y\nf = [0, 1]; p = [u, -1]\ndirectrix = line([0, -1], [1, -1])\nq = intersect(perpendicular_bisector(f, p), perpendicular(directrix, p))\ncurve = locus(q, u)\ncurve\ndraw(curve, directrix, f)": {
+ "# Points with 3 coordinates draw in 3D. Drag a corner to move it, or the box to turn it\na = [0, 0, 0]; b = [2, 0, 0]; c = [1, sqrt(3), 0]\nd = [1, sqrt(3)/3, 2*sqrt(6)/3]\ndraw([segment(a, b), segment(b, c), segment(c, a), segment(a, d), segment(b, d), segment(c, d)], a, b, c, d)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# q is as far from f as from the line. p moves along the line\nunknown u, x, y\nf = [0, 1]; p = [u, -1]\ndirectrix = line([0, -1], [1, -1])\nq = intersect(perpendicular_bisector(f, p), perpendicular(directrix, p))\n\n# The path of q when p moves\ncurve = locus(q, u)\ncurve\ndraw(curve, directrix, f)": {
   "outputs": [
    {
     "kind": "formula",
@@ -281,6 +618,23 @@
   ],
   "error": null
  },
+ "# Send: text to bits, bits to symbols, symbols to a wave\nbits = text_to_bits(\"Moon\")\nsymbols = qam(bits, 16)\nrate = 32000\nwave = modulate(symbols, 32, 4)\n\n# The channel is a circuit. The scope shows what goes in and out\nchannel = schematic(voltage_source(\"tx\", 0, samples(wave, rate)), resistor(\"tx\", \"a\", 10), inductor(\"a\", \"b\", 10e-3), capacitor(\"b\", \"rx\", 158e-9), resistor(\"rx\", 0, 100), probe(\"tx\"), probe(\"rx\"))\nscope(channel)\n\n# Receive: the same steps backwards\nreceived = demodulate(simulate(channel, length(wave)/rate, rate)[2], 32, 4) * 11/10\nconstellation(received, symbols)\nbits_to_text(qam_bits(received, 16))": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "scope"
+   },
+   {
+    "kind": "picture",
+    "of": "scope"
+   },
+   {
+    "kind": "text",
+    "text": "Moon"
+   }
+  ],
+  "error": null
+ },
  "# Switch-on shows the build-up, Steady state the end\nL = 10e-3\nC = 1e-6\nf = 1/(2*pi*sqrt(L*C))\ntank = schematic(voltage_source(\"in\", 0, sine(1, f)), resistor(\"in\", \"a\", 5), inductor(\"a\", \"b\", L), capacitor(\"b\", \"out\", C), resistor(\"out\", 0, 5), probe(\"in\"), probe(\"out\"))\nscope(tank, 30/f)": {
   "outputs": [
    {
@@ -308,7 +662,26 @@
   ],
   "error": null
  },
- "# The corner is at 1/(2*pi*R*C) = 79.6 Hz\nrc = schematic(voltage_source(\"in\", 0, square(5, 20)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\"))\nbode(rc, \"out\")\n# 20 Hz passes, 500 Hz is smoothed into a small triangle\nscope(rc)\nscope(schematic(voltage_source(\"in\", 0, square(5, 500)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\")))": {
+ "# The circuit, and its transfer function H\nunknown s, x\nrc = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6))\nH = transfer(rc, \"out\")\nH\n\n# H/s is the transform of the output for a 1 V step\ny = ilaplace(H/s, s, x)\ny\nplot(y, 0, 0.01)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "500/(s + 500)",
+    "latex": "\\frac{500}{s + 500}"
+   },
+   {
+    "kind": "formula",
+    "text": "-exp(-500*x) + 1",
+    "latex": "-e^{-500 \\, x} + 1"
+   },
+   {
+    "kind": "picture",
+    "of": "plot"
+   }
+  ],
+  "error": null
+ },
+ "# The corner is at 1/(2*pi*R*C) = 79.6 Hz\nrc = schematic(voltage_source(\"in\", 0, square(5, 20)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\"))\nbode(rc, \"out\")\n\n# 20 Hz passes\nscope(rc)\n\n# 500 Hz is smoothed into a small triangle\nscope(schematic(voltage_source(\"in\", 0, square(5, 500)), resistor(\"in\", \"out\", 1e3), capacitor(\"out\", 0, 2e-6), probe(\"in\"), probe(\"out\")))": {
   "outputs": [
    {
     "kind": "picture",
@@ -334,23 +707,6 @@
   ],
   "error": null
  },
- "# The scope shows what goes in and out of the channel\nbits = text_to_bits(\"Moon\")\nsymbols = qam(bits, 16)\nrate = 32000\nwave = modulate(symbols, 32, 4)\nchannel = schematic(voltage_source(\"tx\", 0, samples(wave, rate)), resistor(\"tx\", \"a\", 10), inductor(\"a\", \"b\", 10e-3), capacitor(\"b\", \"rx\", 158e-9), resistor(\"rx\", 0, 100), probe(\"tx\"), probe(\"rx\"))\nscope(channel)\nreceived = demodulate(simulate(channel, length(wave)/rate, rate)[2], 32, 4) * 11/10\nconstellation(received, symbols)\nbits_to_text(qam_bits(received, 16))": {
-  "outputs": [
-   {
-    "kind": "picture",
-    "of": "scope"
-   },
-   {
-    "kind": "picture",
-    "of": "scope"
-   },
-   {
-    "kind": "text",
-    "text": "Moon"
-   }
-  ],
-  "error": null
- },
  "# The switch follows a 20 kHz square wave, closed 40% of the time\nbuck = schematic(voltage_source(\"vin\", 0, 12), switch(\"vin\", \"sw\", square(1, 20e3, 0.4)), diode(0, \"sw\"), inductor(\"sw\", \"l\", 470e-6), current_probe(\"l\", \"out\"), capacitor(\"out\", 0, 100e-6), resistor(\"out\", 0, 10), probe(\"sw\"), probe(\"out\"))\nscope(buck, 10e-3)": {
   "outputs": [
    {
@@ -360,7 +716,21 @@
   ],
   "error": null
  },
- "# Two secret primes give a public key (n, e) and a private key d\np = next_prime(10^30)\nq = next_prime(3*10^30)\nn = p*q\ne = 65537\nd = inverse_mod(e, (p - 1)*(q - 1))\ncipher = power_mod(\"Hello RSA\", e, n)\nprint(cipher)\nnumber_to_text(power_mod(cipher, d, n))": {
+ "# Two revolute joints with vertical axes, then a vertical slide d3\nunknown q1, q2, d3\nlinks = [dh(q1, 1, 3/2, 0), dh(q2, 0, 6/5, pi), dh(0, d3, 0, 0)]\nT = links[1]*links[2]*links[3]\n\n# Two angles and a length\nq = inverse_kinematics(T, [q1, q2, d3], [1, 2, 1/2])\nq\ndraw(arm(links, [q1, q2, d3], q), [1, 2, 1/2])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0.5837064824, 1.198356695, 0.5]",
+    "latex": "\\left[0.5837064824,\\; 1.198356695,\\; 0.5\\right]"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "# Two secret primes give a public key (n, e) and a private key d\np = next_prime(10^30)\nq = next_prime(3*10^30)\nn = p*q\ne = 65537\nd = inverse_mod(e, (p - 1)*(q - 1))\n\n# Anyone can encrypt with n and e\ncipher = power_mod(\"Hello RSA\", e, n)\nprint(cipher)\n\n# Only d decrypts\nnumber_to_text(power_mod(cipher, d, n))": {
   "outputs": [
    {
     "kind": "formula",
@@ -434,6 +804,16 @@
   ],
   "error": null
  },
+ "A = [[1, 0], [1, 1], [1, 2], [1, 3]]\nb = [1, 3, 4, 4]\n\n# The closest line: where it starts, and its slope\npinv(A)*b": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[3/2, 1]",
+    "latex": "\\left[\\frac{3}{2},\\; 1\\right]"
+   }
+  ],
+  "error": null
+ },
  "a = [0, 0]\nb = [4, 0]\nc = [1, 3]\ndraw(polygon(a, b, c), circle(a, b, c), a, b, c)": {
   "outputs": [
    {
@@ -443,7 +823,16 @@
   ],
   "error": null
  },
- "a = {1, 2, 3, 4}; b = {3, 4, 5}\nvenn(a, b)\n[union(a, b), intersect(a, b), difference(a, b)]": {
+ "a = [0, 0]; b = [4, 0]; c = [1, 3]\n\n# Three centers of the triangle\no = circumcenter(a, b, c)\ng = centroid(a, b, c)\nh = orthocenter(a, b, c)\n\n# Drag a, b or c: one line always holds the three centers\ndraw(polygon(a, b, c), circle(a, b, c), line(o, h), a, b, c, o, g, h)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "a = {1, 2, 3, 4}; b = {3, 4, 5}\nvenn(a, b)\n\n# The union, the shared part, and what only a has\n[union(a, b), intersect(a, b), difference(a, b)]": {
   "outputs": [
    {
     "kind": "picture",
@@ -490,8 +879,8 @@
   "outputs": [
    {
     "kind": "formula",
-    "text": "[0.926598, 0.92773, 1.266288]",
-    "latex": "\\left[0.926598,\\; 0.92773,\\; 1.266288\\right]"
+    "text": "[1.026187, 1.106238, 1.014285]",
+    "latex": "\\left[1.026187,\\; 1.106238,\\; 1.014285\\right]"
    }
   ],
   "error": null
@@ -830,7 +1219,7 @@
   ],
   "error": null
  },
- "bias = schematic(voltage_source(\"vcc\", 0, 12), resistor(\"vcc\", \"b\", 47e3), resistor(\"b\", 0, 10e3), resistor(\"vcc\", \"c\", 4.7e3), npn(\"c\", \"b\", \"e\"), resistor(\"e\", 0, 1e3))\nbias\nvoltages(bias)\ncurrents(bias)": {
+ "bias = schematic(voltage_source(\"vcc\", 0, 12), resistor(\"vcc\", \"b\", 47e3), resistor(\"b\", 0, 10e3), resistor(\"vcc\", \"c\", 4.7e3), npn(\"c\", \"b\", \"e\"), resistor(\"e\", 0, 1e3))\nbias\n\n# The voltage of each node\nvoltages(bias)\n\n# The current of each part\ncurrents(bias)": {
   "outputs": [
    {
     "kind": "picture",
@@ -1015,7 +1404,7 @@
   ],
   "error": null
  },
- "bits = random_bits(64, 5)\nwave = modulate(psk(bits, 2), 32, 0)\nrc = schematic(voltage_source(\"tx\", 0, samples(wave, 32000)), resistor(\"tx\", \"rx\", 1e3), capacitor(\"rx\", 0, 220e-9), probe(\"rx\"))\neye(simulate(rc, length(wave)/32000, 32000), 32)": {
+ "bits = random_bits(64, 5)\nwave = modulate(psk(bits, 2), 32, 0)\nrc = schematic(voltage_source(\"tx\", 0, samples(wave, 32000)), resistor(\"tx\", \"rx\", 1e3), capacitor(\"rx\", 0, 220e-9), probe(\"rx\"))\n\n# The symbols that arrive, drawn over each other\neye(simulate(rc, length(wave)/32000, 32000), 32)": {
   "outputs": [
    {
     "kind": "picture",
@@ -1024,7 +1413,7 @@
   ],
   "error": null
  },
- "bits = text_to_bits(\"lunar\")\nwave = add_noise(modulate(qam(bits, 16), 16, 2), 0.3)\nbits_to_text(qam_bits(demodulate(wave, 16, 2), 16))": {
+ "bits = text_to_bits(\"lunar\")\nwave = add_noise(modulate(qam(bits, 16), 16, 2), 0.3)\n\n# Read the text back\nbits_to_text(qam_bits(demodulate(wave, 16, 2), 16))": {
   "outputs": [
    {
     "kind": "text",
@@ -1263,7 +1652,7 @@
   ],
   "error": null
  },
- "coins = binomial_distribution(20, 1/2)\nrolls = random_sample(coins, 2000)\nbar_plot(frequencies(rolls))\nbar_plot(coins)\n[approx(mean(rolls), 4), expectation(coins)]": {
+ "coins = binomial_distribution(20, 1/2)\nrolls = random_sample(coins, 2000)\nbar_plot(frequencies(rolls))\n\n# What the theory expects\nbar_plot(coins)\n\n# The average of the rolls, and the exact one\n[approx(mean(rolls), 4), expectation(coins)]": {
   "outputs": [
    {
     "kind": "picture",
@@ -1772,7 +2161,7 @@
   ],
   "error": null
  },
- "div = schematic(voltage_source(\"in\", 0, 9), resistor(\"in\", \"out\", 2e3), resistor(\"out\", 0, 1e3), probe(\"out\"))\ndiv\ntransfer(div, \"out\")": {
+ "div = schematic(voltage_source(\"in\", 0, 9), resistor(\"in\", \"out\", 2e3), resistor(\"out\", 0, 1e3), probe(\"out\"))\ndiv\n\n# A third of the input comes out\ntransfer(div, \"out\")": {
   "outputs": [
    {
     "kind": "picture",
@@ -2128,7 +2517,7 @@
   ],
   "error": null
  },
- "function draw_ring(n)\n  rows = []\n  for i in 1..n\n    row = []\n    for j in 1..n\n      d = (i - n/2)^2 + (j - n/2)^2\n      if d > (n/4)^2 and d < (n/3)^2\n        row = append(row, 255)\n      else\n        row = append(row, 0)\n      end\n    end\n    rows = append(rows, row)\n  end\n  return rows\nend\nring = draw_ring(48)\nshow_image(convolve2d(ring, blur_kernel(5)))": {
+ "function draw_ring(n)\n  rows = []\n  for i in 1..n\n    row = []\n    for j in 1..n\n      d = (i - n/2)^2 + (j - n/2)^2\n      if d > (n/4)^2 and d < (n/3)^2\n        row = append(row, 255)\n      else\n        row = append(row, 0)\n      end\n    end\n    rows = append(rows, row)\n  end\n  return rows\nend\n\nring = draw_ring(48)\nshow_image(convolve2d(ring, blur_kernel(5)))": {
   "outputs": [
    {
     "kind": "picture",
@@ -2137,7 +2526,7 @@
   ],
   "error": null
  },
- "function draw_ring(n)\n  rows = []\n  for i in 1..n\n    row = []\n    for j in 1..n\n      d = (i - n/2)^2 + (j - n/2)^2\n      if d > (n/4)^2 and d < (n/3)^2\n        row = append(row, 255)\n      else\n        row = append(row, 0)\n      end\n    end\n    rows = append(rows, row)\n  end\n  return rows\nend\nring = draw_ring(48)\nshow_image(convolve2d(ring, sobel_x))": {
+ "function draw_ring(n)\n  rows = []\n  for i in 1..n\n    row = []\n    for j in 1..n\n      d = (i - n/2)^2 + (j - n/2)^2\n      if d > (n/4)^2 and d < (n/3)^2\n        row = append(row, 255)\n      else\n        row = append(row, 0)\n      end\n    end\n    rows = append(rows, row)\n  end\n  return rows\nend\n\nring = draw_ring(48)\nshow_image(convolve2d(ring, sobel_x))": {
   "outputs": [
    {
     "kind": "picture",
@@ -2146,7 +2535,7 @@
   ],
   "error": null
  },
- "function draw_ring(n)\n  rows = []\n  for i in 1..n\n    row = []\n    for j in 1..n\n      d = (i - n/2)^2 + (j - n/2)^2\n      if d > (n/4)^2 and d < (n/3)^2\n        row = append(row, 255)\n      else\n        row = append(row, 0)\n      end\n    end\n    rows = append(rows, row)\n  end\n  return rows\nend\nring = draw_ring(48)\nshow_image(ring)": {
+ "function draw_ring(n)\n  rows = []\n  for i in 1..n\n    row = []\n    for j in 1..n\n      d = (i - n/2)^2 + (j - n/2)^2\n      if d > (n/4)^2 and d < (n/3)^2\n        row = append(row, 255)\n      else\n        row = append(row, 0)\n      end\n    end\n    rows = append(rows, row)\n  end\n  return rows\nend\n\nring = draw_ring(48)\nshow_image(ring)": {
   "outputs": [
    {
     "kind": "picture",
@@ -2155,7 +2544,7 @@
   ],
   "error": null
  },
- "function make_square_wave(count, half_period)\n  wave = []\n  for k in 0..count - 1\n    if mod(floor(k/half_period), 2) == 0\n      wave = append(wave, 1/2)\n    else\n      wave = append(wave, -1/2)\n    end\n  end\n  return wave\nend\nplay_sound(make_square_wave(4000, 9), 8000)": {
+ "function make_square_wave(count, half_period)\n  wave = []\n  for k in 0..count - 1\n    if mod(floor(k/half_period), 2) == 0\n      wave = append(wave, 1/2)\n    else\n      wave = append(wave, -1/2)\n    end\n  end\n  return wave\nend\n\n# 4000 samples, 8000 per second: half a second\nplay_sound(make_square_wave(4000, 9), 8000)": {
   "outputs": [
    {
     "kind": "picture",
@@ -2164,7 +2553,7 @@
   ],
   "error": null
  },
- "function sum_even(n)\n  total = 0\n  for k in 1..n\n    if floor(k/2) == k/2\n      total = total + k\n    end\n  end\n  return total\nend\nsum_even(10)": {
+ "function sum_even(n)\n  total = 0\n  for k in 1..n\n    if floor(k/2) == k/2\n      total = total + k\n    end\n  end\n  return total\nend\n\n# 2 + 4 + 6 + 8 + 10\nsum_even(10)": {
   "outputs": [
    {
     "kind": "formula",
@@ -2183,7 +2572,7 @@
   ],
   "error": null
  },
- "g = petersen_graph()\nhighlight(g, spanning_tree(g))\nunknown k\n[max(coloring(g)), chromatic_polynomial(g, 3)]": {
+ "g = petersen_graph()\nhighlight(g, spanning_tree(g))\n\n# How many colors it needs, and the ways to color it with 3\nunknown k\n[max(coloring(g)), chromatic_polynomial(g, 3)]": {
   "outputs": [
    {
     "kind": "picture",
@@ -2246,7 +2635,7 @@
   ],
   "error": null
  },
- "group = dihedral_group(3)\ngroup\ncayley_table(group)\nis_abelian(group)": {
+ "group = dihedral_group(3)\ngroup\n\n# Every product of two symmetries\ncayley_table(group)\n\n# The order matters: turn then flip is not flip then turn\nis_abelian(group)": {
   "outputs": [
    {
     "kind": "formula",
@@ -2714,7 +3103,7 @@
   ],
   "error": null
  },
- "linspace(0, 1, 5)\nrange(10, 1, -3)": {
+ "linspace(0, 1, 5)\n\n# From 10 down, by 3\nrange(10, 1, -3)": {
   "outputs": [
    {
     "kind": "formula",
@@ -2759,7 +3148,7 @@
   ],
   "error": null
  },
- "lp = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"m\", 10e3), opamp(0, \"m\", \"out\"), resistor(\"m\", \"out\", 100e3), capacitor(\"m\", \"out\", 16e-9))\nH = transfer(lp, \"out\")\nH\nbode(H)": {
+ "lp = schematic(voltage_source(\"in\", 0, 1), resistor(\"in\", \"m\", 10e3), opamp(0, \"m\", \"out\"), resistor(\"m\", \"out\", 100e3), capacitor(\"m\", \"out\", 16e-9))\nH = transfer(lp, \"out\")\nH\n\n# The gain drops past 100 Hz\nbode(H)": {
   "outputs": [
    {
     "kind": "formula",
@@ -2961,16 +3350,16 @@
   ],
   "error": null
  },
- "now = market(100, 30/365, 4/100, 30/100)\nstraddle = call_option(100) + put_option(100)\ngreeks(straddle, now)\noption_plot(straddle, now)\n# The volatility that explains a price of 5 for the call\nimplied_volatility(call_option(100), now, 5)": {
+ "now = market(100, 30/365, 4/100, 30/100)\nstraddle = call_option(100) + put_option(100)\noption_plot(straddle, now)\n\n# How the price reacts to the share, time, volatility and rates\ngreeks(straddle, now)\n\n# The volatility that explains a price of 5 for the call\nimplied_volatility(call_option(100), now, 5)": {
   "outputs": [
+   {
+    "kind": "picture",
+    "of": "plot"
+   },
    {
     "kind": "formula",
     "text": "[delta == 0.0647403, gamma == 0.0924638, theta == -0.113955, vega == 0.227993, rho == -0.000312322]",
     "latex": "\\left[\\delta = 0.0647403,\\; \\gamma = 0.0924638,\\; \\theta = -0.113955,\\; \\mathrm{vega} = 0.227993,\\; \\rho = -0.000312322\\right]"
-   },
-   {
-    "kind": "picture",
-    "of": "plot"
    },
    {
     "kind": "formula",
@@ -3008,7 +3397,7 @@
   ],
   "error": null
  },
- "o = oracle(\"101\")\nd = diffusion(3)\ncircuit(3, [H, 1], [H, 2], [H, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3])": {
+ "o = oracle(\"101\")\nd = diffusion(3)\n\n# Two rounds of oracle and diffusion. Click through the steps\ncircuit(3, [H, 1], [H, 2], [H, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3], [\"Oracle\", o, 1, 2, 3], [\"Diffuse\", d, 1, 2, 3])": {
   "outputs": [
    {
     "kind": "picture",
@@ -3220,6 +3609,16 @@
   ],
   "error": null
  },
+ "pinv([[1, 2], [2, 4], [3, 6]])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[1/70, 1/35, 3/70], [1/35, 2/35, 3/35]]",
+    "latex": "\\begin{pmatrix}\\frac{1}{70} & \\frac{1}{35} & \\frac{3}{70} \\\\ \\frac{1}{35} & \\frac{2}{35} & \\frac{3}{35}\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
  "play_sound([0, 1, 0, -1], 8000)": {
   "outputs": [
    {
@@ -3256,7 +3655,7 @@
   ],
   "error": null
  },
- "points = []\nfor k in 1..12\n  points = append(points, approx([cos(pi*k/6), sin(pi*k/6)]*(1 + mod(5k, 7)/30), 8))\nend\ndraw(points)\npersistence_plot(points)": {
+ "points = []\nfor k in 1..12\n  points = append(points, approx([cos(pi*k/6), sin(pi*k/6)]*(1 + mod(5k, 7)/30), 8))\nend\ndraw(points)\n\n# One loop lives long: the circle\npersistence_plot(points)": {
   "outputs": [
    {
     "kind": "picture",
@@ -3338,7 +3737,7 @@
   ],
   "error": null
  },
- "price = slider(100, 60, 140, 0.5)\ndays = slider(90, 0, 365)\nvolatility = slider(25, 5, 100)\nbuy = slider(100, 60, 140)\nsell = slider(110, 60, 140)\npaid = slider(3.5, 0, 20, 0.05)\nspread = call_option(buy) - call_option(sell)\nnow = market(price, days/365, 4/100, volatility/100)\noption_plot(spread, now, paid)\n[\"worth now\", approx(option_price(spread, now), 5)]\n[\"breakeven\", approx(breakevens(spread, paid), 6)]": {
+ "price = slider(100, 60, 140, 0.5)\ndays = slider(90, 0, 365)\nvolatility = slider(25, 5, 100)\nbuy = slider(100, 60, 140)\nsell = slider(110, 60, 140)\npaid = slider(3.5, 0, 20, 0.05)\nspread = call_option(buy) - call_option(sell)\nnow = market(price, days/365, 4/100, volatility/100)\noption_plot(spread, now, paid)\n\n# What it is worth now, and the share price where it breaks even\n[\"worth now\", approx(option_price(spread, now), 5)]\n[\"breakeven\", approx(breakevens(spread, paid), 6)]": {
   "outputs": [
    {
     "kind": "picture",
@@ -3529,8 +3928,8 @@
   "outputs": [
    {
     "kind": "formula",
-    "text": "[5, 1, 3, 5, 3, 4, 3, 2, 3, 1]",
-    "latex": "\\left[5,\\; 1,\\; 3,\\; 5,\\; 3,\\; 4,\\; 3,\\; 2,\\; 3,\\; 1\\right]"
+    "text": "[4, 3, 4, 2, 0, 6, 2, 2, 2, 5]",
+    "latex": "\\left[4,\\; 3,\\; 4,\\; 2,\\; 0,\\; 6,\\; 2,\\; 2,\\; 2,\\; 5\\right]"
    }
   ],
   "error": null
@@ -3551,19 +3950,6 @@
     "kind": "formula",
     "text": "1",
     "latex": "1"
-   }
-  ],
-  "error": null
- },
- "rate = 4000\ntone = []\nfor k in 1..800\n  tone = append(tone, approx(sin(2*pi*50*k/rate), 6))\nend\nnoisy = add_noise(tone, 0.3, 1)\nlow = butter(4, 150, rate)\nbode(low)\n# The filtered tone is clean again, a little late: the phase at 50 Hz\nscope(noisy, filter(low, noisy), rate)": {
-  "outputs": [
-   {
-    "kind": "picture",
-    "of": "bode"
-   },
-   {
-    "kind": "picture",
-    "of": "scope"
    }
   ],
   "error": null
@@ -3689,6 +4075,26 @@
     "kind": "formula",
     "text": "2",
     "latex": "2"
+   }
+  ],
+  "error": null
+ },
+ "rref([[1, 2, 3], [4, 5, 6], [7, 8, 10]])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[1, 0, 0], [0, 1, 0], [0, 0, 1]]",
+    "latex": "\\begin{pmatrix}1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
+ "rref([[1, 2, 3], [4, 5, 6], [7, 8, 9]])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[1, 0, -1], [0, 1, 2], [0, 0, 0]]",
+    "latex": "\\begin{pmatrix}1 & 0 & -1 \\\\ 0 & 1 & 2 \\\\ 0 & 0 & 0\\end{pmatrix}"
    }
   ],
   "error": null
@@ -4170,7 +4576,7 @@
   ],
   "error": null
  },
- "terms = continued_fraction(pi, 6)\nterms\nconvergents(terms)": {
+ "terms = continued_fraction(pi, 6)\nterms\n\n# Stop after each term: the fractions get closer to pi\nconvergents(terms)": {
   "outputs": [
    {
     "kind": "formula",
@@ -4331,7 +4737,7 @@
   ],
   "error": null
  },
- "unknown a, b, c, d\nf = from_minterms([0, 2, 5, 7, 8, 10, 13, 15], [a, b, c, d])\nf\nkarnaugh(f, [a, b, c, d])": {
+ "unknown a, b, c, d\nf = from_minterms([0, 2, 5, 7, 8, 10, 13, 15], [a, b, c, d])\nf\n\n# The same function as a map: each group is a term\nkarnaugh(f, [a, b, c, d])": {
   "outputs": [
    {
     "kind": "formula",
@@ -4375,7 +4781,7 @@
   ],
   "error": null
  },
- "unknown a, b, c, d, e, f\np = [a, b]; q = [c, d]; r = [e, f]\nprove(collinear(circumcenter(p, q, r), centroid(p, q, r), orthocenter(p, q, r)))": {
+ "unknown a, b, c, d, e, f\np = [a, b]; q = [c, d]; r = [e, f]\n\n# The three centers are on one line, in every triangle\nprove(collinear(circumcenter(p, q, r), centroid(p, q, r), orthocenter(p, q, r)))": {
   "outputs": [
    {
     "kind": "text",
@@ -4404,7 +4810,7 @@
   ],
   "error": null
  },
- "unknown k, n\nsum(k^2, k, 1, n)\nsum(1/k^2, k, 1, infinity)\nsum(1/(k*(k + 1)), k, 1, n)": {
+ "unknown k, n\nsum(k^2, k, 1, n)\n\n# Infinitely many terms\nsum(1/k^2, k, 1, infinity)\n\n# The terms cancel two by two\nsum(1/(k*(k + 1)), k, 1, n)": {
   "outputs": [
    {
     "kind": "formula",
@@ -4434,7 +4840,7 @@
   ],
   "error": null
  },
- "unknown p, q\nsimplify((p or q) and (p or not q))\nprove(((p implies q) and p) implies q)\nfind_example(not (p implies q))": {
+ "unknown p, q\nsimplify((p or q) and (p or not q))\n\n# True for all values of p and q\nprove(((p implies q) and p) implies q)\n\n# Values that make a formula true\nfind_example(not (p implies q))": {
   "outputs": [
    {
     "kind": "formula",
@@ -4484,6 +4890,74 @@
   ],
   "error": null
  },
+ "unknown q\ndh(q, 1, 2, pi/2)": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[cos(q), 0, sin(q), 2*cos(q)], [sin(q), 0, -cos(q), 2*sin(q)], [0, 1, 0, 1], [0, 0, 0, 1]]",
+    "latex": "\\begin{pmatrix}\\cos\\left(q\\right) & 0 & \\sin\\left(q\\right) & 2 \\, \\cos\\left(q\\right) \\\\ \\sin\\left(q\\right) & 0 & -\\cos\\left(q\\right) & 2 \\, \\sin\\left(q\\right) \\\\ 0 & 1 & 0 & 1 \\\\ 0 & 0 & 0 & 1\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
+ "unknown q1, q2\ndraw(arm([dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0)], [q1, q2], [pi/4, pi/6]))": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "unknown q1, q2\nik_steps([cos(q1) + cos(q1 + q2), sin(q1) + sin(q1 + q2)], [q1, q2], [1, 1])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[0.5, 0.5], [0.2807837809, 0.9493820749], [0.06801491961, 1.401852418], [-0.005504458069, 1.579343065], [-0.000004526213977, 1.570815968], [-0.0000000001142342708, 1.570796327], [0, 1.570796327]]",
+    "latex": "\\begin{pmatrix}0.5 & 0.5 \\\\ 0.2807837809 & 0.9493820749 \\\\ 0.06801491961 & 1.401852418 \\\\ -0.005504458069 & 1.579343065 \\\\ -0.000004526213977 & 1.570815968 \\\\ -0.0000000001142342708 & 1.570796327 \\\\ 0 & 1.570796327\\end{pmatrix}"
+   }
+  ],
+  "error": null
+ },
+ "unknown q1, q2\ninverse_kinematics([cos(q1) + cos(q1 + q2), sin(q1) + sin(q1 + q2)], [q1, q2], [1, 1])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0, 1.570796327]",
+    "latex": "\\left[0,\\; 1.570796327\\right]"
+   }
+  ],
+  "error": null
+ },
+ "unknown q1, q2, q3\nlinks = [dh(q1, 1, 0, pi/2), dh(q2, 0, 2, 0), dh(q3, 0, 3/2, 0)]\nT = links[1]*links[2]*links[3]\n\n# One row per step\nsteps = ik_steps(T, [q1, q2, q3], [-1, 2, 1/2])\nsteps\n\n# Every pose in one picture\ndraw(arm(links, [q1, q2, q3], steps), [-1, 2, 1/2])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[0.5, 0.5, 0.5], [0.545995059, 0.299968265, 0.9559295555], [0.6459535718, 0.09961711126, 1.402995223], [0.8263938784, -0.1010872189, 1.823897905], [1.123355428, -0.309739276, 2.167813821], [1.521345495, -0.5603275624, 2.33754719], [1.891059985, -0.8849651906, 2.248543783], [2.085936001, -1.057569726, 1.821658537], [2.030202913, -0.9218880486, 1.751786979], [2.034472581, -0.9217365985, 1.738311343], [2.034443934, -0.9216621011, 1.73824441], [2.034443936, -0.9216621012, 1.738244406]]",
+    "latex": "\\begin{pmatrix}0.5 & 0.5 & 0.5 \\\\ 0.545995059 & 0.299968265 & 0.9559295555 \\\\ 0.6459535718 & 0.09961711126 & 1.402995223 \\\\ 0.8263938784 & -0.1010872189 & 1.823897905 \\\\ 1.123355428 & -0.309739276 & 2.167813821 \\\\ 1.521345495 & -0.5603275624 & 2.33754719 \\\\ 1.891059985 & -0.8849651906 & 2.248543783 \\\\ 2.085936001 & -1.057569726 & 1.821658537 \\\\ 2.030202913 & -0.9218880486 & 1.751786979 \\\\ 2.034472581 & -0.9217365985 & 1.738311343 \\\\ 2.034443934 & -0.9216621011 & 1.73824441 \\\\ 2.034443936 & -0.9216621012 & 1.738244406\\end{pmatrix}"
+   },
+   {
+    "kind": "picture",
+    "of": "geometry"
+   }
+  ],
+  "error": null
+ },
+ "unknown r, a\nJ = jacobian([r*cos(a), r*sin(a)], [r, a])\nJ\n\n# The determinant is the r of r dr da\nsimplify(det(J))": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[[cos(a), -r*sin(a)], [sin(a), r*cos(a)]]",
+    "latex": "\\begin{pmatrix}\\cos\\left(a\\right) & -r \\, \\sin\\left(a\\right) \\\\ \\sin\\left(a\\right) & r \\, \\cos\\left(a\\right)\\end{pmatrix}"
+   },
+   {
+    "kind": "formula",
+    "text": "r",
+    "latex": "r"
+   }
+  ],
+  "error": null
+ },
  "unknown r, a\njacobian([r*cos(a), r*sin(a)], [r, a])": {
   "outputs": [
    {
@@ -4523,7 +4997,7 @@
   ],
   "error": null
  },
- "unknown s\npzmap((s + 1)/(s^2 + s + 4), butter(4, 1000, 8000))\npoles((s + 1)/(s^2 + s + 4))": {
+ "unknown s\npzmap((s + 1)/(s^2 + s + 4), butter(4, 1000, 8000))\n\n# The exact poles of the first one\npoles((s + 1)/(s^2 + s + 4))": {
   "outputs": [
    {
     "kind": "picture",
@@ -4555,7 +5029,7 @@
   ],
   "error": null
  },
- "unknown s, t\nF = laplace(t*exp(-2t) + sin(3t), t, s)\nF\nilaplace(F, s, t)": {
+ "unknown s, t\nF = laplace(t*exp(-2t) + sin(3t), t, s)\nF\n\n# And back\nilaplace(F, s, t)": {
   "outputs": [
    {
     "kind": "formula",
@@ -4600,7 +5074,7 @@
   ],
   "error": null
  },
- "unknown t\nalexander(\"trefoil\", t)\nalexander(\"figure eight\", t)": {
+ "unknown t\nalexander(\"trefoil\", t)\n\n# Another polynomial, so another knot\nalexander(\"figure eight\", t)": {
   "outputs": [
    {
     "kind": "formula",
@@ -4662,7 +5136,7 @@
   ],
   "error": null
  },
- "unknown t\nexpm([[0, t], [-t, 0]])\nexpm(t*[[1, 1], [0, 1]])": {
+ "unknown t\nexpm([[0, t], [-t, 0]])\n\n# e^t times a shear\nexpm(t*[[1, 1], [0, 1]])": {
   "outputs": [
    {
     "kind": "formula",
@@ -4677,7 +5151,7 @@
   ],
   "error": null
  },
- "unknown t\nU = expm(-i*t*X/2)\nU\nbloch(U * ket(\"0\"))": {
+ "unknown t\nU = expm(-i*t*X/2)\nU\n\n# The qubit turns around the x axis\nbloch(U * ket(\"0\"))": {
   "outputs": [
    {
     "kind": "formula",
@@ -4700,7 +5174,7 @@
   ],
   "error": null
  },
- "unknown t, x\ny = desolve([1, 1/2, 4], 0, [1, 0], t)\ny\nplot(replace(y, t, x), 0, 12)": {
+ "unknown t, x\ny = desolve([1, 1/2, 4], 0, [1, 0], t)\ny\n\n# It swings and dies out\nplot(replace(y, t, x), 0, 12)": {
   "outputs": [
    {
     "kind": "formula",
@@ -4714,7 +5188,7 @@
   ],
   "error": null
  },
- "unknown t, x, v\n# Angle x and speed v: x' = v, v' = -sin(x). XY on the scope draws the phase portrait\nswing = ode([v, -sin(x)], [2, 0], 0, 20, [x, v])\nswing[101]\nplot_points(swing, \"angle\", \"speed\")": {
+ "unknown t, x, v\n# Angle x and speed v: x' = v, v' = -sin(x). XY on the scope draws the phase portrait\nswing = ode([v, -sin(x)], [2, 0], 0, 20, [x, v])\n\n# One row: time, angle, speed\nswing[101]\n\n# The whole swing\nplot_points(swing, \"angle\", \"speed\")": {
   "outputs": [
    {
     "kind": "formula",
@@ -4803,7 +5277,7 @@
   ],
   "error": null
  },
- "unknown theta, phi\nY = real_harmonic(3, 2, theta, phi)\nY\nplot_spherical(Y)": {
+ "unknown theta, phi\nY = real_harmonic(3, 2, theta, phi)\nY\n\n# Its size in each direction\nplot_spherical(Y)": {
   "outputs": [
    {
     "kind": "formula",
@@ -4846,7 +5320,7 @@
   ],
   "error": null
  },
- "unknown x\n# A root where the formula changes sign, or by Newton's method from one start\nfzero(cos(x) == x, 0, 1)\nfzero(x^5 - x - 1, 1)\n# Integrals with no exact antiderivative\nintegral(exp(-x^2), 0, 1)\nintegral(sin(x)/x, 1, 2)": {
+ "unknown x\n# A root where the formula changes sign, or by Newton's method from one start\nfzero(cos(x) == x, 0, 1)\nfzero(x^5 - x - 1, 1)\n\n# Integrals with no exact antiderivative\nintegral(exp(-x^2), 0, 1)\nintegral(sin(x)/x, 1, 2)": {
   "outputs": [
    {
     "kind": "formula",
@@ -5080,7 +5554,7 @@
   ],
   "error": null
  },
- "unknown x\nlimit(sin(x)/x, x, 0)\nlimit((1 + 1/x)^x, x, infinity)\nlimit(sqrt(x^2 + x) - x, x, infinity)": {
+ "unknown x\nlimit(sin(x)/x, x, 0)\n\n# The definition of e\nlimit((1 + 1/x)^x, x, infinity)\n\n# Infinity minus infinity can be finite\nlimit(sqrt(x^2 + x) - x, x, infinity)": {
   "outputs": [
    {
     "kind": "formula",
@@ -5120,7 +5594,7 @@
   ],
   "error": null
  },
- "unknown x\nm = [[2, 1], [1, 2]]\ncharpoly(m, x)\neigenvalues(m)\neigenvectors(m)\neigenvectors([[0, -1], [1, 0]])": {
+ "unknown x\nm = [[2, 1], [1, 2]]\ncharpoly(m, x)\neigenvalues(m)\neigenvectors(m)\n\n# A rotation by 90°: no real direction stays, so the values are complex\neigenvectors([[0, -1], [1, 0]])": {
   "outputs": [
    {
     "kind": "formula",
@@ -5165,6 +5639,25 @@
   ],
   "error": null
  },
+ "unknown x\nnet = train_network(sin(x), [x], [[-3, 3]], 4)\nnetwork_error(net, sin(x), [x], [[-3, 3]])": {
+  "outputs": [
+   {
+    "kind": "formula",
+    "text": "[0.0002907, 0.002958]",
+    "latex": "\\left[0.0002907,\\; 0.002958\\right]"
+   }
+  ],
+  "error": null
+ },
+ "unknown x\nnet = train_network(sin(x), [x], [[-3, 3]], 4)\nplot(net, sin(x), -6, 6)": {
+  "outputs": [
+   {
+    "kind": "picture",
+    "of": "plot"
+   }
+  ],
+  "error": null
+ },
  "unknown x\npartfrac((3x + 5)/((x + 1)*(x + 2)))": {
   "outputs": [
    {
@@ -5175,7 +5668,7 @@
   ],
   "error": null
  },
- "unknown x\npartfrac(1/(x^3 + 1))\nintegrate(1/(x^3 + 1))": {
+ "unknown x\npartfrac(1/(x^3 + 1))\n\n# Simple fractions are easy to integrate\nintegrate(1/(x^3 + 1))": {
   "outputs": [
    {
     "kind": "formula",
@@ -5199,7 +5692,7 @@
   ],
   "error": null
  },
- "unknown x\nplot(exp(-x^2), -3, 3)\nintegrate(exp(-x^2), x, -infinity, infinity)": {
+ "unknown x\nplot(exp(-x^2), -3, 3)\n\n# The curve never ends, but its area is finite\nintegrate(exp(-x^2), x, -infinity, infinity)": {
   "outputs": [
    {
     "kind": "picture",
@@ -5270,7 +5763,7 @@
   ],
   "error": null
  },
- "unknown x\nshort = normal(0, 1)\nwide = normal(1, 2)\nplot(density(short, x), density(wide, x), cumulative(short, x), -6, 6)\napprox(probability_between(short, -2, 2))": {
+ "unknown x\nshort = normal(0, 1)\nwide = normal(1, 2)\nplot(density(short, x), density(wide, x), cumulative(short, x), -6, 6)\n\n# The chance to be within 2 of the mean\napprox(probability_between(short, -2, 2))": {
   "outputs": [
    {
     "kind": "picture",
@@ -5294,7 +5787,7 @@
   ],
   "error": null
  },
- "unknown x\nsolve(1/x + 1/(x + 1) == 1)\nsolve(exp(2x) - 3exp(x) + 2 == 0)\nsolve(x - 3sqrt(x) + 2 == 0)": {
+ "unknown x\nsolve(1/x + 1/(x + 1) == 1)\n\n# e^x is 1 or 2\nsolve(exp(2x) - 3exp(x) + 2 == 0)\n\n# sqrt(x) is 1 or 2\nsolve(x - 3sqrt(x) + 2 == 0)": {
   "outputs": [
    {
     "kind": "formula",
@@ -5324,7 +5817,7 @@
   ],
   "error": null
  },
- "unknown x\nsolve(x^2 < 4)\nsolve((x - 1)/(x + 2) <= 0)\nsolve(abs(x - 1) + abs(x) < 3)": {
+ "unknown x\nsolve(x^2 < 4)\n\n# The sign changes at -2 and at 1\nsolve((x - 1)/(x + 2) <= 0)\n\n# The distances to 1 and to 0 add up to less than 3\nsolve(abs(x - 1) + abs(x) < 3)": {
   "outputs": [
    {
     "kind": "formula",
@@ -5433,7 +5926,7 @@
   ],
   "error": null
  },
- "unknown x, y\nf = x*exp(-x^2 - y^2)\nheatmap(f, -2, 2)\nheatmap(derive(f, x), -2, 2)\nheatmap(derive(f, y), -2, 2)": {
+ "unknown x, y\nf = x*exp(-x^2 - y^2)\nheatmap(f, -2, 2)\n\n# Its slope along x\nheatmap(derive(f, x), -2, 2)\n\n# Its slope along y\nheatmap(derive(f, y), -2, 2)": {
   "outputs": [
    {
     "kind": "picture",
@@ -5450,7 +5943,7 @@
   ],
   "error": null
  },
- "unknown x, y\nfactor(x^4 + 4)\nfactor(x^6 - y^6)\ngcd(x^2 - 1, x^2 - 3x + 2)": {
+ "unknown x, y\nfactor(x^4 + 4)\n\n# Two unknowns\nfactor(x^6 - y^6)\n\n# The factor that both share\ngcd(x^2 - 1, x^2 - 3x + 2)": {
   "outputs": [
    {
     "kind": "formula",
@@ -5653,7 +6146,7 @@
   ],
   "error": null
  },
- "unknown x, y, z\ngradient(x^2*y*z, [x, y, z])\ncurl([-y, x, 0], [x, y, z])\nlaplacian(ln(x^2 + y^2), [x, y])": {
+ "unknown x, y, z\ngradient(x^2*y*z, [x, y, z])\n\n# A flow that turns around z\ncurl([-y, x, 0], [x, y, z])\n\n# Zero: the logarithm of the distance is harmonic\nlaplacian(ln(x^2 + y^2), [x, y])": {
   "outputs": [
    {
     "kind": "formula",
@@ -5790,7 +6283,7 @@
   ],
   "error": null
  },
- "v = [5, 1, 4, 2, 3]\n[sum(v), mean(v), median(v), min(v), max(v)]\nsort(v)\ncumsum(v)\ndifferences(cumsum(v))": {
+ "v = [5, 1, 4, 2, 3]\n[sum(v), mean(v), median(v), min(v), max(v)]\n\nsort(v)\n\n# The running total, and back\ncumsum(v)\ndifferences(cumsum(v))": {
   "outputs": [
    {
     "kind": "formula",
